@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { checkInstagramAccounts, checkInstagramBrand, getRecentPosts, getInstagramInsights } from './connection';
+import { checkInstagramAccounts, checkInstagramBrand, getRecentPosts, getInstagramInsights, instagramThumbnail } from './connection';
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe('Instagram connection probe', () => {
@@ -79,5 +79,15 @@ describe('Instagram insights', () => {
     expect(result.interactions).toBeUndefined();
     expect(result.unavailable).toBe(true);
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Instagram media previews', () => {
+  it('accepts only HTTPS Meta CDN links without access tokens', () => {
+    expect(instagramThumbnail('https://scontent.cdninstagram.com/p.jpg')).toBe('https://scontent.cdninstagram.com/p.jpg');
+    expect(instagramThumbnail('https://scontent.fbcdn.net/p.jpg')).toBeDefined();
+    expect(instagramThumbnail('https://cdninstagram.com.evil.test/p.jpg')).toBeUndefined();
+    expect(instagramThumbnail('http://cdninstagram.com/p.jpg')).toBeUndefined();
+    expect(instagramThumbnail('https://cdninstagram.com/p.jpg?access_token=secret')).toBeUndefined();
   });
 });

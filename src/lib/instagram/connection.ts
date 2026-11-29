@@ -54,7 +54,16 @@ export async function checkInstagramBrand(slug: InstagramBrand) {
   return probe(accounts.find(a => a.slug === slug)!);
 }
 
-export type RecentPost = { id: string; caption?: string; timestamp: string; type: string; url?: string; likes?: number; comments?: number };
+export function instagramThumbnail(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || u.searchParams.has('access_token')) return undefined;
+    if (!['cdninstagram.com','fbcdn.net'].some(domain => u.hostname === domain || u.hostname.endsWith('.' + domain))) return undefined;
+    return u.href;
+  } catch { return undefined; }
+}
+export type RecentPost = { id: string; caption?: string; timestamp: string; type: string; productType?: string; thumbnail?: string; url?: string; likes?: number; comments?: number };
 export async function getRecentPosts(slug: InstagramBrand): Promise<{ posts: RecentPost[]; error?: string }> {
   const account = accounts.find(a => a.slug === slug);
   if (!account) return { posts: [], error: 'Marca inválida.' };
@@ -62,11 +71,17 @@ export async function getRecentPosts(slug: InstagramBrand): Promise<{ posts: Rec
   if (status.status !== 'connected' || !status.host) return { posts: [], error: status.detail ?? 'Conexão indisponível.' };
   const version = process.env.INSTAGRAM_GRAPH_VERSION || 'v27.0';
   const url = new URL('https://' + status.host + '/' + version + '/' + account.id + '/media');
-  url.searchParams.set('fields', 'id,caption,media_type,permalink,timestamp,like_count,comments_count');
+  const baseFields = 'id,caption,media_type,permalink,timestamp,like_count,comments_count';
+  url.searchParams.set('fields', baseFields + ',media_url,thumbnail_url,media_product_type');
   url.searchParams.set('limit', '12');
   try {
-    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + process.env[account.key]!.trim() }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(7000) });
-    const body = await res.json();
+    const options = () => ({ headers: { Authorization: 'Bearer ' + process.env[account.key]!.trim() }, cache: 'no-store' as const, redirect: 'error' as const, signal: AbortSignal.timeout(7000) });
+    let res = await fetch(url, options());
+    let body = await res.json();
+    if (res.status === 400 && body?.error) {
+      url.searchParams.set('fields', baseFields);
+      res = await fetch(url, options()); body = await res.json();
+    }
     if (!res.ok || body?.error || !Array.isArray(body?.data)) {
       return { posts: [], error: 'Não foi possível consultar as publicações. Verifique as permissões da Meta.' };
     }
@@ -78,7 +93,7 @@ export async function getRecentPosts(slug: InstagramBrand): Promise<{ posts: Rec
         const u = new URL(item.permalink);
         if (u.protocol === 'https:' && ['www.instagram.com', 'instagram.com'].includes(u.hostname) && !u.username && !u.password) link = u.href;
       } catch { /* ignore invalid external links */ }
-      posts.push({ id: item.id, caption: typeof item.caption === 'string' ? item.caption.slice(0, 400) : undefined, timestamp: item.timestamp, type: typeof item.media_type === 'string' ? item.media_type : 'Desconhecido', url: link, likes: count(item.like_count), comments: count(item.comments_count) });
+      posts.push({ id: item.id, caption: typeof item.caption === 'string' ? item.caption.slice(0, 400) : undefined, timestamp: item.timestamp, type: typeof item.media_type === 'string' ? item.media_type : 'Desconhecido', productType: typeof item.media_product_type === 'string' ? item.media_product_type : undefined, thumbnail: instagramThumbnail(item.media_type === 'VIDEO' ? item.thumbnail_url : item.media_url), url: link, likes: count(item.like_count), comments: count(item.comments_count) });
     }
     return { posts };
   } catch {

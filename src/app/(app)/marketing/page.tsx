@@ -5,6 +5,7 @@ import { PageHeader, Stat, Tabs } from '@/components/ui';
 import { checkInstagramBrand, checkInstagramAccounts, getRecentPosts, getInstagramInsights, type InstagramBrand, type InstagramInsights } from '@/lib/instagram/connection';
 
 import { EditorialCalendar } from './EditorialCalendar';
+import { VisualFeed } from './VisualFeed';
 
 export const metadata = { title: 'Central de Marketing' };
 export const dynamic = 'force-dynamic';
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
 const sections = [
   { key: 'overview', label: 'Visão geral', ready: true, description: 'Indicadores atuais da conta selecionada.' },
   { key: 'calendar', label: 'Calendário editorial', ready: true, description: 'Consulte o planejamento e os briefings de produção.' },
-  { key: 'feed', label: 'Feed', ready: true, description: 'Consulta às publicações recentes no Instagram.' },
+  { key: 'feed', label: 'Feed', ready: true, description: 'Grade visual das publicações recentes no Instagram.' },
   { key: 'schedule', label: 'Agendamento', ready: false, description: 'Publicação automática e fila de conteúdos.' },
   { key: 'automation', label: 'Automações', ready: false, description: 'Fluxos, palavras-chave, condições e respostas.' },
   { key: 'inbox', label: 'Inbox', ready: false, description: 'Comentários e Direct após validação dos webhooks.' },
@@ -77,12 +78,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     </div>}
     {section.key === 'analytics' && <p className="mt-4 text-sm text-muted">Alcance e interações usam o período exibido; seguidores e publicações são totais atuais. Série histórica e relatórios detalhados ainda pendentes.</p>}
     {section.key === 'integrations' && <><div className="grid gap-4 md:grid-cols-2">{accounts.map(a => <AccountCard key={a.username} a={a} />)}</div><p className="mt-4 text-sm text-muted">Webhooks e permissões avançadas pendentes. Mantenha o ManyChat ativo.</p></>}
-    {feed && <>{feed.error ? <section className="card text-sm text-muted">{feed.error}</section> : feed.posts.length === 0 ? <section className="card text-sm text-muted">Nenhuma publicação retornada nesta consulta.</section> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{feed.posts.map(post => <article className="card" key={post.id}>
-      <div className="flex items-center justify-between gap-2"><span className="badge">{post.type}</span><span className="text-xs text-muted">{new Date(post.timestamp).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</span></div>
-      <p className="mt-3 line-clamp-4 text-sm whitespace-pre-wrap">{post.caption || 'Sem legenda'}</p>
-      <p className="mt-3 text-xs text-muted">Curtidas: {post.likes?.toLocaleString('pt-BR') ?? '—'} · Comentários: {post.comments?.toLocaleString('pt-BR') ?? '—'}</p>
-      {post.url && <a className="mt-3 inline-block text-sm underline" href={post.url} target="_blank" rel="noopener noreferrer">Ver no Instagram</a>}
-    </article>)}</div>}<p className="mt-4 text-xs text-muted">Até 12 publicações recentes. Prévia visual e planejamento de feed ainda não implementados.</p></>}
+    {feed && <>{feed.error ? <section className="card text-sm text-muted">{feed.error}</section> : <VisualFeed key={brand} posts={feed.posts} />}<p className="mt-4 text-xs text-muted">Até 12 publicações recentes da conta selecionada. O recorte das miniaturas é apenas visual; os arquivos originais não são alterados.</p><Link className="btn btn-sm mt-4" href={href('calendar')}>Ver conteúdos planejados</Link></>}
     {section.key === 'calendar' && <EditorialCalendar supabase={supabase} brand={brand} month={sp.month} />}
     {!section.ready && <section className="card"><h3 className="font-semibold">Em desenvolvimento</h3><p className="mt-2 text-sm text-muted">{section.description} Esta área ainda não executa ações nem apresenta dados simulados.</p></section>}
   </>;
