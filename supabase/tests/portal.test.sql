@@ -231,7 +231,8 @@ do $$ declare t uuid := '55555555-5555-5555-5555-555555555551'; a timestamptz :=
 end $$;
 -- atraso do cliente não vira atraso da equipe
 do $$ declare t uuid := '55555555-5555-5555-5555-555555555553'; d record; begin
-  update tasks set internal = false, status = 'em_andamento', due_on = current_date - 2 where id = t;
+  -- task_delays() usa a data de São Paulo; CURRENT_DATE em CI (UTC) pode estar um dia à frente.
+  update tasks set internal = false, status = 'em_andamento', due_on = app.br_date(now()) - 2 where id = t;
   assert exists (select 1 from public.task_delays() x where x.task_id = t and x.side = 'equipe' and x.days_late = 2), 'sem espera do cliente: atraso de 2 dias é da equipe';
   update tasks set status = 'aguardando_cliente' where id = t;
   update task_events set created_at = now() - interval '5 days' where task_id = t and kind = 'status' and detail like '% → aguardando_cliente';
