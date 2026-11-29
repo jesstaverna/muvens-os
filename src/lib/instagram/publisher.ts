@@ -43,3 +43,19 @@ export async function publishImageContainer(brand:InstagramBrand,containerId:str
   if(!ctx)return {ok:false,reason:'identity',detail:'Conta não validada.'};
   return post(ctx,'media_publish',new URLSearchParams({creation_id:containerId}));
 }
+
+/** Read container processing state before the irreversible publish request. */
+export async function readContainerStatus(brand:InstagramBrand,containerId:string):Promise<Result<'FINISHED'|'IN_PROGRESS'|'ERROR'|'EXPIRED'|'PUBLISHED'>> {
+  if(!validId(containerId))return {ok:false,reason:'invalid',detail:'Contêiner inválido.'};
+  const ctx=await context(brand);
+  if(!ctx)return {ok:false,reason:'identity',detail:'Conta não validada.'};
+  try {
+    const url=new URL('https://'+ctx.host+'/'+ctx.version+'/'+containerId);
+    url.searchParams.set('fields','status_code');
+    const res=await fetch(url,{headers:{Authorization:'Bearer '+ctx.token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+    const body=await res.json();
+    const code=body?.status_code;
+    if(res.ok&&['FINISHED','IN_PROGRESS','ERROR','EXPIRED','PUBLISHED'].includes(code))return {ok:true,value:code};
+    return {ok:false,reason:'uncertain',detail:'Não foi possível confirmar o processamento da mídia.'};
+  } catch {return {ok:false,reason:'uncertain',detail:'Consulta de processamento indisponível.'};}
+}
