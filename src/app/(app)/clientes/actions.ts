@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { flash, requireModule } from '@/lib/session';
+import { isClientStatus } from '@/lib/client-status';
 
 const opt = z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : null), z.string().max(500).nullable());
 const schema = z.object({
@@ -22,6 +23,38 @@ export async function saveClient(id: string | null, fd: FormData) {
   if (error) flash(back, 'err', error.code === '23505' ? 'Já existe um cliente com este documento.' : error.code === '42501' ? 'Seu perfil não pode editar clientes.' : error.code === 'PGRST204' || error.code === '42703' ? 'O banco ainda não tem a atualização de responsável. Rode W_responsavel_da_conta.sql no Supabase.' : 'Não foi possível salvar o cliente.');
   revalidatePath('/clientes');
   flash(`/clientes/${data!.id}`, 'ok', id ? 'Cliente atualizado.' : 'Cliente criado.');
+}
+
+/** Atualização rápida: preserva histórico, serviços, contratos e lançamentos. */
+export async function changeClientStatus(clientId: string, fd: FormData) {
+  const { supabase, profile } = await requireModule('clientes');
+  const back = fd.get('returnTo') === 'list' ? '/clientes?status=todos' : '/clientes/' + clientId;
+  if (!['admin', 'comercial', 'financeiro'].includes(profile.role)) flash('/clientes', 'err', 'Seu perfil não pode alterar a situação do cliente.');
+  if (!z.string().uuid().safeParse(clientId).success) flash('/clientes', 'err', 'Cliente inválido.');
+  const status = fd.get('status');
+  if (!isClientStatus(status)) flash(back, 'err', 'Situação inválida.');
+  const { data, error } = await supabase.from('clients').update({ status }).eq('id', clientId).select('id').maybeSingle();
+  if (error || !data) flash(back, 'err', 'Não foi possível atualizar a situação.');
+  revalidatePath('/clientes');
+  revalidatePath('/clientes/' + clientId);
+  revalidatePath('/dashboard');
+  flash(back, 'ok', 'Situação atualizada. Serviços e histórico preservados.');
+}
+
+export async function changeServiceStatus(clientId: string, serviceId: string, fd: FormData) {
+  const { supabase, profile } = await requireModule('clientes');
+  const back = '/clientes/' + clientId + '?tab=servicos';
+  if (!['admin', 'financeiro'].includes(profile.role)) flash('/clientes', 'err', 'Seu perfil não pode alterar serviços.');
+  if (!z.string().uuid().safeParse(clientId).success || !z.string().uuid().safeParse(serviceId).success) flash('/clientes', 'err', 'Serviço inválido.');
+  const status = fd.get('status');
+  if (!isClientStatus(status)) flash(back, 'err', 'Situação inválida.');
+  const { data, error } = await supabase.from('client_services').update({ status }).eq('id', serviceId).eq('client_id', clientId).select('id').maybeSingle();
+  if (error || !data) flash(back, 'err', 'Não foi possível atualizar o serviço.');
+  revalidatePath('/clientes');
+  revalidatePath('/clientes/' + clientId);
+  revalidatePath('/dashboard');
+  revalidatePath('/financeiro');
+  flash(back, 'ok', 'Situação do serviço atualizada. Lançamentos existentes preservados.');
 }
 
 export async function addContact(clientId: string, fd: FormData) {
