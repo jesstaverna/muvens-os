@@ -104,3 +104,22 @@ export async function completeReminder(leadId: string, reminderId: string) {
   revalidatePath(`/crm/${leadId}`);
   redirect(`/crm/${leadId}`);
 }
+
+/** Admin-only deletion of an unconverted lead. Proposals and client records are protected. */
+export async function deleteLead(id: string, fd: FormData) {
+  const { supabase, profile } = await requireModule('crm');
+  if (!z.string().uuid().safeParse(id).success) flash('/crm', 'err', 'Lead inválido.');
+  if (profile.role !== 'admin') flash('/crm', 'err', 'Somente administradores podem excluir leads.');
+  if (fd.get('confirm') !== 'on') flash(`/crm/${id}`, 'err', 'Confirme a exclusão do lead.');
+  const { data: lead, error: readError } = await supabase.from('leads').select('id, client_id, pipeline_stages(kind)').eq('id', id).maybeSingle();
+  if (readError || !lead) flash('/crm', 'err', 'Lead não encontrado.');
+  const stage = Array.isArray(lead.pipeline_stages) ? lead.pipeline_stages[0] : lead.pipeline_stages;
+  if (lead.client_id || stage?.kind === 'won') flash(`/crm/${id}`, 'err', 'Leads convertidos não podem ser excluídos por aqui.');
+  const { count, error: proposalError } = await supabase.from('proposals').select('id', { count: 'exact', head: true }).eq('lead_id', id);
+  if (proposalError || count === null) flash(`/crm/${id}`, 'err', 'Não foi possível verificar propostas vinculadas.');
+  if (count > 0) flash(`/crm/${id}`, 'err', 'Este lead possui propostas vinculadas. Preserve seu histórico.');
+  const { data: deleted, error } = await supabase.from('leads').delete().eq('id', id).is('client_id', null).select('id').maybeSingle();
+  if (error || !deleted) flash(`/crm/${id}`, 'err', 'Não foi possível excluir o lead.');
+  revalidatePath('/crm');
+  flash('/crm', 'ok', 'Lead excluído.');
+}
