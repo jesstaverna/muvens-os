@@ -40,6 +40,7 @@ export async function EditorialCalendar({ supabase, brand, month }: { supabase: 
           <h4 className="mt-2 font-semibold">{a.title}</h4><p className="mt-1 text-xs text-muted">{a.channel ?? 'Canal não informado'} · Abrir briefing completo</p>
         </summary>
         <div className="mt-4 border-t border-line pt-4"><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{a.description ?? 'Briefing não informado.'}</p>{a.cta && <p className="mt-4 text-sm font-medium">CTA: {a.cta}</p>}{a.destination_url && <p className="mt-2 break-all text-xs text-muted">Destino: {a.destination_url}</p>}</div>
+        <Link href={'/marketing/midias/' + a.id} className="btn btn-sm mt-4">Artes e vídeos</Link>
         {EDITORIAL_STATES.some(s => s.value === a.status) && <details className="mt-5 rounded-xl border border-line p-4"><summary className="cursor-pointer text-sm font-semibold">Editar conteúdo e situação</summary>
           <form action={saveEditorial.bind(null, a.id)} className="mt-4 space-y-4">
             <Field label="Título"><input name="title" className="input" required maxLength={180} defaultValue={a.title}/></Field>
