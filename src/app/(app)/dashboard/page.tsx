@@ -113,9 +113,9 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
     const p=projById.get(task.project_id);
     return taskDisplayTitle(task.task_number,first(p?.clients)?.name??(p?.name==='MUVENS'?'MUVENS':null),task.title);
   };
-  const pendingCount=pendingRequests.count??0;
-  const lateCount=tasksLate.count??0;
-  const activeProjects=projectsActive.count??0;
+  const pendingCount=pendingRequests.error?null:(pendingRequests.count??0);
+  const lateCount=tasksLate.error?null:(tasksLate.count??0);
+  const activeProjects=projectsActive.error?null:(projectsActive.count??0);
   const firstName=profile.full_name?.trim().split(/\s+/)[0]??'';
   const cards=[
     ...(seeFinance?[
@@ -123,7 +123,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
       {label:'Receita recorrente',value:money(n('mrr')),detail:'Serviços mensais ativos',href:'/financeiro'},
     ]:[]),
     ...(seeSales?[{label:'Novos leads',value:number(n('leads_received')),detail:'Oportunidades recebidas',href:'/crm'}]:[]),
-    {label:'Projetos em andamento',value:number(activeProjects),detail:'Trabalhos em produção',href:'/projetos?view=projetos'},
+    {label:'Projetos em andamento',value:activeProjects===null?'—':number(activeProjects),detail:'Trabalhos em produção',href:'/projetos?view=projetos'},
   ];
 
   return <div className="space-y-7 pb-10">
@@ -209,7 +209,11 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
           <h2 className="text-base font-semibold">O que merece atenção</h2>
           <Lightbulb className="h-5 w-5 text-muted" />
         </div>
-        {lateCount===0&&pendingCount===0?(
+        {lateCount===null||pendingCount===null?(
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm leading-6 text-muted">
+            Não conseguimos conferir todos os prazos e pedidos agora. Abra o quadro de tarefas para consultar a operação.
+          </div>
+        ):lateCount===0&&pendingCount===0?(
           <div className="rounded-xl bg-subtle/50 p-4">
             <p className="font-medium">Tudo em dia por aqui.</p>
             <p className="mt-1 text-sm leading-6 text-muted">Nenhuma tarefa atrasada ou solicitação de cliente aguardando triagem nos registros disponíveis.</p>
