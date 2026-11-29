@@ -1,4 +1,5 @@
 import 'server-only';
+import { analyticsWindow,type AnalyticsDays } from './analytics-period';
 
 const accounts = [
   { slug: 'muvens', brand: 'Muvens Agência', username: 'muvens_ag', id: '17841461877688828', key: 'INSTAGRAM_MUVENS_ACCESS_TOKEN' },
@@ -102,17 +103,18 @@ export async function getRecentPosts(slug: InstagramBrand): Promise<{ posts: Rec
 }
 
 export type InstagramInsights = { reach?: number; interactions?: number; since: string; until: string; unavailable: boolean };
-export async function getInstagramInsights(slug: InstagramBrand): Promise<InstagramInsights> {
-  // Last 28 completed UTC days; both totals refer to the same window.
-  const end = new Date(); end.setUTCHours(0, 0, 0, 0);
-  const start = new Date(end.getTime() - 28 * 86400000);
-  const result: InstagramInsights = { since: start.toISOString().slice(0, 10), until: new Date(end.getTime() - 86400000).toISOString().slice(0, 10), unavailable: true };
+export async function getInstagramInsights(slug: InstagramBrand,days:AnalyticsDays=28,offset=0,validated?:AccountResult): Promise<InstagramInsights> {
+  const {start,end,since,until}=analyticsWindow(days,offset);
+  const result: InstagramInsights = {since,until,unavailable:true};
   const account = accounts.find(a => a.slug === slug);
   const token = account && process.env[account.key]?.trim();
   const version = process.env.INSTAGRAM_GRAPH_VERSION || 'v27.0';
   if (!account || !token || !/^v\d+\.\d+$/.test(version)) return result;
+  const status=validated??await probe(account);
+  if(status.status!=='connected'||status.profile?.id!==account.id||(status.host!=='graph.facebook.com'&&status.host!=='graph.instagram.com'))return result;
+  const host=status.host;
   async function metric(name: 'reach' | 'total_interactions') {
-    const url = new URL('https://graph.facebook.com/' + version + '/' + account!.id + '/insights');
+    const url = new URL('https://' + host + '/' + version + '/' + account!.id + '/insights');
     url.searchParams.set('metric', name);
     url.searchParams.set('period', 'day');
     url.searchParams.set('metric_type', 'total_value');

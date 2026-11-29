@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { verifyChallenge, verifySignature } from '@/lib/instagram/webhook-security';
 
+import { normalizeInstagramEvents } from '@/lib/instagram/inbound-events';
+import { createAdminClient } from '@/lib/supabase/admin';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -39,8 +42,14 @@ export async function POST(request: NextRequest) {
   }
   const raw = Buffer.concat(chunks);
   if (!verifySignature(raw, signature, secret)) return new NextResponse('Forbidden', { status: 403 });
-  // Phase 1 only: handshake/security, not an event consumer.
-  // Never acknowledge a signed delivery until durable storage is implemented.
-  // Do not enable subscriptions while POST intentionally returns 503.
-  return new NextResponse('Event processing not enabled', { status: 503 });
+  if(process.env.INSTAGRAM_WEBHOOK_INGEST_ENABLED!=='true')return new NextResponse('Event processing not enabled',{status:503});
+  let payload:unknown;
+  try{payload=JSON.parse(raw.toString('utf8'));}catch{return new NextResponse('Bad request',{status:400});}
+  const events=normalizeInstagramEvents(payload);
+  if(!events.length)return new NextResponse('OK',{status:200});
+  try{
+    const result=await createAdminClient().from('instagram_inbound_events').upsert(events,{onConflict:'event_key',ignoreDuplicates:true});
+    if(result.error)return new NextResponse('Unavailable',{status:503});
+    return new NextResponse('OK',{status:200});
+  }catch{return new NextResponse('Unavailable',{status:503});}
 }
