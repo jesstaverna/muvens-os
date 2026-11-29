@@ -6,6 +6,7 @@ import { checkInstagramBrand, checkInstagramAccounts, getRecentPosts, getInstagr
 
 import { EditorialCalendar } from './EditorialCalendar';
 import { VisualFeed } from './VisualFeed';
+import { PlannedFeed } from './PlannedFeed';
 
 export const metadata = { title: 'Central de Marketing' };
 export const dynamic = 'force-dynamic';
@@ -50,7 +51,7 @@ function AccountCard({ a }: { a: Awaited<ReturnType<typeof checkInstagramBrand>>
   </section>;
 }
 
-export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string; month?: string }> }) {
+export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string; month?: string; view?: string }> }) {
   const { supabase } = await requireModule('marketing');
   const sp = await searchParams;
   const brand: InstagramBrand = sp.brand === 'guria' ? 'guria' : 'muvens';
@@ -61,7 +62,8 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
   const profile = showProfile ? await checkInstagramBrand(brand) : null;
   const insights = profile?.status === 'connected' ? await getInstagramInsights(brand) : null;
   const accounts = section.key === 'integrations' ? await checkInstagramAccounts() : [];
-  const feed = section.key === 'feed' ? await getRecentPosts(brand) : null;
+  const plannedView = sp.view === 'planned';
+  const feed = section.key === 'feed' && !plannedView ? await getRecentPosts(brand) : null;
   return <>
     <PageHeader title="Central de Marketing" subtitle="Gerencie suas marcas em um único lugar, com operações independentes." actions={<Link href={href(section.key)} className="btn btn-sm">Atualizar dados</Link>} />
     <div className="mb-6 flex flex-wrap items-center gap-2" aria-label="Selecionar marca">
@@ -78,6 +80,8 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     </div>}
     {section.key === 'analytics' && <p className="mt-4 text-sm text-muted">Alcance e interações usam o período exibido; seguidores e publicações são totais atuais. Série histórica e relatórios detalhados ainda pendentes.</p>}
     {section.key === 'integrations' && <><div className="grid gap-4 md:grid-cols-2">{accounts.map(a => <AccountCard key={a.username} a={a} />)}</div><p className="mt-4 text-sm text-muted">Webhooks e permissões avançadas pendentes. Mantenha o ManyChat ativo.</p></>}
+    {section.key === 'feed' && <div className="mb-5 flex flex-wrap gap-2">{[{key:'published',label:'Publicados'},{key:'planned',label:'Planejados'}].map(v=><Link key={v.key} href={href('feed')+'&view='+v.key} className={'rounded-lg border px-4 py-2 text-sm font-medium '+((plannedView?v.key==='planned':v.key==='published')?'bg-lime text-black border-transparent':'border-line text-muted')}>{v.label}</Link>)}</div>}
+    {section.key === 'feed' && plannedView && <PlannedFeed brand={brand}/>}
     {feed && <>{feed.error ? <section className="card text-sm text-muted">{feed.error}</section> : <VisualFeed key={brand} posts={feed.posts} />}<p className="mt-4 text-xs text-muted">Até 12 publicações recentes da conta selecionada. O recorte das miniaturas é apenas visual; os arquivos originais não são alterados.</p><Link className="btn btn-sm mt-4" href={href('calendar')}>Ver conteúdos planejados</Link></>}
     {section.key === 'calendar' && <EditorialCalendar supabase={supabase} brand={brand} month={sp.month} />}
     {!section.ready && <section className="card"><h3 className="font-semibold">Em desenvolvimento</h3><p className="mt-2 text-sm text-muted">{section.description} Esta área ainda não executa ações nem apresenta dados simulados.</p></section>}
