@@ -85,3 +85,31 @@ export async function getRecentPosts(slug: InstagramBrand): Promise<{ posts: Rec
     return { posts: [], error: 'A consulta de publicações está indisponível.' };
   }
 }
+
+export type InstagramInsights = { reach?: number; interactions?: number; since: string; until: string; unavailable: boolean };
+export async function getInstagramInsights(slug: InstagramBrand): Promise<InstagramInsights> {
+  // Last 28 completed UTC days; both totals refer to the same window.
+  const end = new Date(); end.setUTCHours(0, 0, 0, 0);
+  const start = new Date(end.getTime() - 28 * 86400000);
+  const result: InstagramInsights = { since: start.toISOString().slice(0, 10), until: new Date(end.getTime() - 86400000).toISOString().slice(0, 10), unavailable: true };
+  const account = accounts.find(a => a.slug === slug);
+  const token = account && process.env[account.key]?.trim();
+  const version = process.env.INSTAGRAM_GRAPH_VERSION || 'v27.0';
+  if (!account || !token || !/^v\d+\.\d+$/.test(version)) return result;
+  async function metric(name: 'reach' | 'total_interactions') {
+    const url = new URL('https://graph.facebook.com/' + version + '/' + account!.id + '/insights');
+    url.searchParams.set('metric', name);
+    url.searchParams.set('period', 'day');
+    url.searchParams.set('metric_type', 'total_value');
+    url.searchParams.set('since', String(start.getTime() / 1000));
+    url.searchParams.set('until', String(end.getTime() / 1000));
+    try {
+      const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(7000) });
+      const body = await res.json();
+      if (!res.ok || body?.error || !Array.isArray(body?.data)) return undefined;
+      return count(body.data.find((m: { name?: string }) => m?.name === name)?.total_value?.value);
+    } catch { return undefined; }
+  }
+  const [reach, interactions] = await Promise.all([metric('reach'), metric('total_interactions')]);
+  return { ...result, reach, interactions, unavailable: reach === undefined || interactions === undefined };
+}
