@@ -1,0 +1,40 @@
+import Link from 'next/link';
+import { CalendarClock, ShieldCheck } from 'lucide-react';
+import { requireModule } from '@/lib/session';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { EDITORIAL_PLAN_IDS } from '@/lib/editorial';
+import { EDITORIAL_MEDIA_BUCKET } from '@/lib/editorial-media';
+import type { InstagramBrand } from '@/lib/instagram/connection';
+import { Field } from '@/components/ui';
+import { SubmitButton } from '@/components/SubmitButton';
+import { preparePublication,cancelPrepared } from './schedule-actions';
+import { PublicationMode } from './PublicationMode';
+
+export async function SchedulingQueue({brand}:{brand:InstagramBrand}) {
+  const {supabase,profile}=await requireModule('marketing');
+  if(profile.role!=='admin') return null;
+  if(brand!=='muvens') return <section className="card text-sm text-muted">Nenhum planejamento de publicação vinculado à Guria do Design.</section>;
+  const admin=createAdminClient();
+  const [{data:activities,error},{data:queue,error:queueError}]=await Promise.all([
+    supabase.from('marketing_activities').select('id,title,format,planned_on,description').eq('plan_id',EDITORIAL_PLAN_IDS.muvens).eq('kind','conteudo').eq('status','aprovado').eq('channel','instagram').order('planned_on').limit(50),
+    admin.from('editorial_publish_queue').select('id,activity_id,publication_mode,scheduled_at,state,caption').eq('brand','muvens').order('scheduled_at').limit(100)
+  ]);
+  if(error||queueError) return <section className="card text-sm text-muted">Fila de preparação ainda indisponível. A publicação automática permanece desativada.</section>;
+  const recorded=new Set((queue??[]).map(q=>q.activity_id));
+  const eligible=(activities??[]).filter(a=>/^est[aá]tico$/i.test(a.format??'')&&!recorded.has(a.id));
+  const candidates=await Promise.all(eligible.map(async a=>{
+    const result=await admin.storage.from(EDITORIAL_MEDIA_BUCKET).list('muvens/'+a.id,{limit:100});
+    const images=(result.data??[]).filter(f=>f.id&&f.metadata?.mimetype==='image/jpeg'&&/\.jpe?g$/i.test(f.name));
+    return {...a,images};
+  }));
+  return <section className="space-y-4">
+    <div className="card flex items-start gap-3 !p-4"><ShieldCheck className="h-5 w-5 shrink-0 text-ok"/><div><h3 className="font-semibold">Envio à Meta desativado</h3><p className="mt-1 text-sm text-muted">Nesta fase, prepare posts estáticos aprovados com JPG e legenda final, escolhendo publicação manual ou automática. A fila não envia nada à Meta. Carrosséis e Reels serão adicionados após a validação do publicador.</p></div></div>
+    <div className="card"><h3 className="mb-3 flex items-center gap-2 font-semibold"><CalendarClock className="h-4 w-4"/>Fila de preparação</h3>
+      {queue?.length?<div className="space-y-3">{queue.map(q=><div key={q.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3 last:border-0"><div><p className="text-sm font-medium">{activities?.find(a=>a.id===q.activity_id)?.title??'Conteúdo '+q.activity_id.slice(0,8)}</p><p className="text-xs text-muted">{q.publication_mode==='manual'?'Manual · aguardando confirmação':q.scheduled_at?'Automática · '+new Date(q.scheduled_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Automática · horário indisponível'} · {q.state==='prepared'?'Preparado, sem publicação':'Cancelado'}</p></div>{q.state==='prepared'&&<form action={cancelPrepared.bind(null,q.id)}><SubmitButton className="btn btn-sm" confirm="Cancelar este registro de preparação?">Cancelar</SubmitButton></form>}</div>)}</div>:<p className="text-sm text-muted">Nenhum conteúdo preparado.</p>}
+    </div>
+    <h3 className="font-semibold">Posts aprovados disponíveis</h3>
+    {candidates.length===0&&<section className="card text-sm text-muted">Nenhum post estático aprovado disponível. <Link className="underline" href="/marketing?brand=muvens&tab=calendar">Abrir calendário</Link></section>}
+    {candidates.map(a=><details key={a.id} className="card"><summary className="cursor-pointer text-sm font-medium">{a.title}</summary>{a.images.length===0?<p className="mt-3 text-sm text-muted">Anexe uma imagem JPG antes de preparar. <Link className="underline" href={'/marketing/midias/'+a.id}>Artes e vídeos</Link></p>:<form action={preparePublication.bind(null,a.id)} className="mt-4 space-y-3"><Field label="Imagem JPG"><select name="media" required className="input"><option value="">Selecione a arte</option>{a.images.map(f=><option key={f.name} value={f.name}>{f.name.replace(/^[0-9a-f-]{36}-/i,'')}</option>)}</select></Field><PublicationMode date={a.planned_on??''} time={a.description?.match(/Horário Brasília:\s*(\d{2}:\d{2})/)?.[1]??''}/><Field label="Legenda final"><textarea name="caption" required maxLength={2200} rows={5} className="input" placeholder="Cole somente a legenda que irá ao Instagram."/></Field><SubmitButton>Preparar publicação</SubmitButton></form>}</details>)}
+    <p className="text-xs text-muted">Registros cancelados são preservados; reagendamento e edição da fila serão implementados antes da ativação do publicador.</p>
+  </section>;
+}
