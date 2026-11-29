@@ -107,10 +107,27 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
       )}
 
       {tab === 'integracoes' && (
-      <section className="card"><h2 className="mb-4 text-base font-semibold">Integrações</h2>
-        <p className="mb-4 text-sm text-muted">Configure os aplicativos oficiais para habilitar as conexões. O status de cada rede é consultado em tempo real, sem simular contas conectadas.</p>
-        <Link href="/configuracoes/redes" className="btn btn-primary mb-5">Conectar Instagram, Facebook e LinkedIn</Link>
-        <ul className="divide-y divide-line">{INTEGRATIONS.map((i) => <li key={i.name} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><div><div className="font-medium">{i.name}</div><div className="text-xs text-muted">{i.need}</div></div><span className="flex gap-2"><span className="badge">{i.phase}</span><Pending>Pendente</Pending></span></li>)}</ul></section>
+        <div className="mx-auto max-w-[1100px] space-y-5">
+          <section className="rounded-2xl border border-line bg-surface p-5 sm:p-7">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Redes sociais</span>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-5">
+              <div className="max-w-xl">
+                <h2 className="text-xl font-semibold">Vamos conectar as redes da Muvens?</h2>
+                <p className="mt-2 text-sm leading-6 text-muted">Reúna Instagram, Facebook e LinkedIn em um só lugar para acompanhar o que funciona nas suas publicações.</p>
+                <p className="mt-2 text-xs text-muted">O acesso é feito com autorização das próprias redes. Você pode desconectar quando quiser.</p>
+              </div>
+              <Link href="/configuracoes/redes" className="btn btn-primary shrink-0">Gerenciar minhas redes →</Link>
+            </div>
+          </section>
+          <details className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+            <summary className="cursor-pointer text-sm font-semibold">Outras integrações e recursos futuros</summary>
+            <p className="mt-2 text-xs leading-5 text-muted">Esses recursos ainda estão em preparação. Abra os detalhes somente quando precisar configurá-los.</p>
+            <ul className="mt-4 divide-y divide-line border-t border-line">{INTEGRATIONS.map((i) => <li key={i.name} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+              <div><div className="font-medium">{i.name}</div><div className="text-xs text-muted">{i.need}</div></div>
+              <span className="flex gap-2"><span className="badge">{i.phase}</span><Pending>Pendente</Pending></span>
+            </li>)}</ul>
+          </details>
+        </div>
       )}
 
       {tab === 'auditoria' && (
