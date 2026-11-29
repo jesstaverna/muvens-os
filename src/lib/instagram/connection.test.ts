@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { checkInstagramAccounts } from './connection';
+import { checkInstagramAccounts, checkInstagramBrand, getRecentPosts } from './connection';
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe('Instagram connection probe', () => {
@@ -30,5 +30,34 @@ describe('Instagram connection probe', () => {
     vi.stubEnv('INSTAGRAM_GURIA_ACCESS_TOKEN', '');
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: '17841448834596397', username: 'guria.dodesign' }), { status: 200 })));
     expect((await checkInstagramAccounts())[0].status).toBe('error');
+  });
+});
+
+describe('Brand-scoped media', () => {
+  it('queries only the selected brand and excludes credentials from returned media', async () => {
+    vi.stubEnv('INSTAGRAM_MUVENS_ACCESS_TOKEN', 'muvens-secret');
+    vi.stubEnv('INSTAGRAM_GURIA_ACCESS_TOKEN', 'guria-secret');
+    vi.stubEnv('INSTAGRAM_GRAPH_VERSION', 'v27.0');
+    const fetcher = vi.fn(async (url: URL, options: RequestInit) => {
+      expect((options.headers as Record<string, string>).Authorization).toBe('Bearer guria-secret');
+      expect(url.pathname).toContain('17841448834596397');
+      return new Response(JSON.stringify(url.pathname.endsWith('/media') ?
+        { data: [{ id: 'post1', timestamp: '2026-11-20T12:00:00Z', media_type: 'IMAGE', permalink: 'https://www.instagram.com/p/example/', caption: 'Test', like_count: 8, comments_count: 0, access_token: 'guria-secret' }], paging: { next: 'https://graph.facebook.com/?access_token=guria-secret' } } :
+        { id: '17841448834596397', username: 'guria.dodesign', followers_count: 10 }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const result = await getRecentPosts('guria');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(result.posts[0]?.likes).toBe(8);
+    expect(result.posts[0]?.comments).toBe(0);
+    expect(JSON.stringify(result)).not.toContain('guria-secret');
+  });
+  it('does not query media when the selected account cannot be validated', async () => {
+    vi.stubEnv('INSTAGRAM_MUVENS_ACCESS_TOKEN', '');
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    expect((await checkInstagramBrand('muvens')).status).toBe('missing');
+    expect((await getRecentPosts('muvens')).error).toBeDefined();
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });
