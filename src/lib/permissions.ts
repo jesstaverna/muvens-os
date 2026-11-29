@@ -13,7 +13,7 @@ export const STAFF: Role[] = ['admin', 'comercial', 'financeiro', 'designer', 't
 
 export type ModuleKey =
   | 'dashboard' | 'crm' | 'prospeccao' | 'atendimento-ia' | 'propostas' | 'contratos' | 'clientes' | 'brand' | 'projetos'
-  | 'calendario' | 'trafego' | 'financeiro' | 'metas' | 'relatorios' | 'ia' | 'portal' | 'automacoes' | 'configuracoes';
+  | 'calendario' | 'marketing' | 'trafego' | 'financeiro' | 'metas' | 'relatorios' | 'ia' | 'portal' | 'automacoes' | 'configuracoes';
 
 export interface ModuleDef {
   key: ModuleKey;
@@ -43,6 +43,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'projetos', group: 'Clientes e produção', label: 'Projetos e Tarefas', href: '/projetos', roles: STAFF, phase: 2, done: true, icon: 'list-checks', summary: 'Kanban, lista e controle de entregáveis.' },
   { key: 'calendario', group: 'Clientes e produção', label: 'Calendário de Produção', href: '/calendario', roles: STAFF, phase: 2, done: true, icon: 'calendar', summary: 'Prazos e entregas de produção.' },
 
+  { key: 'marketing', group: 'Marketing', label: 'Central de Marketing', href: '/marketing', roles: ['admin'], phase: 3, icon: 'calendar', summary: 'Conexões do Instagram; publicação e automações em desenvolvimento.' },
   { key: 'trafego', group: 'Marketing', label: 'Tráfego Pago', href: '/trafego', roles: ['admin', 'trafego'], phase: 3, icon: 'bar-chart-3', summary: 'Meta Ads e Google Ads por cliente.',
     planned: ['Investimento, CTR, CPC, CPM, CPL, ROAS', 'Alertas de custo por lead e orçamento', 'Relatórios compartilháveis', 'Integrações pendentes: contas e tokens Meta/Google'] },
   { key: 'financeiro', group: 'Finanças', label: 'Financeiro', href: '/financeiro', roles: ['admin', 'financeiro'], phase: 1, icon: 'wallet', summary: 'Entradas, saídas, recorrências e previsão.' },
