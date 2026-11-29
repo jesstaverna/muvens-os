@@ -3,6 +3,7 @@ import { appUrl } from '@/lib/app-url';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { AREAS, parseAnswers, type Answers } from '@/lib/leads/qualify';
 import { intakeLead } from '@/lib/leads/intake';
+import { parseSitesRequest, sitesMetadata, SITES_SERVICE } from '@/lib/leads/sites-request';
 import { allowedOrigin, rateLimited, sourceFromUtm } from '@/lib/leads/public-form';
 
 export const dynamic = 'force-dynamic';
@@ -45,9 +46,12 @@ export async function POST(req: NextRequest) {
     answers = pa.answers;
   }
   const s = (k: string) => { const v = String(b[k] ?? '').trim().slice(0, 200); return v || null; };
+  const request = parseSitesRequest(b);
+  if (request.kind === 'invalid') return json(origin, { ok: false, error: request.error }, 400);
+  const metadata = request.kind === 'sites' ? sitesMetadata(request.fields) : {};
   const db = createAdminClient();
   try {
-    const r = await intakeLead(db, { nome, email, telefone: tel, empresa: s('empresa'), servico: 'Diagnóstico gratuito', site: s('site'), instagram: s('instagram'), source: sourceFromUtm(s('utm_source'), s('utm_medium')), campaign_name: s('utm_campaign'), ad_name: s('utm_content'), utm_medium: s('utm_medium'), utm_term: s('utm_term'), pagina: s('page_url') }, appUrl(), answers);
+    const r = await intakeLead(db, { nome, email, telefone: tel, empresa: s('empresa'), servico: request.kind === 'sites' ? SITES_SERVICE : 'Diagnóstico gratuito', ...metadata, site: s('site'), instagram: s('instagram'), source: sourceFromUtm(s('utm_source'), s('utm_medium')), campaign_name: s('utm_campaign'), ad_name: s('utm_content'), utm_medium: s('utm_medium'), utm_term: s('utm_term'), ...(request.kind === 'sites' ? { utm_source: s('utm_source'), fbclid: s('fbclid') } : {}), pagina: s('page_url') }, appUrl(), answers);
     if (!r.ok) return json(origin, { ok: false, error: 'não foi possível registrar agora' }, 500);
     let prospectId = r.prospectId ?? null;
     if (!prospectId && r.leadId) prospectId = (await db.from('prospects').select('id').eq('lead_id', r.leadId).limit(1).maybeSingle()).data?.id ?? null;
