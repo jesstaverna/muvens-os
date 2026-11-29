@@ -1,8 +1,9 @@
 import Link from 'next/link';
+import { ChevronDown, ClipboardList, ArrowRight } from 'lucide-react';
 import { personName } from '@/lib/people';
 import { taskDisplayTitle } from '@/lib/projects/task-label';
 import { requireModule } from '@/lib/session';
-import { PageHeader, Stat, Tabs, Empty, Field } from '@/components/ui';
+import { PageHeader, Stat, Empty, Field } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { TaskBoard, type KTask } from './TaskBoard';
 import { CalendarView, TimelineView } from '@/components/BoardViews';
@@ -49,23 +50,98 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
 
   const boardTasks: BoardTask[] = tasks.map((t) => ({ id: t.id, title: taskDisplayTitle(t.task_number, t.client, t.title), status: t.status, area: t.area, starts_on: t.starts_on, due_on: t.due_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, project_id: t.project_id, project: `${t.client ?? ''} · ${t.project ?? ''}`, assignee: t.assignee, assignees: t.assignees, contacts: t.contacts, links: 0, comments: 0, client_wait_days: t.client_wait_days }));
   const qs = (extra: Record<string, string>) => { const p = new URLSearchParams({ ...(sp.client ? { client: sp.client } : {}), ...(sp.project ? { project: sp.project } : {}), ...(sp.me ? { me: '1' } : {}), ...extra }); return `/projetos?${p}`; };
-  const TABS = [{ key: 'kanban', label: 'Kanban' }, { key: 'timeline', label: 'Linha do tempo' }, { key: 'calendario', label: 'Calendário' }, { key: 'lista', label: 'Lista' }, { key: 'metricas', label: 'Métricas' }, { key: 'pessoas', label: 'Pessoas por projeto' }, { key: 'projetos', label: 'Projetos por cliente' }, { key: 'entregaveis', label: 'Entregáveis contratados' }, ...(views.includes('rentabilidade') ? [{ key: 'rentabilidade', label: 'Rentabilidade' }] : []), ...(views.includes('avisos') ? [{ key: 'avisos', label: 'Prazos e avisos' }] : [])];
+  const mainViews = [
+    { key: 'kanban', label: 'Quadro' },
+    { key: 'lista', label: 'Lista' },
+    { key: 'calendario', label: 'Calendário' },
+    { key: 'timeline', label: 'Linha do tempo' },
+  ];
+  const otherViews = [
+    { key: 'projetos', label: 'Projetos por cliente' },
+    { key: 'pessoas', label: 'Pessoas por projeto' },
+    { key: 'entregaveis', label: 'Entregáveis contratados' },
+    { key: 'metricas', label: 'Métricas de produção' },
+    ...(views.includes('rentabilidade') ? [{ key: 'rentabilidade', label: 'Rentabilidade' }] : []),
+    ...(views.includes('avisos') ? [{ key: 'avisos', label: 'Prazos e avisos' }] : []),
+  ];
+  const extraActive = otherViews.find(v => v.key === view);
+  const filteredByQuery = Boolean(sp.client || sp.project || sp.me);
   const late = tasks.filter((t) => t.late).length;
 
   return (
     <>
-      <PageHeader title="Projetos e Tarefas" subtitle="Planeje, distribua e acompanhe a produção da agência em um só lugar."
-        actions={canWrite ? <>{['admin', 'comercial'].includes(profile.role) && <LinkButton href="/portal/visualizar" className="btn">Ver como o cliente</LinkButton>}<LinkButton href="/projetos/novo" className="btn">Novo projeto</LinkButton><LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton></> : undefined} />
-      <Tabs current={view} items={TABS.map((t) => ({ ...t, href: `/projetos?view=${t.key}` }))} />
+      <PageHeader title="Projetos e tarefas" subtitle="Um lugar para acompanhar o que precisa ser feito, quem está cuidando e o que já foi entregue."
+        actions={canWrite ? <div className="flex flex-wrap items-center gap-2">
+          <LinkButton href="/projetos/novo" className="btn">Novo projeto</LinkButton>
+          <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">+ Criar tarefa</LinkButton>
+        </div> : undefined} />
+
+      <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-2 sm:p-2.5">
+        <nav aria-label="Visualizar tarefas" className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {mainViews.map(tab => <Link key={tab.key} href={qs({ view: tab.key })}
+            aria-current={view === tab.key ? 'page' : undefined}
+            className={'rounded-xl px-3.5 py-2.5 text-[13px] font-medium transition ' +
+              (view === tab.key ? 'bg-[#DCEA1E] text-[#10130D]' : 'text-muted hover:bg-subtle hover:text-fg')}>
+            {tab.label}
+          </Link>)}
+        </nav>
+        <div className="ml-auto flex items-center gap-2">
+          <details className="group relative">
+            <summary className={'flex cursor-pointer list-none items-center gap-1.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition hover:bg-subtle ' +
+              (extraActive ? 'bg-subtle text-fg' : 'text-muted')}>
+              {extraActive?.label ?? 'Mais opções'} <ChevronDown className="h-3.5 w-3.5" />
+            </summary>
+            <div className="absolute right-0 z-30 mt-2 w-[240px] rounded-xl border border-line bg-surface p-1.5 shadow-xl">
+              {otherViews.map(tab => <Link key={tab.key} href={qs({ view: tab.key })}
+                aria-current={view === tab.key ? 'page' : undefined}
+                className={'block rounded-lg px-3 py-2 text-[13px] transition ' +
+                  (view === tab.key ? 'bg-[#DCEA1E]/20 font-semibold' : 'hover:bg-subtle')}>
+                {tab.label}
+              </Link>)}
+              {['admin', 'comercial'].includes(profile.role) && <div className="mt-1 border-t border-line pt-1">
+                <Link href="/portal/visualizar" className="block rounded-lg px-3 py-2 text-[13px] text-muted hover:bg-subtle hover:text-fg">
+                  Visualizar como cliente
+                </Link>
+              </div>}
+            </div>
+          </details>
+        </div>
+      </div>
 
       {(view === 'kanban' || view === 'lista' || view === 'timeline' || view === 'calendario') && (
         <>
-          <form method="get" className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-surface p-3"><input type="hidden" name="view" value={view} />
-            <select name="client" defaultValue={sp.client ?? ''} className="input !w-auto min-w-[170px] !py-2" aria-label="Cliente"><option value="">Todos os clientes</option>{clients?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-            <select name="project" defaultValue={sp.project ?? ''} className="input !w-auto min-w-[180px] !py-2" aria-label="Projeto"><option value="">Todos os projetos</option>{projects?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-            <label className="flex items-center gap-2 px-2 pb-2.5 text-sm"><input type="checkbox" name="me" value="1" defaultChecked={!!sp.me} /> Só minhas</label>
-            <button className="btn btn-dark !py-2">Aplicar filtros</button>{late > 0 && <span className="pb-2.5 text-sm text-danger">{late} atrasada(s)</span>}</form>
-          {!tasks.length ? <Empty title="Nenhuma tarefa" text="Crie um projeto para o cliente e adicione tarefas. Ao assinar um contrato, o projeto de onboarding é criado automaticamente." action={canWrite ? <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton> : undefined} />
+          <form method="get" aria-label="Filtrar tarefas" className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3">
+            <input type="hidden" name="view" value={view} />
+            <select name="client" defaultValue={sp.client ?? ''} className="input !w-auto min-w-[160px] flex-1 !py-2 sm:flex-none" aria-label="Filtrar cliente">
+              <option value="">Todos os clientes</option>{clients?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <select name="project" defaultValue={sp.project ?? ''} className="input !w-auto min-w-[180px] flex-1 !py-2 sm:flex-none" aria-label="Filtrar projeto">
+              <option value="">Todos os projetos</option>{projects?.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <label className="flex items-center gap-2 px-2 text-xs font-medium text-muted">
+              <input type="checkbox" name="me" value="1" defaultChecked={!!sp.me} /> Só minhas tarefas
+            </label>
+            <button className="btn btn-dark !py-2" type="submit">Filtrar</button>
+            {filteredByQuery && <Link href={'/projetos?view=' + view} className="px-2 text-xs text-muted underline hover:text-fg">Limpar filtros</Link>}
+            {late > 0 && <span className="ml-auto text-xs font-medium text-danger">{late} {late === 1 ? 'atrasada' : 'atrasadas'}</span>}
+          </form>
+          {!tasks.length ? <div className="rounded-2xl border border-dashed border-line bg-surface px-5 py-12 text-center sm:py-16">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#DCEA1E]/20"><ClipboardList className="h-5 w-5" /></span>
+            <h2 className="mt-4 text-lg font-semibold">
+              {filteredByQuery ? 'Nenhuma tarefa encontrada com esses filtros.' : 'Seu quadro está pronto para começar.'}
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
+              {filteredByQuery
+                ? 'Tente escolher outro cliente, projeto ou visualizar as tarefas de toda a equipe.'
+                : 'As demandas da equipe e os pedidos dos clientes aparecerão aqui, sempre organizados por etapa.'}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              {filteredByQuery
+                ? <Link href="/projetos?view=kanban" className="btn btn-primary">Ver todas as tarefas <ArrowRight className="h-4 w-4" /></Link>
+                : canWrite && <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">+ Criar primeira tarefa</LinkButton>}
+              {!filteredByQuery && <LinkButton href="/projetos?view=projetos" className="btn">Ver projetos</LinkButton>}
+            </div>
+          </div>
             : view === 'kanban' ? <TaskBoard tasks={tasks} canWrite={canWrite} /> : view === 'timeline' ? <TimelineView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : view === 'calendario' ? <CalendarView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : (
               <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Tarefa</th><th className="th">Cliente / projeto</th><th className="th">Responsável</th><th className="th">Prazo</th><th className="th">Prioridade</th><th className="th">Status</th></tr></thead>
                 <tbody>{tasks.map((t) => (<tr key={t.id} className="border-b border-line last:border-0 hover:bg-subtle/60"><td className="td"><Link className="font-medium hover:underline" href={`/projetos/tarefas/${t.id}`}>{taskDisplayTitle(t.task_number, t.client, t.title)}</Link>{t.out_of_scope && <span className="ml-2 badge border-amber-500/40 text-warn">fora do escopo</span>}</td>
