@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { ChevronLeft, ChevronRight, CalendarDays, List, Clapperboard, Copy, Image as ImageIcon } from 'lucide-react';
+import { calendarMonth, shiftCalendarMonth, calendarDays, brasiliaMonth } from '@/lib/editorial-calendar';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { InstagramBrand } from '@/lib/instagram/connection';
 import { EDITORIAL_PLAN_IDS, EDITORIAL_STATES, editorialStatus } from '@/lib/editorial';
@@ -17,7 +19,7 @@ function monthLabel(key: string) {
 function dayLabel(key: string) {
   return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', weekday: 'short', timeZone: 'UTC' }).format(new Date(key + 'T12:00:00Z'));
 }
-export async function EditorialCalendar({ supabase, brand, month }: { supabase: SupabaseClient; brand: InstagramBrand; month?: string }) {
+export async function EditorialCalendar({ supabase, brand, month, view, selected, format, status }: { supabase: SupabaseClient; brand: InstagramBrand; month?: string; view?: string; selected?: string; format?: string; status?: string }) {
   const planId = plans[brand];
   if (!planId) return <section className="card"><h3 className="font-semibold">Nenhum planejamento vinculado</h3><p className="mt-2 text-sm text-muted">A Guria do Design ainda não possui um plano vinculado a este calendário. Os conteúdos da Muvens não serão exibidos aqui.</p></section>;
   const { data: plan, error: planError } = await supabase.from('marketing_plans').select('id,title').eq('id', planId).eq('scope', 'interno').is('client_id', null).maybeSingle();
@@ -25,16 +27,34 @@ export async function EditorialCalendar({ supabase, brand, month }: { supabase: 
   const { data, error } = await supabase.from('marketing_activities').select('id,title,channel,format,status,planned_on,description,cta,destination_url').eq('plan_id', planId).eq('kind', 'conteudo').not('planned_on', 'is', null).order('planned_on').order('id');
   if (error) return <section className="card text-sm text-muted">Não foi possível carregar os conteúdos.</section>;
   const activities = (data ?? []) as Activity[];
-  const months = [...new Set(activities.map(a => a.planned_on!.slice(0, 7)))];
-  const current = month && months.includes(month) ? month : months[0];
-  const filtered = activities.filter(a => a.planned_on?.startsWith(current ?? 'none'));
+  const today=brasiliaMonth();
+  const current=month&&calendarMonth(month)?month:today;
+  const monthItems=activities.filter(a=>a.planned_on?.startsWith(current));
+  const formats=[...new Set(activities.map(a=>a.format).filter((v):v is string=>!!v))];
+  const statuses=[...new Set(activities.map(a=>a.status))];
+  const filtered=monthItems.filter(a=>(!format||a.format===format)&&(!status||a.status===status));
+  const listView=view==='list';
+  const href=(m:string,v:string=listView?'list':'month',id?:string)=>{
+    const params=new URLSearchParams({brand,tab:'calendar',month:m,view:v});
+    if(format)params.set('format',format);if(status)params.set('status',status);if(id)params.set('selected',id);
+    return '/marketing?'+params.toString();
+  };
+  const active=filtered.find(a=>a.id===selected);
+  const detailItems=listView?filtered:active?[active]:[];
   return <section>
-    <div className="card mb-4"><h3 className="font-semibold">{plan.title}</h3><p className="mt-1 text-sm text-muted">{activities.length} conteúdos planejados · horário de Brasília · publicação automática desativada</p>
-      <div className="mt-4 flex flex-wrap gap-2">{months.map(m => <Link key={m} aria-current={m === current ? 'true' : undefined} className={'rounded-lg border px-3 py-2 text-sm capitalize ' + (m === current ? 'bg-lime text-black border-transparent' : 'border-line text-muted')} href={'/marketing?brand=' + brand + '&tab=calendar&month=' + m}>{monthLabel(m)}</Link>)}</div>
+    <div className="card mb-4 !p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Calendário editorial</h3><p className="mt-1 text-xs text-muted">{plan.title} · {activities.length} conteúdos no plano</p></div><div className="flex flex-wrap gap-2"><Link className="btn btn-sm" href={href(today)}>Hoje</Link><Link className={'btn btn-sm '+(!listView?'btn-primary':'')} href={href(current,'month')}><CalendarDays className="h-4 w-4"/>Mês</Link><Link className={'btn btn-sm '+(listView?'btn-primary':'')} href={href(current,'list')}><List className="h-4 w-4"/>Lista</Link></div></div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Link aria-label="Mês anterior" className="btn btn-sm" href={href(shiftCalendarMonth(current,-1))}><ChevronLeft className="h-4 w-4"/></Link><h4 className="min-w-36 text-center text-lg font-semibold capitalize">{monthLabel(current)}</h4><Link aria-label="Próximo mês" className="btn btn-sm" href={href(shiftCalendarMonth(current,1))}><ChevronRight className="h-4 w-4"/></Link></div><span className="text-xs text-muted">{filtered.length} de {monthItems.length} conteúdos · Brasília</span></div>
+      <form method="get" className="mt-4 flex flex-wrap items-center gap-2"><input type="hidden" name="brand" value={brand}/><input type="hidden" name="tab" value="calendar"/><input type="hidden" name="month" value={current}/><input type="hidden" name="view" value={listView?'list':'month'}/><select className="input !w-auto !py-1.5 text-sm" name="format" aria-label="Filtrar formato" defaultValue={format??''}><option value="">Todos os formatos</option>{formats.map(f=><option key={f} value={f}>{f}</option>)}</select><select className="input !w-auto !py-1.5 text-sm" name="status" aria-label="Filtrar situação" defaultValue={status??''}><option value="">Todas as situações</option>{statuses.map(s=><option key={s} value={s}>{editorialStatus(s).label}</option>)}</select><button className="btn btn-sm">Filtrar</button></form>
     </div>
-    <div className="space-y-3">{filtered.map(a => {
+    {!listView&&<div className="card mb-4 overflow-x-auto !p-0"><div className="min-w-[730px]">
+      <div className="grid grid-cols-7 border-b border-line bg-subtle">{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(d=><div key={d} className="p-2 text-center text-xs font-medium text-muted">{d}</div>)}</div>
+      <div className="grid grid-cols-7">{calendarDays(current).map((day,i)=><div key={day??'empty-'+i} className={'min-h-[110px] min-w-0 border-b border-r border-line p-1.5 '+(!day?'bg-subtle/60':'bg-surface')}>{day&&<><span className="text-xs font-medium text-muted">{Number(day.slice(-2))}</span><div className="mt-1 space-y-1">{filtered.filter(a=>a.planned_on===day).map(a=>{const Icon=/reels|video|vídeo/i.test(a.format??'')?Clapperboard:/carrossel/i.test(a.format??'')?Copy:ImageIcon;return <Link key={a.id} href={href(current,'month',a.id)+'#editorial-detail'} className={'block rounded-lg border p-1.5 text-xs '+(a.id===selected?'border-fg':'border-line')+' '+editorialStatus(a.status).tone}><span className="flex items-center gap-1"><Icon className="h-3 w-3 shrink-0"/><span className="truncate">{a.format??'Post'}</span></span><span className="mt-1 line-clamp-2 font-medium">{a.title}</span><span className="mt-1 block text-[10px]">{a.description?.match(/Horário Brasília:\s*(\d{2}:\d{2})/)?.[1]??'—'} · {editorialStatus(a.status).label}</span></Link>})}</div></>}</div>)}</div>
+    </div></div>}
+    {!listView&&!active&&filtered.length>0&&<p className="mb-4 text-sm text-muted">Selecione um conteúdo na grade para abrir o briefing, editar ou anexar mídias.</p>}
+    <div id="editorial-detail" className="scroll-mt-6 space-y-3">{detailItems.map(a => {
       const time = a.description?.match(/Horário Brasília:\s*(\d{2}:\d{2})/)?.[1];
-      return <details className="card" key={a.id}>
+      return <details className="card" key={a.id} open={!listView || undefined}>
         <summary className="cursor-pointer">
           <div className="inline-flex flex-wrap items-center gap-2 align-middle"><span className="text-sm text-muted">{dayLabel(a.planned_on!)}{time ? ' · ' + time : ''}</span><span className="badge">{a.format ?? 'Conteúdo'}</span><span className={`badge ${editorialStatus(a.status).tone}`}>{editorialStatus(a.status).label}</span></div>
           <h4 className="mt-2 font-semibold">{a.title}</h4><p className="mt-1 text-xs text-muted">{a.channel ?? 'Canal não informado'} · Abrir briefing completo</p>
@@ -59,6 +79,6 @@ export async function EditorialCalendar({ supabase, brand, month }: { supabase: 
         </details>}
       </details>;
     })}</div>
-    {filtered.length === 0 && <section className="card text-sm text-muted">Nenhum conteúdo com data neste plano.</section>}
+    {filtered.length === 0 && <section className="card text-sm text-muted">Nenhum conteúdo neste mês ou filtro.</section>}
   </section>;
 }

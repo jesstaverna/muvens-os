@@ -128,3 +128,23 @@ export async function getInstagramInsights(slug: InstagramBrand): Promise<Instag
   const [reach, interactions] = await Promise.all([metric('reach'), metric('total_interactions')]);
   return { ...result, reach, interactions, unavailable: reach === undefined || interactions === undefined };
 }
+
+export type PublishingPreflight = { available: boolean; used?: number; limit?: number; duration?: number; detail?: string };
+/** Read-only: confirms whether Meta returns publishing quota, not permission to publish. */
+export async function checkPublishingQuota(slug: InstagramBrand): Promise<PublishingPreflight> {
+  const account = accounts.find(a => a.slug === slug);
+  if (!account) return { available: false, detail: 'Marca inválida.' };
+  const status = await probe(account);
+  if (status.status !== 'connected' || !status.host) return { available: false, detail: status.detail ?? 'Conexão indisponível.' };
+  const url = new URL('https://' + status.host + '/' + (process.env.INSTAGRAM_GRAPH_VERSION || 'v27.0') + '/' + account.id + '/content_publishing_limit');
+  url.searchParams.set('fields','quota_usage,config');
+  try {
+    const res = await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+process.env[account.key]!.trim()},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(7000)});
+    const body = await res.json();
+    if (!res.ok || body?.error) return {available:false,detail:'Meta: HTTP '+res.status+(Number.isInteger(body?.error?.code)?' / código '+body.error.code:'')};
+    const row = Array.isArray(body?.data) ? body.data[0] : undefined;
+    const used=count(row?.quota_usage),limit=count(row?.config?.quota_total),duration=count(row?.config?.quota_duration);
+    if(used===undefined||limit===undefined||limit===0) return {available:false,detail:'A Meta não retornou a cota de publicação.'};
+    return {available:true,used,limit,duration};
+  } catch {return {available:false,detail:'Consulta da cota indisponível.'};}
+}

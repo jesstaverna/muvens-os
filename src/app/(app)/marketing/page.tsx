@@ -52,7 +52,7 @@ function AccountCard({ a }: { a: Awaited<ReturnType<typeof checkInstagramBrand>>
   </section>;
 }
 
-export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string; month?: string; view?: string }> }) {
+export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string; month?: string; view?: string; selected?: string; format?: string; status?: string }> }) {
   const { supabase } = await requireModule('marketing');
   const sp = await searchParams;
   const brand: InstagramBrand = sp.brand === 'guria' ? 'guria' : 'muvens';
@@ -84,7 +84,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     {section.key === 'feed' && <div className="mb-5 flex flex-wrap gap-2">{[{key:'published',label:'Publicados'},{key:'planned',label:'Planejados'}].map(v=><Link key={v.key} href={href('feed')+'&view='+v.key} className={'rounded-lg border px-4 py-2 text-sm font-medium '+((plannedView?v.key==='planned':v.key==='published')?'bg-lime text-black border-transparent':'border-line text-muted')}>{v.label}</Link>)}</div>}
     {section.key === 'feed' && plannedView && <PlannedFeed brand={brand}/>}
     {feed && <>{feed.error ? <section className="card text-sm text-muted">{feed.error}</section> : <VisualFeed key={brand} posts={feed.posts} />}<p className="mt-4 text-xs text-muted">Até 12 publicações recentes da conta selecionada. O recorte das miniaturas é apenas visual; os arquivos originais não são alterados.</p><Link className="btn btn-sm mt-4" href={href('calendar')}>Ver conteúdos planejados</Link></>}
-    {section.key === 'calendar' && <EditorialCalendar supabase={supabase} brand={brand} month={sp.month} />}
+    {section.key === 'calendar' && <EditorialCalendar supabase={supabase} brand={brand} month={sp.month} view={sp.view} selected={sp.selected} format={sp.format} status={sp.status} />}
     {section.key === 'schedule' && <SchedulingQueue brand={brand}/>}
     {!section.ready && <section className="card"><h3 className="font-semibold">Em desenvolvimento</h3><p className="mt-2 text-sm text-muted">{section.description} Esta área ainda não executa ações nem apresenta dados simulados.</p></section>}
   </>;

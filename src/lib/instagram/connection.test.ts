@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { checkInstagramAccounts, checkInstagramBrand, getRecentPosts, getInstagramInsights, instagramThumbnail } from './connection';
+import { checkInstagramAccounts, checkInstagramBrand, getRecentPosts, getInstagramInsights, instagramThumbnail, checkPublishingQuota } from './connection';
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe('Instagram connection probe', () => {
@@ -90,4 +90,25 @@ describe('Instagram media previews', () => {
     expect(instagramThumbnail('http://cdninstagram.com/p.jpg')).toBeUndefined();
     expect(instagramThumbnail('https://cdninstagram.com/p.jpg?access_token=secret')).toBeUndefined();
   });
+});
+
+describe('Publishing quota preflight',()=>{
+ it('uses only GET and selected account token; preserves zero quota usage',async()=>{
+  vi.stubEnv('INSTAGRAM_MUVENS_ACCESS_TOKEN','muvens-secret');
+  vi.stubEnv('INSTAGRAM_GURIA_ACCESS_TOKEN','guria-secret');
+  const fetcher=vi.fn(async(url:URL,options:RequestInit)=>{
+   expect(url.pathname).toContain('17841461877688828');
+   expect((options.headers as Record<string,string>).Authorization).toBe('Bearer muvens-secret');
+   expect(options.method??'GET').toBe('GET');
+   return new Response(JSON.stringify(url.pathname.endsWith('/content_publishing_limit')?{data:[{quota_usage:0,config:{quota_total:100,quota_duration:86400}}]}:{id:'17841461877688828',username:'muvens_ag'}),{status:200});
+  });
+  vi.stubGlobal('fetch',fetcher);
+  expect(await checkPublishingQuota('muvens')).toEqual({available:true,used:0,limit:100,duration:86400});
+ });
+ it('does not claim publishing availability without a valid quota',async()=>{
+  vi.stubEnv('INSTAGRAM_MUVENS_ACCESS_TOKEN','');
+  const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
+  expect((await checkPublishingQuota('muvens')).available).toBe(false);
+  expect(fetcher).not.toHaveBeenCalled();
+ });
 });

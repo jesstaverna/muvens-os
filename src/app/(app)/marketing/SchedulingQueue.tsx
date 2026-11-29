@@ -4,7 +4,7 @@ import { requireModule } from '@/lib/session';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { EDITORIAL_PLAN_IDS } from '@/lib/editorial';
 import { EDITORIAL_MEDIA_BUCKET } from '@/lib/editorial-media';
-import type { InstagramBrand } from '@/lib/instagram/connection';
+import { checkPublishingQuota, type InstagramBrand } from '@/lib/instagram/connection';
 import { Field } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { preparePublication,cancelPrepared } from './schedule-actions';
@@ -20,6 +20,7 @@ export async function SchedulingQueue({brand}:{brand:InstagramBrand}) {
     admin.from('editorial_publish_queue').select('id,activity_id,publication_mode,scheduled_at,state,caption').eq('brand','muvens').order('scheduled_at').limit(100)
   ]);
   if(error||queueError) return <section className="card text-sm text-muted">Fila de preparação ainda indisponível. A publicação automática permanece desativada.</section>;
+  const quota=await checkPublishingQuota(brand);
   const recorded=new Set((queue??[]).map(q=>q.activity_id));
   const eligible=(activities??[]).filter(a=>/^est[aá]tico$/i.test(a.format??'')&&!recorded.has(a.id));
   const candidates=await Promise.all(eligible.map(async a=>{
@@ -29,6 +30,7 @@ export async function SchedulingQueue({brand}:{brand:InstagramBrand}) {
   }));
   return <section className="space-y-4">
     <div className="card flex items-start gap-3 !p-4"><ShieldCheck className="h-5 w-5 shrink-0 text-ok"/><div><h3 className="font-semibold">Envio à Meta desativado</h3><p className="mt-1 text-sm text-muted">Nesta fase, prepare posts estáticos aprovados com JPG e legenda final, escolhendo publicação manual ou automática. A fila não envia nada à Meta. Carrosséis e Reels serão adicionados após a validação do publicador.</p></div></div>
+    <div className="card !p-4"><h3 className="font-semibold">Verificação de publicação · Meta</h3>{quota.available?<p className="mt-2 text-sm">Cota consultada: {quota.used} de {quota.limit} publicações{quota.duration ? ` em ${Math.round(quota.duration/3600)} horas` : ""}. {quota.used!>=quota.limit!?"Limite atingido.":"Há capacidade na cota informada."}</p>:<p className="mt-2 text-sm text-muted">{quota.detail}</p>}<p className="mt-2 text-xs text-muted">Consulta somente leitura. Não comprova autorização de envio e não publica conteúdos.</p></div>
     <div className="card"><h3 className="mb-3 flex items-center gap-2 font-semibold"><CalendarClock className="h-4 w-4"/>Fila de preparação</h3>
       {queue?.length?<div className="space-y-3">{queue.map(q=><div key={q.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3 last:border-0"><div><p className="text-sm font-medium">{activities?.find(a=>a.id===q.activity_id)?.title??'Conteúdo '+q.activity_id.slice(0,8)}</p><p className="text-xs text-muted">{q.publication_mode==='manual'?'Manual · aguardando confirmação':q.scheduled_at?'Automática · '+new Date(q.scheduled_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Automática · horário indisponível'} · {q.state==='prepared'?'Preparado, sem publicação':'Cancelado'}</p></div>{q.state==='prepared'&&<form action={cancelPrepared.bind(null,q.id)}><SubmitButton className="btn btn-sm" confirm="Cancelar este registro de preparação?">Cancelar</SubmitButton></form>}</div>)}</div>:<p className="text-sm text-muted">Nenhum conteúdo preparado.</p>}
     </div>
