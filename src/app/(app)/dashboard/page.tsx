@@ -1,372 +1,365 @@
 import Link from 'next/link';
+import type { LucideIcon } from 'lucide-react';
 import {
-  AlertCircle, ArrowRight, CalendarDays, ChevronDown, ClipboardList,
-  Eye, HeartHandshake, Lightbulb, Megaphone, SlidersHorizontal,
-  Sparkles, TrendingUp, UsersRound, Wallet,
+  ArrowRight, CalendarDays, ChartNoAxesCombined, CheckCircle2,
+  CircleAlert, ClipboardList, Clock3, FolderKanban, Instagram,
+  Lightbulb, Plus, TrendingUp, UsersRound, Wallet,
 } from 'lucide-react';
 import { requireModule } from '@/lib/session';
-import { Empty, Stat } from '@/components/ui';
-import { ProgressBar, RevenueChart } from '@/components/Charts';
-import { money, moneyCompact, pct, dateBR } from '@/lib/format';
-import {
-  elapsedFraction, goalProgress, monthRange, todayBR, TASK_STATUS, type Basis,
-} from '@/lib/domain';
+import { dateBR, money } from '@/lib/format';
+import { goalProgress, elapsedFraction, monthRange, TASK_STATUS, todayBR, type Basis } from '@/lib/domain';
 import { taskDisplayTitle } from '@/lib/projects/task-label';
+import {
+  ChannelBars, GoalRing, MonthlyTrend, ProductionFlow,
+  type ProductionSegment, type MonthlyTrendPoint,
+} from '@/components/DashboardVisuals';
 
-export const metadata = { title: 'Visão da Muvens' };
+export const metadata = { title: 'Dashboard | MUVENS OS' };
 export const dynamic = 'force-dynamic';
-const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-const NETWORKS: Record<string,string> = {instagram:'Instagram',facebook:'Facebook',linkedin:'LinkedIn'};
-type SP = { m?:string; from?:string; to?:string; client?:string };
+
+const MONTHS = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const SHORT_MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const NETWORKS: Record<string,string> = { instagram:'Instagram',facebook:'Facebook',linkedin:'LinkedIn' };
+const formatNumber = (v:unknown)=>Number(v??0).toLocaleString('pt-BR');
+const one = <T,>(value:T|T[]|null|undefined):T|null => Array.isArray(value)?(value[0]??null):(value??null);
+
+type SP = {m?:string;from?:string;to?:string;client?:string};
+type Task = {id:string;task_number:number|null;title:string;status:string;priority:string;due_on:string|null;project_id:string};
 type SocialPeriod = {platform:string;reach:number;impressions:number;engagements:number;link_clicks:number;source:string;metric_flags:Record<string,unknown>|null};
-type SocialPost = {id:string;platform:string;post_title:string;post_url:string|null;published_on:string;reach:number;views:number;interactions:number};
-type TaskRow = {id:string;task_number:number|null;title:string;status:string;project_id:string};
-const isDate = (s?:string) => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s+'T00:00:00Z')));
-const number = (v:unknown) => Number(v ?? 0).toLocaleString('pt-BR');
-const first = <T,>(v:T|T[]|null|undefined):T|null => Array.isArray(v)?v[0]??null:v??null;
+type SocialPost = {id:string;post_title:string;platform:string;post_url:string|null;published_on:string;reach:number;views:number;interactions:number};
+type KPI = {title:string;value:string;description:string;href:string;Icon:LucideIcon;highlight?:boolean};
+
+function SectionHeading({number,title,description,href,linkLabel}:{
+  number:string;title:string;description?:string;href?:string;linkLabel?:string;
+}) {
+  return <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div className="flex min-w-0 items-start gap-3">
+      <span aria-hidden className="mt-0.5 text-xs font-semibold tabular-nums text-muted/70">{number}</span>
+      <div>
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        {description&&<p className="mt-1 max-w-xl text-xs leading-5 text-muted">{description}</p>}
+      </div>
+    </div>
+    {href&&<Link href={href} className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-muted transition hover:text-fg">
+      {linkLabel??'Ver detalhes'} <ArrowRight className="h-3.5 w-3.5"/>
+    </Link>}
+  </div>;
+}
 
 export default async function Dashboard({searchParams}:{searchParams:Promise<SP>}) {
   const {supabase,profile}=await requireModule('dashboard');
   const sp=await searchParams;
   const today=todayBR();
-  const [ty,tm]=today.split('-').map(Number);
-  let from:string,to:string,label:string;
-  if(isDate(sp.from)&&isDate(sp.to)&&sp.from!<=sp.to!){
-    from=sp.from!;to=sp.to!;label=dateBR(from)+' a '+dateBR(to);
-  } else {
-    const selected=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(sp.m??'');
-    const y=selected?Number(selected[1]):ty;
-    const mo=selected?Number(selected[2]):tm;
-    ({from,to}=monthRange(y,mo));
-    label=MONTHS[mo-1]+'/'+y;
-  }
-  const previousStart=Date.parse(from),previousEnd=Date.parse(to),day=86_400_000;
-  const prevTo=new Date(previousStart-day).toISOString().slice(0,10);
-  const prevFrom=new Date(previousStart-day-(previousEnd-previousStart)).toISOString().slice(0,10);
-  const clientId=sp.client&&/^[0-9a-f-]{36}$/i.test(sp.client)?sp.client:null;
-  const seeFinance=profile.role==='admin'||profile.role==='financeiro';
-  const seeSales=profile.role==='admin'||profile.role==='comercial';
-  const seeSocial=['admin','comercial','trafego'].includes(profile.role)&&!clientId;
-  const canWriteTask=['admin','comercial','designer','trafego'].includes(profile.role);
-  const socialMonth=from.slice(0,7);
-  const [sy,sm]=socialMonth.split('-').map(Number);
-  const {from:socialFrom,to:socialTo}=monthRange(sy,sm);
+  const [year,month]=today.slice(0,7).split('-').map(Number);
+  const selected=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(sp.m??'');
+  const selectedYear=selected?Number(selected[1]):year;
+  const selectedMonth=selected?Number(selected[2]):month;
+  const {from:monthFrom,to:monthTo}=monthRange(selectedYear,selectedMonth);
+  // Mantém compatibilidade com links de relatórios anteriores; a interface padrão mostra apenas o mês.
+  const dateOK=(v?:string)=>Boolean(v&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z')));
+  const from=dateOK(sp.from)&&dateOK(sp.to)&&sp.from!<=sp.to!?sp.from!:monthFrom;
+  const to=dateOK(sp.from)&&dateOK(sp.to)&&sp.from!<=sp.to!?sp.to!:monthTo;
+  const clientId=sp.client&&/^[a-f0-9-]{36}$/i.test(sp.client)?sp.client:null;
+  const finance=['admin','financeiro'].includes(profile.role);
+  const sales=['admin','comercial'].includes(profile.role);
+  const social=['admin','comercial','trafego'].includes(profile.role)&&!clientId;
+  const canCreate=['admin','comercial','designer','trafego'].includes(profile.role);
 
   const [
-    result,previous,clients,series,goal,alerts,projectsActive,tasksLate,
-    pendingRequests,recentTasks,projects,internalClient,
+    financialMetrics,activeProjects,lateTasks,clientRequests,queue,production,review,
+    recentTasks,projects,monthlySeries,goal,internalClient,
   ]=await Promise.all([
-    supabase.rpc('dashboard_metrics',{p_from:from,p_to:to,p_client:clientId}),
-    supabase.rpc('dashboard_metrics',{p_from:prevFrom,p_to:prevTo,p_client:clientId}),
-    supabase.from('clients').select('id,name').order('name'),
-    seeFinance?supabase.rpc('finance_monthly_series',{p_months:12}):Promise.resolve({data:null}),
-    supabase.from('goals').select('basis,revenue_target').eq('period_type','mensal').eq('period_start',from.slice(0,8)+'01').maybeSingle(),
-    supabase.from('notifications').select('id,severity,title,link').is('read_at',null).order('created_at',{ascending:false}).limit(3),
+    (finance||sales)
+      ?supabase.rpc('dashboard_metrics',{p_from:from,p_to:to,p_client:clientId})
+      :Promise.resolve({data:null,error:null}),
     (()=>{let q=supabase.from('projects').select('id',{count:'exact',head:true}).eq('status','em_andamento');if(clientId)q=q.eq('client_id',clientId);return q;})(),
-    (()=>{let q=supabase.from('tasks').select('id,projects!inner(client_id)',{count:'exact',head:true}).lt('due_on',today).in('status',['solicitada','a_fazer','em_andamento','produzido','ajustes']);if(clientId)q=q.eq('projects.client_id',clientId);return q;})(),
-    (()=>{let q=supabase.from('tasks').select('id,projects!inner(client_id)',{count:'exact',head:true}).eq('status','solicitada').eq('origin','cliente');if(clientId)q=q.eq('projects.client_id',clientId);return q;})(),
-    supabase.from('tasks').select('id,task_number,title,status,project_id').neq('status','cancelada')
-      .order('created_at',{ascending:false}).limit(5),
+    (()=>{let q=supabase.from('tasks').select('id,projects!inner(client_id)',{count:'exact',head:true})
+      .lt('due_on',today).in('status',['solicitada','aguardando_cliente','a_fazer','em_andamento','produzido','enviado','ajustes','aprovado']);
+      if(clientId)q=q.eq('projects.client_id',clientId);return q;})(),
+    (()=>{let q=supabase.from('tasks').select('id,projects!inner(client_id)',{count:'exact',head:true}).eq('status','solicitada').eq('origin','cliente');
+      if(clientId)q=q.eq('projects.client_id',clientId);return q;})(),
+    (()=>{let q=supabase.from('tasks').select('id,projects!inner(client_id)',{count:'exact',head:true})
+      .in('status',['solicitada','aguardando_cliente','a_fazer']);if(clientId)q=q.eq('projects.client_id',clientId);return q;})(),
+    (()=>{let q=supabase.from('tasks').select('id,projects!inner(client_id)',{count:'exact',head:true})
+      .in('status',['em_andamento','ajustes']);if(clientId)q=q.eq('projects.client_id',clientId);return q;})(),
+    (()=>{let q=supabase.from('tasks').select('id,projects!inner(client_id)',{count:'exact',head:true})
+      .in('status',['produzido','enviado','aprovado']);if(clientId)q=q.eq('projects.client_id',clientId);return q;})(),
+    supabase.from('tasks').select('id,task_number,title,status,priority,due_on,project_id')
+      .not('status','in','(entregue,cancelada)').order('created_at',{ascending:false}).limit(4),
     supabase.from('projects').select('id,name,client_id,clients(name)').order('created_at',{ascending:false}).limit(250),
-    seeSocial?supabase.from('clients').select('id').eq('name','MUVENS').maybeSingle():Promise.resolve({data:null,error:null}),
+    finance?supabase.rpc('finance_monthly_series',{p_months:6}):Promise.resolve({data:null,error:null}),
+    finance?supabase.from('goals').select('basis,revenue_target').eq('period_type','mensal').eq('period_start',monthFrom).maybeSingle()
+      :Promise.resolve({data:null,error:null}),
+    social?supabase.from('clients').select('id').eq('name','MUVENS').maybeSingle()
+      :Promise.resolve({data:null,error:null}),
   ]);
-  if(result.error||!result.data){
-    return <Empty title="Os indicadores não carregaram" text="Os dados da agência não foram apagados. Atualize esta página ou confira a conexão com o banco." action={<Link href="/inicio" className="btn btn-primary">Voltar para Início</Link>} />;
-  }
-  const m=result.data as Record<string,number>;
-  const pm=(previous.data??{}) as Record<string,number>;
-  const n=(key:string)=>Number(m[key]??0);
-  const change=(key:string)=>{
-    const previous=Number(pm[key]??0);
-    return previous>0?Math.round(((n(key)-previous)/previous)*100):null;
+
+  const metrics=(financialMetrics.data??{}) as Record<string,number>;
+  const metric=(name:string)=>Number(metrics[name]??0);
+  const hasMetrics=Boolean(financialMetrics.data&&!financialMetrics.error);
+  const count=(response:{count:number|null;error:unknown})=>response.error?null:(response.count??0);
+  const late=count(lateTasks);
+  const pending=count(clientRequests);
+  const active=count(activeProjects);
+  const statusesReady=!queue.error&&!production.error&&!review.error;
+  const breakdown:ProductionSegment[]=[
+    {label:'Na fila',count:queue.count??0,color:'#8E9592'},
+    {label:'Em produção',count:production.count??0,color:'#A4BD24'},
+    {label:'Revisão e entrega',count:review.count??0,color:'#DCEA1E'},
+  ];
+  const activeTasks=breakdown.reduce((sum,item)=>sum+item.count,0);
+  const projectLookup=new Map((projects.data??[]).map(project=>[project.id,project]));
+  const tasks=(recentTasks.data??[]) as Task[];
+  const taskHeading=(task:Task)=>{
+    const project=projectLookup.get(task.project_id);
+    return taskDisplayTitle(task.task_number,one(project?.clients)?.name??(project?.name==='MUVENS'?'MUVENS':null),task.title);
   };
-  const isMonth=from.endsWith('-01')&&to.slice(0,7)===from.slice(0,7);
-  const basis=(goal.data?.basis??'recebido') as Basis;
-  const actual=basis==='contratado'?n('contracted'):basis==='emitido'?n('issued'):n('received');
-  const target=goal.data&&isMonth?goalProgress({
-    target:Number(goal.data.revenue_target),basis,actual,
-    pendingReceivables:n('pending_in_period'),weightedPipeline:n('pipeline_weighted'),
-    elapsedFraction:elapsedFraction(from,to,today),
-  }):null;
-  const chart=(series.data as {month:string;received:number;spent:number}[]|null)?.map(r=>({
-    label:MONTHS[Number(r.month.slice(5,7))-1],a:Number(r.received),b:Number(r.spent),
-  }))??[];
-  const chartHasData=chart.some(c=>c.a!==0||c.b!==0);
-  const [{data:socialMetrics,error:metricsError},{data:topPosts,error:postsError}]=internalClient.data?.id?await Promise.all([
-    supabase.from('social_period_metrics').select('platform,reach,impressions,engagements,link_clicks,source,metric_flags')
-      .eq('client_id',internalClient.data.id).eq('period_start',socialFrom).eq('period_end',socialTo),
-    supabase.from('social_post_metrics').select('id,platform,post_title,post_url,published_on,reach,views,interactions')
-      .eq('client_id',internalClient.data.id).gte('published_on',socialFrom).lte('published_on',socialTo)
-      .order('interactions',{ascending:false}).limit(3),
-  ]):[{data:null,error:null},{data:null,error:null}];
-  const periods=(socialMetrics??[]) as SocialPeriod[];
-  const posts=(topPosts??[]) as SocialPost[];
-  const measured=(p:SocialPeriod,key:'reach'|'engagements'|'link_clicks')=>
-    p.source==='manual'||p.metric_flags?.[key]===true;
-  const socialTotal=(key:'reach'|'engagements'|'link_clicks')=>{
-    const available=periods.filter(p=>measured(p,key));
-    return available.length?number(available.reduce((sum,p)=>sum+Number(p[key]??0),0)):'—';
-  };
-  const projById=new Map((projects.data??[]).map(p=>[p.id,p]));
-  const taskRows=(recentTasks.data??[]) as TaskRow[];
-  const taskName=(task:TaskRow)=>{
-    const p=projById.get(task.project_id);
-    return taskDisplayTitle(task.task_number,first(p?.clients)?.name??(p?.name==='MUVENS'?'MUVENS':null),task.title);
-  };
-  const pendingCount=pendingRequests.error?null:(pendingRequests.count??0);
-  const lateCount=tasksLate.error?null:(tasksLate.count??0);
-  const activeProjects=projectsActive.error?null:(projectsActive.count??0);
-  const firstName=profile.full_name?.trim().split(/\s+/)[0]??'';
-  const cards=[
-    ...(seeFinance?[
-      {label:'Recebido no período',value:money(n('received')),detail:'O que entrou no caixa',href:'/financeiro'},
-      {label:'Receita recorrente',value:money(n('mrr')),detail:'Serviços mensais ativos',href:'/financeiro'},
-    ]:[]),
-    ...(seeSales?[{label:'Novos leads',value:number(n('leads_received')),detail:'Oportunidades recebidas',href:'/crm'}]:[]),
-    {label:'Projetos em andamento',value:activeProjects===null?'—':number(activeProjects),detail:'Trabalhos em produção',href:'/projetos?view=projetos'},
+  const selectedLabel=MONTHS[selectedMonth-1]+' de '+selectedYear;
+  const dailyNotes:string[]=[];
+  if(pending!==null&&pending>0)dailyNotes.push(pending+' '+(pending===1?'pedido de cliente para analisar':'pedidos de clientes para analisar'));
+  if(late!==null&&late>0)dailyNotes.push(late+' '+(late===1?'prazo vencido':'prazos vencidos'));
+  const daySummary=late===null||pending===null
+    ?'Acompanhe as entregas, os pedidos dos clientes e os resultados em um só lugar.'
+    :dailyNotes.length?dailyNotes.join(' e ')+'.'
+      :'Nenhum pedido de cliente pendente nem prazo vencido nos registros atuais.';
+  const kpis:KPI[]=[
+    ...(sales?[{title:'Leads no período',value:hasMetrics?formatNumber(metric('leads_received')):'—',
+      description:'Novos contatos',href:'/crm',Icon:UsersRound,highlight:false}]:[]),
+    {title:'Projetos ativos',value:active===null?'—':formatNumber(active),
+      description:'Em andamento',href:'/projetos?view=projetos',Icon:FolderKanban,highlight:false},
+    ...(finance?[{title:'Recebido no período',value:hasMetrics?money(metric('received')):'—',
+      description:'Entradas confirmadas',href:'/financeiro',Icon:Wallet,highlight:true}]:[]),
+    {title:'Prazos vencidos',value:late===null?'—':formatNumber(late),
+      description:late!==null&&late>0?'Precisa de atenção':'Sem pendências vencidas',
+      href:'/projetos?view=lista',Icon:Clock3,highlight:false},
   ];
 
-  return <div className="space-y-7 pb-10">
-    <header className="relative overflow-hidden rounded-[26px] bg-[#0E100C] px-6 py-7 text-white sm:px-9 sm:py-9">
-      <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-60 w-60 rounded-full bg-[#DCEA1E]/10 blur-3xl" />
-      <div className="relative flex flex-wrap items-center justify-between gap-5">
-        <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em] text-[#DCEA1E]">
-            <Sparkles className="h-3.5 w-3.5" /> Visão geral
+  const [{data:rawSocial,error:socialMetricsError},{data:rawPosts,error:postsError}]=internalClient.data?.id?await Promise.all([
+    supabase.from('social_period_metrics').select('platform,reach,impressions,engagements,link_clicks,source,metric_flags')
+      .eq('client_id',internalClient.data.id).eq('period_start',monthFrom).eq('period_end',monthTo),
+    supabase.from('social_post_metrics').select('id,post_title,platform,post_url,published_on,reach,views,interactions')
+      .eq('client_id',internalClient.data.id).gte('published_on',monthFrom).lte('published_on',monthTo)
+      .order('interactions',{ascending:false}).limit(2),
+  ]):[{data:null,error:null},{data:null,error:null}];
+  const socialPeriods=(rawSocial??[]) as SocialPeriod[];
+  const bestPosts=(rawPosts??[]) as SocialPost[];
+  const observed=(item:SocialPeriod,measure:'reach'|'engagements')=>
+    item.source==='manual'||item.metric_flags?.[measure]===true;
+  const sumObserved=(measure:'reach'|'engagements')=>{
+    const available=socialPeriods.filter(p=>observed(p,measure));
+    return available.length?formatNumber(available.reduce((sum,p)=>sum+Number(p[measure]??0),0)):'—';
+  };
+  const reachBars=(['instagram','facebook','linkedin'] as const).map(platform=>{
+    const period=socialPeriods.find(p=>p.platform===platform);
+    const isReported=period&&observed(period,'reach');
+    return {
+      name:NETWORKS[platform],value:isReported?Number(period.reach):null,
+      detail:isReported?'Alcance informado':platform==='linkedin'&&period?.impressions
+        ?formatNumber(period.impressions)+' impressões (outra métrica)':'Alcance ainda não disponível',
+    };
+  });
+
+  const series=(monthlySeries.data??[]) as Array<{month:string;received:number;spent:number}>;
+  const trend:MonthlyTrendPoint[]=series.map(entry=>({
+    label:SHORT_MONTHS[Math.max(0,Number(entry.month.slice(5,7))-1)],
+    received:Number(entry.received??0),spent:Number(entry.spent??0),
+  }));
+  const validMonth=from===monthFrom&&to===monthTo;
+  const basis=(goal.data?.basis??'recebido') as Basis;
+  const actual=basis==='contratado'?metric('contracted'):basis==='emitido'?metric('issued'):metric('received');
+  const goalData=goal.data&&validMonth&&hasMetrics?goalProgress({
+    target:Number(goal.data.revenue_target),basis,actual,pendingReceivables:metric('pending_in_period'),
+    weightedPipeline:metric('pipeline_weighted'),elapsedFraction:elapsedFraction(from,to,today),
+  }):null;
+
+  return <div className="mx-auto max-w-[1320px] space-y-8 pb-12 sm:space-y-9">
+    {/* 01 · Resumo do dia */}
+    <section aria-labelledby="summary-title" className="relative overflow-hidden rounded-[26px] bg-[#0C0F0B] px-5 py-7 text-white sm:px-8 sm:py-9">
+      <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-[280px] w-[280px] rounded-full bg-[#DCEA1E]/10 blur-[70px]"/>
+      <div className="relative flex flex-wrap items-center justify-between gap-7">
+        <div className="max-w-[670px]">
+          <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em] text-[#DCEA1E]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#DCEA1E]"/> MUVENS · RESUMO DO DIA
           </div>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-[36px]">
-            {firstName?'Oi, '+firstName+'. Como está a Muvens?':'Como está a Muvens?'}
-          </h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">
-            Aqui está o que vale acompanhar: resultados, trabalhos em andamento e o desempenho das redes.
-          </p>
-          <p className="mt-4 flex items-center gap-2 text-xs text-white/55">
-            <CalendarDays className="h-4 w-4" /> {label}{clientId?' · cliente selecionado':''}
-          </p>
+          <h1 id="summary-title" className="text-[29px] font-semibold tracking-[-.035em] sm:text-[39px]">O que importa hoje.</h1>
+          <p className="mt-3 max-w-xl text-[14px] leading-6 text-white/70">{daySummary}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-4 text-xs text-white/50">
+            <span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4"/> {dateBR(today)}</span>
+            <span>Indicadores de {selectedLabel}</span>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {canWriteTask&&<Link href="/projetos/tarefas/nova" className="rounded-xl bg-[#DCEA1E] px-4 py-2.5 text-sm font-semibold text-[#11130D]">+ Nova tarefa</Link>}
-          <Link href="/inicio" className="rounded-xl border border-white/25 px-4 py-2.5 text-sm font-medium text-white hover:bg-white/10">
-            Meu início
-          </Link>
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          {canCreate&&<Link href="/projetos/tarefas/nova" className="inline-flex items-center gap-2 rounded-xl bg-[#DCEA1E] px-4 py-3 text-sm font-semibold text-[#12150A] transition hover:bg-[#CFE011]">
+            <Plus className="h-4 w-4"/> Criar tarefa
+          </Link>}
+          <form method="get" className="flex items-center gap-2 text-xs text-white/65">
+            <label htmlFor="dashboard-month">Período</label>
+            <input id="dashboard-month" type="month" name="m" defaultValue={selectedYear+'-'+String(selectedMonth).padStart(2,'0')}
+              aria-label="Selecionar mês dos indicadores" className="min-w-0 rounded-lg border border-white/20 bg-white/[.08] px-2 py-2 text-xs text-white [color-scheme:dark]" />
+            <button type="submit" className="rounded-lg border border-white/20 px-3 py-2 font-medium text-white transition hover:bg-white/10">Ver</button>
+          </form>
         </div>
       </div>
-    </header>
+    </section>
 
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3.5">
-      <form method="get" className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-xs font-medium text-muted">
-          Mês
-          <input type="month" name="m" defaultValue={from.slice(0,7)} className="input !w-auto !py-2" />
-        </label>
-        <button className="btn btn-dark !py-2" type="submit">Ver mês</button>
-      </form>
-      <details className="group relative">
-        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-semibold text-muted hover:bg-subtle">
-          <SlidersHorizontal className="h-4 w-4" /> Filtros adicionais
-          {(sp.from||sp.to||sp.client)&&<span className="h-1.5 w-1.5 rounded-full bg-[#B7CF0D]" />}
-          <ChevronDown className="h-3.5 w-3.5" />
-        </summary>
-        <form method="get" className="absolute left-0 z-30 mt-2 w-[min(310px,80vw)] space-y-3 rounded-xl border border-line bg-surface p-4 shadow-xl">
-          <p className="text-xs leading-5 text-muted">Escolha um intervalo ou um cliente. Se não informar datas, vale o mês escolhido.</p>
-          <input type="hidden" name="m" value={from.slice(0,7)} />
-          <label className="block text-xs font-medium">De<input type="date" name="from" defaultValue={sp.from} className="input mt-1" /></label>
-          <label className="block text-xs font-medium">Até<input type="date" name="to" defaultValue={sp.to} className="input mt-1" /></label>
-          <label className="block text-xs font-medium">Cliente
-            <select name="client" defaultValue={clientId??''} className="input mt-1">
-              <option value="">Toda a agência</option>
-              {clients.data?.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
-          <button className="btn btn-dark w-full" type="submit">Aplicar filtros</button>
-          <Link href="/dashboard" className="block py-1 text-center text-xs font-medium text-muted underline">Limpar filtros</Link>
-        </form>
-      </details>
-      {(sp.from||sp.to||sp.client||sp.m)&&<Link href="/dashboard" className="text-xs font-medium text-muted underline">Restaurar padrão</Link>}
-      {seeFinance&&<Link href="/metas" className="ml-auto text-xs font-medium text-muted hover:text-fg">Minhas metas <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>}
-    </div>
-
-    <section aria-label="Principais indicadores">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">O essencial deste período</h2>
-        <span className="text-xs text-muted">{cards.length} indicadores principais</span>
-      </div>
+    {/* 02 · KPIs principais */}
+    <section aria-labelledby="kpis-title">
+      <SectionHeading number="01" title="Os números que importam" description="Um panorama rápido, sem abrir vários relatórios."/>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map(card=><Link href={card.href} key={card.label}
-          className="group rounded-2xl border border-line bg-surface p-5 transition hover:border-fg/20 hover:shadow-sm">
-          <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted">
-            {card.label}<ArrowRight className="h-3.5 w-3.5 opacity-50 group-hover:opacity-100" />
+        {kpis.map(kpi=><Link href={kpi.href} key={kpi.title}
+          className={'group relative overflow-hidden rounded-2xl border border-line p-5 transition hover:-translate-y-0.5 hover:shadow-md '+
+            (kpi.highlight?'bg-[#DCEA1E] text-[#181B12]':'bg-surface')}>
+          <div className="flex items-center justify-between gap-3">
+            <span className={'text-[12px] font-medium '+(kpi.highlight?'text-[#333E08]':'text-muted')}>{kpi.title}</span>
+            <kpi.Icon className={'h-[17px] w-[17px] '+(kpi.highlight?'text-[#333E08]':'text-muted')} strokeWidth={1.8}/>
           </div>
-          <div className="mt-3 text-[27px] font-semibold leading-none tracking-tight tabular-nums">{card.value}</div>
-          <div className="mt-2 text-xs text-muted">{card.detail}</div>
+          <div className="mt-5 text-[27px] font-semibold leading-none tracking-tight tabular-nums sm:text-[29px]">{kpi.value}</div>
+          <div className={'mt-3 flex items-center justify-between gap-2 text-[11px] '+(kpi.highlight?'text-[#333E08]':'text-muted')}>
+            {kpi.description}<ArrowRight className="h-4 w-4 transition group-hover:translate-x-1"/>
+          </div>
         </Link>)}
       </div>
     </section>
 
-    <div className="grid items-start gap-5 lg:grid-cols-[.95fr_1.05fr]">
-      <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold">O que merece atenção</h2>
-          <Lightbulb className="h-5 w-5 text-muted" />
-        </div>
-        {lateCount===null||pendingCount===null?(
-          <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm leading-6 text-muted">
-            Não conseguimos conferir todos os prazos e pedidos agora. Abra o quadro de tarefas para consultar a operação.
+    {/* 03 · Operação */}
+    <section aria-labelledby="operations-title">
+      <SectionHeading number="02" title="A operação, em movimento"
+        description="O andamento das demandas e o que a equipe precisa acompanhar."
+        href="/projetos?view=kanban" linkLabel="Abrir quadro"/>
+      <div className="grid gap-4 lg:grid-cols-[.9fr_1.1fr]">
+        <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <div className="mb-5 flex items-start justify-between">
+            <div><p className="text-xs text-muted">Demandas em aberto</p>
+              <p className="mt-2 text-4xl font-semibold tracking-tight tabular-nums">{statusesReady?formatNumber(activeTasks):'—'}</p></div>
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-subtle"><ChartNoAxesCombined className="h-5 w-5 text-muted"/></div>
           </div>
-        ):lateCount===0&&pendingCount===0?(
-          <div className="rounded-xl bg-subtle/50 p-4">
-            <p className="font-medium">Tudo em dia por aqui.</p>
-            <p className="mt-1 text-sm leading-6 text-muted">Nenhuma tarefa atrasada ou solicitação de cliente aguardando triagem nos registros disponíveis.</p>
+          {statusesReady?<ProductionFlow segments={breakdown}/>:<p className="py-6 text-sm text-muted">Não foi possível consultar as etapas neste momento.</p>}
+          <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-4 text-xs text-muted">
+            <Link href="/projetos?view=kanban" className="inline-flex items-center gap-1.5 transition hover:text-fg">
+              <Lightbulb className="h-3.5 w-3.5"/> {pending===null?'—':pending} solicitações novas
+            </Link>
+            <Link href="/projetos?view=lista" className="inline-flex items-center gap-1.5 transition hover:text-fg">
+              <CircleAlert className="h-3.5 w-3.5"/> {late===null?'—':late} prazos vencidos
+            </Link>
           </div>
-        ):<div className="space-y-2">
-          {lateCount>0&&<Link href="/projetos?view=lista" className="flex items-start gap-3 rounded-xl border border-line p-3 transition hover:bg-subtle">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" /><div><p className="text-sm font-semibold">{lateCount} {lateCount===1?'tarefa atrasada':'tarefas atrasadas'}</p><p className="mt-1 text-xs text-muted">Veja os prazos que precisam ser reorganizados.</p></div><ArrowRight className="ml-auto h-4 w-4 shrink-0 text-muted" />
-          </Link>}
-          {pendingCount>0&&<Link href="/projetos?view=kanban" className="flex items-start gap-3 rounded-xl border border-line p-3 transition hover:bg-subtle">
-            <HeartHandshake className="mt-0.5 h-5 w-5 shrink-0 text-muted" /><div><p className="text-sm font-semibold">{pendingCount} {pendingCount===1?'pedido de cliente':'pedidos de clientes'} para analisar</p><p className="mt-1 text-xs text-muted">Solicitações novas na primeira coluna do quadro.</p></div><ArrowRight className="ml-auto h-4 w-4 shrink-0 text-muted" />
-          </Link>}
-        </div>}
-        {Boolean(alerts.data?.length)&&<div className="mt-4 border-t border-line pt-3">
-          {alerts.data?.map(a=><Link href={a.link??'/inicio'} key={a.id} className="block rounded-lg px-2 py-2 text-xs hover:bg-subtle">
-            <span className={a.severity==='critical'?'font-semibold text-danger':'font-medium text-warn'}>{a.severity==='critical'?'Importante: ':'Atenção: '}</span>{a.title}
-          </Link>)}
-        </div>}
-        <Link href="/projetos" className="mt-4 inline-flex items-center gap-1 text-xs font-semibold underline">
-          Abrir quadro de tarefas <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </section>
+        </div>
+        <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold">Tarefas para acompanhar</h3>
+            <ClipboardList className="h-4 w-4 text-muted"/>
+          </div>
+          {recentTasks.error?<p role="alert" className="py-7 text-sm text-muted">Não foi possível carregar as tarefas agora.</p>
+            :tasks.length?<div className="divide-y divide-line">
+              {tasks.slice(0,3).map(task=><Link key={task.id} href={'/projetos/tarefas/'+task.id}
+                className="group flex items-start justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="line-clamp-2 text-[13px] font-semibold leading-5 group-hover:underline">{taskHeading(task)}</p>
+                  <p className="mt-1.5 text-[11px] text-muted">
+                    {TASK_STATUS[task.status]?.label??task.status}
+                    {task.due_on?' · até '+dateBR(task.due_on):''}
+                  </p>
+                </div>
+                <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-1"/>
+              </Link>)}
+            </div>:<div className="flex min-h-[155px] flex-col items-center justify-center text-center">
+              <CheckCircle2 className="h-7 w-7 text-muted"/>
+              <p className="mt-3 text-sm font-medium">Nenhuma tarefa aberta registrada.</p>
+              <p className="mt-1 text-xs text-muted">As próximas demandas aparecem aqui.</p>
+            </div>}
+        </div>
+      </div>
+    </section>
 
-      <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold">Últimas tarefas</h2>
-          <ClipboardList className="h-5 w-5 text-muted" />
+    {/* 04 · Marketing / redes */}
+    {social&&<section aria-labelledby="marketing-title">
+      <SectionHeading number="03" title="Marketing e redes sociais"
+        description={'A presença digital da Muvens em '+MONTHS[selectedMonth-1]+'.'}
+        href="/social-insights" linkLabel="Ver resultados completos"/>
+      <div className="grid gap-4 lg:grid-cols-[1.12fr_.88fr]">
+        <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <div className="mb-5 grid grid-cols-2 gap-5 border-b border-line pb-5">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-muted"><Instagram className="h-3.5 w-3.5"/> Alcance registrado</div>
+              <div className="mt-2 text-[28px] font-semibold leading-none tabular-nums">{sumObserved('reach')}</div>
+            </div>
+            <div>
+              <div className="text-[11px] text-muted">Interações</div>
+              <div className="mt-2 text-[28px] font-semibold leading-none tabular-nums">{sumObserved('engagements')}</div>
+            </div>
+          </div>
+          {socialMetricsError?<p className="text-sm text-muted">Os indicadores não estão disponíveis agora.</p>:<ChannelBars items={reachBars}/>}
+          <p className="mt-4 text-[10px] leading-5 text-muted">Alcance somado por canal não equivale a pessoas únicas. Impressões do LinkedIn não são somadas ao alcance.</p>
         </div>
-        {recentTasks.error?<p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-muted">Não foi possível carregar as tarefas agora. Consulte o quadro para tentar novamente.</p>:taskRows.length?<div className="divide-y divide-line">{taskRows.map(t=><Link key={t.id} href={'/projetos/tarefas/'+t.id} className="block py-2.5 first:pt-0 last:pb-0">
-          <div className="text-[13px] font-semibold leading-5 hover:underline">{taskName(t)}</div>
-          <p className="mt-1 text-[11px] text-muted">{TASK_STATUS[t.status]?.label??t.status}</p>
-        </Link>)}</div>:<p className="rounded-xl bg-subtle/40 p-4 text-sm leading-6 text-muted">
-          Nenhuma tarefa encontrada na consulta atual. Você pode criar uma nova demanda no quadro.
-        </p>}
-      </section>
-    </div>
-
-    {seeSocial&&<section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">REDES SOCIAIS · MUVENS</div>
-          <h2 className="mt-1 text-lg font-semibold">Como estão os conteúdos?</h2>
-          <p className="mt-1 text-xs text-muted">Indicadores de {socialMonth.slice(5,7)}/{socialMonth.slice(0,4)} · Instagram, Facebook e LinkedIn</p>
+        <div className="flex flex-col justify-between rounded-2xl bg-[#11150E] p-5 text-white sm:p-6">
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[11px] font-semibold uppercase tracking-[.14em] text-[#DCEA1E]">Post em destaque</span>
+              <TrendingUp className="h-5 w-5 text-[#DCEA1E]"/>
+            </div>
+            {postsError?<p className="mt-8 text-sm text-white/60">Os resultados das publicações estão indisponíveis.</p>
+              :bestPosts.length?<div className="mt-6">
+                <span className="text-xs text-white/50">{NETWORKS[bestPosts[0].platform]??bestPosts[0].platform} · {dateBR(bestPosts[0].published_on)}</span>
+                <h3 className="mt-3 line-clamp-3 text-[23px] font-semibold leading-tight tracking-tight">{bestPosts[0].post_title}</h3>
+                <div className="mt-7 flex items-baseline gap-2">
+                  <span className="text-[34px] font-semibold text-[#DCEA1E] tabular-nums">{formatNumber(bestPosts[0].interactions)}</span>
+                  <span className="text-xs text-white/55">interações</span>
+                </div>
+              </div>:<div className="mt-7">
+                <h3 className="text-xl font-semibold">O próximo destaque pode aparecer aqui.</h3>
+                <p className="mt-3 text-sm leading-6 text-white/60">Conecte suas contas ou registre os resultados para descobrir seus posts de melhor desempenho.</p>
+              </div>}
+          </div>
+          <Link href="/social-insights" className="mt-7 inline-flex items-center gap-2 self-start text-xs font-semibold text-[#DCEA1E]">
+            {bestPosts.length?'Ver desempenho do conteúdo':'Conectar ou registrar resultados'} <ArrowRight className="h-4 w-4"/>
+          </Link>
         </div>
-        <Link href="/social-insights" className="inline-flex items-center gap-1.5 text-xs font-semibold underline">
-          Ver desempenho <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      {metricsError||postsError?<p role="alert" className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
-        Não foi possível consultar as métricas das redes neste momento.
-      </p>:null}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[
-          ['Alcance registrado',socialTotal('reach'),'Soma das redes que fornecem alcance'],
-          ['Interações',socialTotal('engagements'),'Curtidas e outras interações registradas'],
-          ['Cliques',socialTotal('link_clicks'),'Visitas geradas pelos links'],
-        ].map(([title,value,hint])=><div key={title} className="rounded-xl border border-line bg-subtle/30 p-4">
-          <p className="text-xs text-muted">{title}</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
-          <p className="mt-1 text-[11px] leading-5 text-muted">{hint}</p>
-        </div>)}
-      </div>
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <div>
-          <h3 className="mb-3 text-sm font-semibold">Por rede</h3>
-          {periods.length?<div className="space-y-2">
-            {periods.map(p=><div key={p.platform} className="flex items-center justify-between rounded-xl border border-line p-3">
-              <div><p className="text-sm font-medium">{NETWORKS[p.platform]??p.platform}</p><p className="text-[11px] text-muted">{measured(p,'engagements')?number(p.engagements)+' interações':'Interações não disponíveis'}</p></div>
-              <div className="text-right"><p className="text-sm font-semibold">{measured(p,'reach')?number(p.reach):'—'}</p><p className="text-[11px] text-muted">{measured(p,'reach')?'alcance':p.platform==='linkedin'?'Impressões: '+number(p.impressions):'alcance indisponível'}</p></div>
-            </div>)}
-          </div>:<div className="rounded-xl border border-dashed border-line p-4 text-sm leading-6 text-muted">
-            Ainda não há resultados para este mês. Conecte as contas ou registre as métricas quando estiverem disponíveis.
-          </div>}
-        </div>
-        <div>
-          <h3 className="mb-3 text-sm font-semibold">Posts que mais geraram interação</h3>
-          {posts.length?<ol className="space-y-2">{posts.map((p,i)=><li key={p.id} className="flex items-start gap-3 rounded-xl border border-line p-3">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#DCEA1E]/20 text-xs font-semibold">{i+1}</span>
-            <div className="min-w-0 flex-1"><p className="text-[13px] font-semibold">{p.post_url?<a href={p.post_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{p.post_title}</a>:p.post_title}</p>
-              <p className="mt-1 text-[11px] text-muted">{NETWORKS[p.platform]??p.platform} · {number(p.interactions)} interações · {dateBR(p.published_on)}</p></div>
-          </li>)}</ol>:<p className="rounded-xl border border-dashed border-line p-4 text-sm leading-6 text-muted">
-            Os posts de destaque aparecem aqui quando as métricas são registradas.
-          </p>}
-        </div>
-      </div>
-      <p className="mt-4 text-[11px] leading-5 text-muted">
-        Os números vêm dos relatórios cadastrados ou APIs autorizadas. Alcance, visualizações e impressões não são equivalentes; redes diferentes podem ter métricas indisponíveis.
-      </p>
-    </section>}
-
-    {seeFinance&&<section aria-labelledby="monthly-results" className="grid gap-5 lg:grid-cols-[1.25fr_.75fr]">
-      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <h2 id="monthly-results" className="mb-4 text-base font-semibold">Entradas e saídas</h2>
-        {chartHasData?<RevenueChart data={chart}/>:<div className="flex min-h-[185px] items-center justify-center rounded-xl border border-dashed border-line px-6 text-center">
-          <p className="max-w-sm text-sm leading-6 text-muted">O gráfico será preenchido conforme você registrar recebimentos e despesas.</p>
-        </div>}
-      </div>
-      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <div className="mb-2 flex items-center justify-between"><h2 className="text-base font-semibold">Meta de faturamento</h2><TrendingUp className="h-4 w-4 text-muted" /></div>
-        {target&&goal.data?<div className="space-y-3">
-          <p className="text-[28px] font-semibold tabular-nums">{pct(target.percent)}</p>
-          <ProgressBar value={target.percent} tone={target.atRisk?'danger':'lime'} />
-          <p className="text-sm text-muted">{money(actual)} de {money(goal.data.revenue_target)} ({basis})</p>
-          <p className="text-xs text-muted">Faltam {money(target.remaining)} para chegar à meta.</p>
-          {target.atRisk&&<p className="rounded-xl bg-amber-500/10 p-3 text-xs text-warn">O resultado atual está abaixo do ritmo previsto. Revise oportunidades e próximos recebimentos.</p>}
-        </div>:<div className="rounded-xl bg-subtle/40 p-4 text-sm leading-6 text-muted">
-          {isMonth?'Ainda não há uma meta cadastrada para este mês.':'A meta aparece quando você seleciona um mês completo.'}
-          <Link href="/metas" className="mt-2 block font-semibold underline">Definir meta</Link>
-        </div>}
       </div>
     </section>}
 
-    <details className="group rounded-2xl border border-line bg-surface p-5 sm:p-6">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold">Ver todos os indicadores</h2>
-          <p className="mt-1 text-xs text-muted">Informações financeiras e comerciais completas, disponíveis quando você precisar.</p>
+    {/* 05 · Meta e tendência */}
+    {finance&&<section aria-labelledby="goals-title">
+      <SectionHeading number="04" title="Meta e tendência"
+        description="Como está o faturamento em relação ao objetivo e aos últimos meses."
+        href="/financeiro" linkLabel="Abrir financeiro"/>
+      <div className="grid gap-4 lg:grid-cols-[.8fr_1.2fr]">
+        <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <h3 className="text-sm font-semibold">Meta do mês</h3>
+          {goal.error?<p className="mt-6 text-sm text-muted">Não foi possível consultar a meta.</p>
+            :goalData&&goal.data?<div className="mt-1 flex flex-wrap items-center justify-center gap-5 sm:justify-start">
+              <GoalRing percent={goalData.percent}/>
+              <div className="min-w-[145px] flex-1">
+                <p className="text-xs text-muted">Realizado</p>
+                <p className="mt-1 text-xl font-semibold">{money(actual)}</p>
+                <p className="mt-3 text-xs text-muted">Meta estabelecida</p>
+                <p className="mt-1 text-sm font-semibold">{money(goal.data.revenue_target)}</p>
+                <Link href="/metas" className="mt-4 inline-flex items-center gap-1 text-[11px] font-semibold text-muted hover:text-fg">
+                  Ajustar meta <ArrowRight className="h-3 w-3"/>
+                </Link>
+              </div>
+            </div>:<div className="flex min-h-[158px] flex-col justify-center">
+              <p className="text-sm font-medium">{validMonth?'Sua meta ainda não está definida.':'Selecione o mês completo para acompanhar a meta.'}</p>
+              <p className="mt-1 text-xs leading-5 text-muted">Quando estiver cadastrada, mostraremos o progresso aqui.</p>
+              <Link href="/metas" className="mt-4 inline-flex items-center gap-2 self-start text-xs font-semibold underline">Definir meta <ArrowRight className="h-4 w-4"/></Link>
+            </div>}
         </div>
-        <ChevronDown className="h-5 w-5 text-muted transition group-open:rotate-180" />
-      </summary>
-      <div className="mt-5 space-y-5 border-t border-line pt-5">
-        {seeFinance&&<section>
-          <h3 className="mb-3 text-sm font-semibold">Financeiro</h3>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat label="Contratado" value={money(n('contracted'))} delta={{pct:change('contracted')}} hint={number(n('contracts_closed'))+' propostas aceitas'} />
-            <Stat label="Emitido" value={money(n('issued'))} delta={{pct:change('issued')}} hint="Cobranças registradas" />
-            <Stat label="Recebido" value={money(n('received'))} delta={{pct:change('received')}} />
-            <Stat label="Recorrência mensal" value={money(n('mrr'))} />
-            <Stat label="Contas a receber" value={money(n('receivable_open'))} hint={n('receivable_overdue_count')?'Há valores vencidos':'Nenhuma conta vencida'} href="/financeiro?tab=receber" />
-            <Stat label="Despesas fixas" value={money(n('expenses_fixed'))} />
-            <Stat label="Despesas variáveis" value={money(n('expenses_variable'))} />
-            <Stat label="Resultado operacional" value={money(n('received')-n('expenses_paid'))} tone={n('received')-n('expenses_paid')<0?'danger':undefined} hint="Recebido menos despesas pagas" />
+        <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Entradas e saídas</h3>
+            <span className="text-[11px] text-muted">Últimos seis meses</span>
           </div>
-        </section>}
-        {seeSales&&<section>
-          <h3 className="mb-3 text-sm font-semibold">Comercial</h3>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat label="Clientes ativos" value={n('active_clients')} href="/clientes" />
-            <Stat label="Leads recebidos" value={n('leads_received')} delta={{pct:change('leads_received')}} href="/crm" />
-            <Stat label="Propostas enviadas" value={n('proposals_sent')} delta={{pct:change('proposals_sent')}} href="/propostas" />
-            <Stat label="Negociações abertas" value={n('negotiations_open')} hint={money(n('negotiations_value'))+' em potencial'} href="/crm" />
-            <Stat label="Contratos fechados" value={n('contracts_closed')} />
-            <Stat label="Potencial do pipeline" value={moneyCompact(n('pipeline_weighted'))} />
-          </div>
-        </section>}
-        {!seeFinance&&!seeSales&&<p className="text-sm text-muted">A área detalhada é liberada conforme as permissões da equipe.</p>}
+          {monthlySeries.error?<p className="flex min-h-[158px] items-center justify-center text-sm text-muted">Não foi possível carregar a evolução financeira.</p>
+            :<MonthlyTrend data={trend}/>}
+        </div>
       </div>
-    </details>
+    </section>}
 
-    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
-      <span>Um resumo com dados reais da Muvens, sem indicadores simulados.</span>
-      <Link href="/inicio" className="inline-flex items-center gap-1.5 font-semibold hover:text-fg">
-        Ir para o Início <ArrowRight className="h-3.5 w-3.5" />
-      </Link>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-xs text-muted">
+      <p>Mais detalhes ficam nos módulos próprios, sem sobrecarregar este painel.</p>
+      <div className="flex flex-wrap items-center gap-4">
+        {sales&&<Link href="/crm" className="font-medium hover:text-fg">Comercial</Link>}
+        {finance&&<Link href="/financeiro" className="font-medium hover:text-fg">Financeiro</Link>}
+        <Link href="/projetos" className="font-medium hover:text-fg">Projetos</Link>
+      </div>
     </div>
   </div>;
 }
