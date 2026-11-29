@@ -17,5 +17,5 @@ export async function AutomationWorkspace({brand}:{brand:InstagramBrand}){
  {rows.length===0&&<div className="card text-sm text-muted">Aguardando os fluxos do planejamento. Nenhuma automação provisória criada.</div>}
  {rows.map(r=>{const parsed=flowSchema.safeParse(r.definition);return <details key={r.id} className="card"><summary className="cursor-pointer text-sm font-medium">{r.name} · {r.status==='draft'?'Rascunho':'Arquivado'}</summary>{r.status==='draft'&&parsed.success?<div className="mt-4 space-y-4"><AutomationEditor initial={parsed.data} action={saveAutomationDraft.bind(null,brand,r.id)}/><form action={archiveAutomationDraft.bind(null,brand,r.id)}><SubmitButton className="btn btn-sm" confirm="Arquivar este rascunho?">Arquivar</SubmitButton></form></div>:<p className="mt-3 text-xs text-muted">Somente leitura.</p>}</details>})}
  <AutomationHistory brand={brand}/>
- <p className="text-xs text-muted">Editor de etapas sequenciais. Ramificações, execução real e integração CRM serão adicionados depois de validar os contratos da Meta. ManyChat permanece ativo.</p></section>;
+ <p className="text-xs text-muted">Editor de etapas com uma condição Sim / Não por fluxo. Execução real e integração CRM serão adicionados depois de validar os contratos da Meta. ManyChat permanece ativo.</p></section>;
 }
