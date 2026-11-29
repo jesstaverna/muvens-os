@@ -54,7 +54,7 @@ function AccountCard({ a }: { a: Awaited<ReturnType<typeof checkInstagramBrand>>
   </section>;
 }
 
-export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string; month?: string; view?: string; selected?: string; format?: string; status?: string; inboxKind?:string; inboxState?:string }> }) {
+export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string; month?: string; view?: string; selected?: string; format?: string; status?: string; inboxKind?:string; inboxState?:string; inboxEvent?:string }> }) {
   const { supabase } = await requireModule('marketing');
   const sp = await searchParams;
   const brand: InstagramBrand = sp.brand === 'guria' ? 'guria' : 'muvens';
@@ -89,7 +89,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     {section.key === 'calendar' && <EditorialCalendar supabase={supabase} brand={brand} month={sp.month} view={sp.view} selected={sp.selected} format={sp.format} status={sp.status} />}
     {section.key === 'schedule' && <SchedulingQueue brand={brand}/>}
     {section.key === 'automation' && <AutomationWorkspace key={brand} brand={brand}/>}
-    {section.key === 'inbox' && <InstagramInbox key={brand} brand={brand} kind={sp.inboxKind} state={sp.inboxState}/>}
+    {section.key === 'inbox' && <InstagramInbox key={brand} brand={brand} kind={sp.inboxKind} state={sp.inboxState} eventId={sp.inboxEvent}/>}
     {!section.ready && <section className="card"><h3 className="font-semibold">Em desenvolvimento</h3><p className="mt-2 text-sm text-muted">{section.description} Esta área ainda não executa ações nem apresenta dados simulados.</p></section>}
   </>;
 }
