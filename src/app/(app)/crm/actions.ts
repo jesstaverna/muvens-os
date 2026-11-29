@@ -54,9 +54,13 @@ export async function createLead(fd: FormData) {
 
 export async function updateLead(id: string, fd: FormData) {
   const { supabase } = await requireModule('crm');
+  const { data: current, error: currentError } = await supabase.from('leads').select('stage_id').eq('id', id).maybeSingle();
+  if (currentError || !current) flash('/crm', 'err', 'Lead não encontrado.');
+  fd.set('stage_id', current.stage_id);
   const r = parseLead(fd);
   if (!r.success) flash(`/crm/${id}`, 'err', r.error.issues[0].message);
-  const { error } = await supabase.from('leads').update(r.data).eq('id', id);
+  const { stage_id: _stage, ...patch } = r.data; // edição de dados não altera a etapa do Kanban
+  const { error } = await supabase.from('leads').update(patch).eq('id', id);
   if (error) {
     if (error.code === '23505') flash(`/crm/${id}`, 'err', 'Outro lead já usa este e-mail ou telefone.');
     if (error.code === '23514') flash(`/crm/${id}`, 'err', error.message);
@@ -74,6 +78,7 @@ export async function moveLead(id: string, stageId: string, lostReason?: string)
   const { error } = await supabase.from('leads').update(patch).eq('id', id);
   if (error) return error.code === '23514' ? 'Informe o motivo da perda.' : 'Não foi possível mover o lead.';
   revalidatePath('/crm');
+  revalidatePath(`/crm/${id}`);
   return null;
 }
 
