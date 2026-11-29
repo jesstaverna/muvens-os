@@ -24,8 +24,7 @@ AS $function$
       from public.tasks t join public.projects p on p.id = t.project_id left join public.profiles a on a.id = t.assignee_id left join public.task_client_wait w on w.task_id = t.id
         left join public.client_services sv on sv.id = t.service_id
       where p.client_id = v and p.client_visible and p.status <> 'cancelado' and not t.internal and t.status <> 'cancelada'), '[]'::jsonb))
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.portal_task_detail(p_id uuid)
  RETURNS jsonb
@@ -45,5 +44,4 @@ begin
     'files', case when t.status in ('enviado','aprovado','entregue') then coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name)) from public.task_files f where f.task_id = t.id and f.client_visible), '[]'::jsonb) else '[]'::jsonb end,
     'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'body', c.body, 'from_client', c.from_client, 'author', case when c.from_client then 'Você' else app.person_label(pr.full_name, pr.email) end, 'created_at', c.created_at) order by c.created_at)
                           from public.task_comments c left join public.profiles pr on pr.id = c.author_id where c.task_id = t.id and (c.from_client or c.client_visible)), '[]'::jsonb));
-end $function$
-
+end $function$;
