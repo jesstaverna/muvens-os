@@ -43,7 +43,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         </>} />
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="card xl:col-span-2"><h2 className="mb-5 text-base font-semibold">Dados do lead</h2>
-          <LeadForm action={updateLead.bind(null, id)} stages={stages ?? []} owners={owners ?? []} lead={lead} submitLabel="Salvar alterações" /></div>
+          <LeadForm action={updateLead.bind(null, id)} stages={stages ?? []} owners={owners ?? []} lead={lead} currentStage={st} submitLabel="Salvar alterações" /></div>
 
         <div className="space-y-6">
           {qual && (() => {
