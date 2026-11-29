@@ -67,8 +67,9 @@ describe('Instagram insights', () => {
     vi.stubEnv('INSTAGRAM_MUVENS_ACCESS_TOKEN', 'muvens-secret');
     vi.stubEnv('INSTAGRAM_GURIA_ACCESS_TOKEN', 'guria-secret');
     const fetcher = vi.fn(async (url: URL, options: RequestInit) => {
-      expect(url.pathname).toContain('17841461877688828/insights');
+      expect(url.pathname).toContain('17841461877688828');
       expect((options.headers as Record<string, string>).Authorization).toBe('Bearer muvens-secret');
+      if(!url.pathname.endsWith('/insights'))return new Response(JSON.stringify({id:'17841461877688828',username:'muvens_ag'}),{status:200});
       expect(url.searchParams.get('metric_type')).toBe('total_value');
       const metric = url.searchParams.get('metric');
       return new Response(JSON.stringify(metric === 'reach' ? {data:[{name:metric,total_value:{value:0}}]} : {error:{message:'unavailable'}}), {status:metric === 'reach' ? 200 : 403});
@@ -78,7 +79,7 @@ describe('Instagram insights', () => {
     expect(result.reach).toBe(0);
     expect(result.interactions).toBeUndefined();
     expect(result.unavailable).toBe(true);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 });
 

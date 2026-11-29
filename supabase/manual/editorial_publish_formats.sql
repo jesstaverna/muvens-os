@@ -6,12 +6,12 @@ alter table public.editorial_publish_queue alter column media_paths set not null
  add constraint editorial_publish_media_paths_check check (media_path=media_paths[1] and array_position(media_paths,null) is null and ((media_kind='carousel' and cardinality(media_paths) between 2 and 10) or (media_kind in ('image','reel') and cardinality(media_paths)=1))),
  add constraint editorial_publish_children_check check (array_position(child_container_ids,null) is null and cardinality(child_container_ids)<=cardinality(media_paths) and (media_kind='carousel' or cardinality(child_container_ids)=0));
 create or replace function public.editorial_media_paths_compat() returns trigger
-language plpgsql set search_path=public as $
+language plpgsql set search_path=public as $fn$
 begin
  if new.media_paths is null then new.media_paths:=array[new.media_path]; end if;
  return new;
 end;
-$;
+$fn$;
 create trigger editorial_media_paths_compat before insert on public.editorial_publish_queue for each row execute function public.editorial_media_paths_compat();
 create or replace function public.claim_editorial_publication(p_id uuid,p_stage text,p_mode text)
 returns setof public.editorial_publish_queue
