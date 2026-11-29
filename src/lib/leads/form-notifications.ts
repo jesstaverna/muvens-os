@@ -13,7 +13,7 @@ export async function notifyNewFormLead(db: SupabaseClient, lead: InboundLead, l
   if (!formLeadNotification(lead, leadId, 'check')) return;
   const { data, error } = await db.from('profiles').select('id').eq('active', true).in('role', ['admin', 'comercial']);
   if (error) throw error;
-  const rows = (data ?? []).map(p => formLeadNotification(lead, leadId, p.id)).filter(Boolean);
+  const rows = (data ?? []).map(p => formLeadNotification(lead, leadId, p.id)).filter((row): row is NonNullable<typeof row> => row !== null);
   if (!rows.length) return;
   const result = await db.from('notifications').upsert(rows, { onConflict: 'dedupe_key', ignoreDuplicates: true });
   if (result.error) throw result.error;
