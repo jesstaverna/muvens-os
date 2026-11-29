@@ -111,7 +111,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
   const taskRows=(recentTasks.data??[]) as TaskRow[];
   const taskName=(task:TaskRow)=>{
     const p=projById.get(task.project_id);
-    return taskDisplayTitle(task.task_number,first(p?.clients)?.name??'MUVENS',task.title);
+    return taskDisplayTitle(task.task_number,first(p?.clients)?.name??(p?.name==='MUVENS'?'MUVENS':null),task.title);
   };
   const pendingCount=pendingRequests.count??0;
   const lateCount=tasksLate.count??0;
@@ -124,7 +124,6 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
     ]:[]),
     ...(seeSales?[{label:'Novos leads',value:number(n('leads_received')),detail:'Oportunidades recebidas',href:'/crm'}]:[]),
     {label:'Projetos em andamento',value:number(activeProjects),detail:'Trabalhos em produção',href:'/projetos?view=projetos'},
-    {label:'Tarefas atrasadas',value:number(lateCount),detail:'Precisam de atenção',href:'/projetos?view=lista'},
   ];
 
   return <div className="space-y-7 pb-10">
@@ -216,7 +215,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
             <HeartHandshake className="mt-0.5 h-5 w-5 shrink-0 text-muted" /><div><p className="text-sm font-semibold">{pendingCount} {pendingCount===1?'pedido de cliente':'pedidos de clientes'} para analisar</p><p className="mt-1 text-xs text-muted">Solicitações novas na primeira coluna do quadro.</p></div><ArrowRight className="ml-auto h-4 w-4 shrink-0 text-muted" />
           </Link>}
         </div>}
-        {alerts.data?.length>0&&<div className="mt-4 border-t border-line pt-3">
+        {Boolean(alerts.data?.length)&&<div className="mt-4 border-t border-line pt-3">
           {alerts.data.map(a=><Link href={a.link??'/inicio'} key={a.id} className="block rounded-lg px-2 py-2 text-xs hover:bg-subtle">
             <span className={a.severity==='critical'?'font-semibold text-danger':'font-medium text-warn'}>{a.severity==='critical'?'Importante: ':'Atenção: '}</span>{a.title}
           </Link>)}
@@ -231,7 +230,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
           <h2 className="text-base font-semibold">Últimas tarefas</h2>
           <ClipboardList className="h-5 w-5 text-muted" />
         </div>
-        {taskRows.length?<div className="divide-y divide-line">{taskRows.map(t=><Link key={t.id} href={'/projetos/tarefas/'+t.id} className="block py-2.5 first:pt-0 last:pb-0">
+        {recentTasks.error?<p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-muted">Não foi possível carregar as tarefas agora. Consulte o quadro para tentar novamente.</p>:taskRows.length?<div className="divide-y divide-line">{taskRows.map(t=><Link key={t.id} href={'/projetos/tarefas/'+t.id} className="block py-2.5 first:pt-0 last:pb-0">
           <div className="text-[13px] font-semibold leading-5 hover:underline">{taskName(t)}</div>
           <p className="mt-1 text-[11px] text-muted">{TASK_STATUS[t.status]?.label??t.status}</p>
         </Link>)}</div>:<p className="rounded-xl bg-subtle/40 p-4 text-sm leading-6 text-muted">
