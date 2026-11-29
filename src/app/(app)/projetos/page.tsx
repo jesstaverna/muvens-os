@@ -38,9 +38,62 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
   if (sp.project && /^[0-9a-f-]{36}$/.test(sp.project)) tq = tq.eq('project_id', sp.project);
   if (sp.client && /^[0-9a-f-]{36}$/.test(sp.client)) tq = tq.eq('projects.client_id', sp.client);
   if (sp.me) { const { data: co } = await supabase.from('task_assignees').select('task_id').eq('user_id', profile.id); const ids = (co ?? []).map((c) => c.task_id); tq = ids.length ? tq.or(`assignee_id.eq.${profile.id},id.in.(${ids.join(',')})`) : tq.eq('assignee_id', profile.id); }
-  const { data: tasksRaw } = view === 'projetos' || view === 'entregaveis' || view === 'rentabilidade' || view === 'avisos' || view === 'metricas' || view === 'pessoas' ? { data: [] as never[] } : await tq;
+  const isTaskView = ['kanban', 'lista', 'timeline', 'calendario'].includes(view);
+  const initialTasks = isTaskView ? await tq : { data: [] as never[], error: null };
+  let tasksRaw: any[] = initialTasks.data ?? [];
+  let taskLoadError = Boolean(initialTasks.error);
 
-  const { data: waits } = (tasksRaw ?? []).length ? await supabase.from('task_client_wait').select('task_id, client_wait_days').in('task_id', (tasksRaw ?? []).map((t: any) => t.id)) : { data: [] as { task_id: string; client_wait_days: number }[] };
+  if (isTaskView && initialTasks.error) {
+    // The richly nested query may fail if a related view or foreign key is unavailable.
+    // Always retry with the essential fields so existing tasks remain accessible.
+    console.error('[projetos] consulta completa indisponível:', initialTasks.error.code);
+    const projectIds = sp.client && /^[0-9a-f-]{36}$/i.test(sp.client)
+      ? (projects ?? []).filter(p => p.client_id === sp.client).map(p => p.id)
+      : null;
+    let alternative = supabase.from('tasks').select(
+      'id,task_number,title,category,status,priority,due_on,starts_on,review_due_on,changes_due_on,area,origin,out_of_scope,project_id,assignee_id'
+    ).neq('status', 'cancelada').order('due_on', { ascending: true, nullsFirst: false }).limit(1000);
+    if (sp.project && /^[0-9a-f-]{36}$/i.test(sp.project)) alternative = alternative.eq('project_id', sp.project);
+
+    if (projectIds && projectIds.length) alternative = alternative.in('project_id', projectIds);
+    if (sp.me) {
+      const {data: co} = await supabase.from('task_assignees').select('task_id').eq('user_id', profile.id);
+      const ids = (co ?? []).map(c => c.task_id);
+      alternative = ids.length
+        ? alternative.or(`assignee_id.eq.${profile.id},id.in.(${ids.join(',')})`)
+        : alternative.eq('assignee_id', profile.id);
+    }
+    if (projectIds?.length === 0) {
+      tasksRaw = [];
+      taskLoadError = false;
+    } else {
+      const retried = await alternative;
+      if (retried.error) {
+        console.error('[projetos] consulta alternativa indisponível:', retried.error.code);
+      } else {
+        const rows = retried.data ?? [];
+        const assigneeIds = [...new Set(rows.map(t => t.assignee_id).filter((id): id is string => Boolean(id)))];
+        const {data: staff} = assigneeIds.length
+          ? await supabase.from('profiles').select('id,full_name,email').in('id', assigneeIds)
+          : {data: [] as {id:string;full_name:string|null;email:string|null}[]};
+        const byAssignee = new Map((staff ?? []).map(p => [p.id, p]));
+        const byProject = new Map((projects ?? []).map(p => [p.id, p]));
+        tasksRaw = rows.map(t => {
+          const project = byProject.get(t.project_id);
+          return {
+            ...t,
+            assignee: t.assignee_id ? (byAssignee.get(t.assignee_id) ?? null) : null,
+            co: [],
+            tc: [],
+            projects: project ? {name: project.name, clients: one(project.clients)} : null,
+          };
+        });
+        taskLoadError = false;
+      }
+    }
+  }
+
+  const { data: waits } = tasksRaw.length ? await supabase.from('task_client_wait').select('task_id, client_wait_days').in('task_id', tasksRaw.map((t: any) => t.id)) : { data: [] as { task_id: string; client_wait_days: number }[] };
   const waitOf = new Map((waits ?? []).map((w) => [w.task_id, Number(w.client_wait_days)]));
   const tasks: KTask[] = (tasksRaw ?? []).map((t: any) => ({ client_wait_days: waitOf.get(t.id) ?? 0,
     id: t.id, task_number: t.task_number, title: t.title, category: t.category, status: t.status, priority: t.priority, due_on: t.due_on, starts_on: t.starts_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, area: t.area, origin: t.origin, project_id: t.project_id, assignee: (one(t.assignee) ? personName(one(t.assignee)) : null), contacts: (t.tc ?? []).map((x: any) => ({ name: one(x.c)?.name, role: one(x.c)?.role_title ?? null })).filter((c: any) => c.name), assignees: (t.co ?? []).map((c: any) => personName(one(c.who), '')).filter(Boolean),
@@ -125,7 +178,11 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
             {filteredByQuery && <Link href={'/projetos?view=' + view} className="px-2 text-xs text-muted underline hover:text-fg">Limpar filtros</Link>}
             {late > 0 && <span className="ml-auto text-xs font-medium text-danger">{late} {late === 1 ? 'atrasada' : 'atrasadas'}</span>}
           </form>
-          {!tasks.length ? <div className="rounded-2xl border border-dashed border-line bg-surface px-5 py-12 text-center sm:py-16">
+          {taskLoadError ? <div role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-8 text-center">
+            <h2 className="text-lg font-semibold">Não foi possível carregar as tarefas agora.</h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted">Suas demandas não foram excluídas. Tente atualizar a página e, se continuar, verifique as permissões e a conexão do banco do MUVENS OS.</p>
+            <Link href="/projetos?view=kanban" className="btn btn-primary mt-5">Tentar novamente</Link>
+          </div> : !tasks.length ? <div className="rounded-2xl border border-dashed border-line bg-surface px-5 py-12 text-center sm:py-16">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#DCEA1E]/20"><ClipboardList className="h-5 w-5" /></span>
             <h2 className="mt-4 text-lg font-semibold">
               {filteredByQuery ? 'Nenhuma tarefa encontrada com esses filtros.' : 'Seu quadro está pronto para começar.'}
