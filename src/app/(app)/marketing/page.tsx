@@ -10,6 +10,7 @@ import { PlannedFeed } from './PlannedFeed';
 import { SchedulingQueue } from './SchedulingQueue';
 import { AutomationWorkspace } from './AutomationWorkspace';
 import { InstagramInbox } from './InstagramInbox';
+import { MetaAdsDashboard } from './MetaAdsDashboard';
 import { InstagramAnalytics } from './InstagramAnalytics';
 import { analyticsDays } from '@/lib/instagram/analytics-period';
 
@@ -24,7 +25,7 @@ const sections = [
   { key: 'automation', label: 'Automações', ready: true, description: 'Fluxos, palavras-chave, condições e respostas.' },
   { key: 'inbox', label: 'Inbox', ready: true, description: 'Comentários e Direct após validação dos webhooks.' },
   { key: 'analytics', label: 'Analytics', ready: true, description: 'Totais do perfil, comparação de períodos e conteúdos em destaque.' },
-  { key: 'ads', label: 'Anúncios', ready: false, description: 'Métricas de campanhas após integração da conta de anúncios.' },
+  { key: 'ads', label: 'Anúncios', ready: true, description: 'Métricas de campanhas após integração da conta de anúncios.' },
   { key: 'integrations', label: 'Integrações', ready: true, description: 'Status das duas conexões com a Meta.' },
 ];
 
@@ -65,7 +66,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
   const selected = brand === 'guria' ? 'Guria do Design' : 'Muvens Agência';
   const showProfile = section.key === 'overview' || section.key === 'analytics';
   const profile = showProfile ? await checkInstagramBrand(brand) : null;
-  const days=section.key==='analytics'?analyticsDays(sp.days):28;
+  const days=(section.key==='analytics'||section.key==='ads')?analyticsDays(sp.days):28;
   const insights = profile?.status === 'connected' ? await getInstagramInsights(brand,days,0,profile) : null;
   const accounts = section.key === 'integrations' ? await checkInstagramAccounts() : [];
   const plannedView = sp.view === 'planned';
@@ -93,6 +94,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     {section.key === 'schedule' && <SchedulingQueue brand={brand}/>}
     {section.key === 'automation' && <AutomationWorkspace key={brand} brand={brand}/>}
     {section.key === 'inbox' && <InstagramInbox key={brand} brand={brand} kind={sp.inboxKind} state={sp.inboxState} eventId={sp.inboxEvent}/>}
+    {section.key === 'ads' && <MetaAdsDashboard brand={brand} days={days}/>}
     {!section.ready && <section className="card"><h3 className="font-semibold">Em desenvolvimento</h3><p className="mt-2 text-sm text-muted">{section.description} Esta área ainda não executa ações nem apresenta dados simulados.</p></section>}
   </>;
 }
