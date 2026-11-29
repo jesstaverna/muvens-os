@@ -8,6 +8,7 @@ import { EditorialCalendar } from './EditorialCalendar';
 import { VisualFeed } from './VisualFeed';
 import { PlannedFeed } from './PlannedFeed';
 import { SchedulingQueue } from './SchedulingQueue';
+import { AutomationWorkspace } from './AutomationWorkspace';
 
 export const metadata = { title: 'Central de Marketing' };
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,7 @@ const sections = [
   { key: 'calendar', label: 'Calendário editorial', ready: true, description: 'Consulte o planejamento e os briefings de produção.' },
   { key: 'feed', label: 'Feed', ready: true, description: 'Grade visual das publicações recentes no Instagram.' },
   { key: 'schedule', label: 'Agendamento', ready: true, description: 'Prepare conteúdos aprovados; publicação automática ainda desativada.' },
-  { key: 'automation', label: 'Automações', ready: false, description: 'Fluxos, palavras-chave, condições e respostas.' },
+  { key: 'automation', label: 'Automações', ready: true, description: 'Fluxos, palavras-chave, condições e respostas.' },
   { key: 'inbox', label: 'Inbox', ready: false, description: 'Comentários e Direct após validação dos webhooks.' },
   { key: 'analytics', label: 'Analytics', ready: true, description: 'Totais do perfil e principais métricas dos últimos 28 dias.' },
   { key: 'ads', label: 'Anúncios', ready: false, description: 'Métricas de campanhas após integração da conta de anúncios.' },
@@ -86,6 +87,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     {feed && <>{feed.error ? <section className="card text-sm text-muted">{feed.error}</section> : <VisualFeed key={brand} posts={feed.posts} />}<p className="mt-4 text-xs text-muted">Até 12 publicações recentes da conta selecionada. O recorte das miniaturas é apenas visual; os arquivos originais não são alterados.</p><Link className="btn btn-sm mt-4" href={href('calendar')}>Ver conteúdos planejados</Link></>}
     {section.key === 'calendar' && <EditorialCalendar supabase={supabase} brand={brand} month={sp.month} view={sp.view} selected={sp.selected} format={sp.format} status={sp.status} />}
     {section.key === 'schedule' && <SchedulingQueue brand={brand}/>}
+    {section.key === 'automation' && <AutomationWorkspace key={brand} brand={brand}/>}
     {!section.ready && <section className="card"><h3 className="font-semibold">Em desenvolvimento</h3><p className="mt-2 text-sm text-muted">{section.description} Esta área ainda não executa ações nem apresenta dados simulados.</p></section>}
   </>;
 }
