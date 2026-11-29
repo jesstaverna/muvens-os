@@ -5,7 +5,7 @@ const PUBLIC_PREFIXES = ['/login', '/auth/confirmar', '/p/', '/descadastro/', '/
 
 export async function updateSession(request: NextRequest) {
   // This exact public callback authenticates Meta's challenge and signed deliveries itself.
-  if (request.nextUrl.pathname === '/api/instagram/webhook') return NextResponse.next({ request });
+  if (['/api/instagram/webhook','/api/instagram/publish-worker'].includes(request.nextUrl.pathname)) return NextResponse.next({ request });
   let response = NextResponse.next({ request });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
