@@ -153,17 +153,23 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
       </div>
     </header>
 
-    <form method="get" className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3.5">
-      <label className="flex items-center gap-2 text-xs font-medium text-muted">
-        Mês
-        <input type="month" name="m" defaultValue={from.slice(0,7)} className="input !w-auto !py-2" />
-      </label>
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3.5">
+      <form method="get" className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 text-xs font-medium text-muted">
+          Mês
+          <input type="month" name="m" defaultValue={from.slice(0,7)} className="input !w-auto !py-2" />
+        </label>
+        <button className="btn btn-dark !py-2" type="submit">Ver mês</button>
+      </form>
       <details className="group relative">
         <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-semibold text-muted hover:bg-subtle">
-          <SlidersHorizontal className="h-4 w-4" /> Personalizar período <ChevronDown className="h-3.5 w-3.5" />
+          <SlidersHorizontal className="h-4 w-4" /> Filtros adicionais
+          {(sp.from||sp.to||sp.client)&&<span className="h-1.5 w-1.5 rounded-full bg-[#B7CF0D]" />}
+          <ChevronDown className="h-3.5 w-3.5" />
         </summary>
-        <div className="absolute left-0 z-30 mt-2 w-[min(310px,80vw)] space-y-3 rounded-xl border border-line bg-surface p-4 shadow-xl">
-          <p className="text-xs leading-5 text-muted">Escolha datas específicas ou filtre por cliente. Sem datas, usamos o mês acima.</p>
+        <form method="get" className="absolute left-0 z-30 mt-2 w-[min(310px,80vw)] space-y-3 rounded-xl border border-line bg-surface p-4 shadow-xl">
+          <p className="text-xs leading-5 text-muted">Escolha um intervalo ou um cliente. Se não informar datas, vale o mês escolhido.</p>
+          <input type="hidden" name="m" value={from.slice(0,7)} />
           <label className="block text-xs font-medium">De<input type="date" name="from" defaultValue={sp.from} className="input mt-1" /></label>
           <label className="block text-xs font-medium">Até<input type="date" name="to" defaultValue={sp.to} className="input mt-1" /></label>
           <label className="block text-xs font-medium">Cliente
@@ -172,12 +178,13 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
               {clients.data?.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
-        </div>
+          <button className="btn btn-dark w-full" type="submit">Aplicar filtros</button>
+          <Link href="/dashboard" className="block py-1 text-center text-xs font-medium text-muted underline">Limpar filtros</Link>
+        </form>
       </details>
-      <button className="btn btn-dark !py-2" type="submit">Aplicar</button>
-      {(sp.from||sp.to||sp.client||sp.m)&&<Link href="/dashboard" className="text-xs font-medium text-muted underline">Limpar</Link>}
-      <Link href="/metas" className="ml-auto text-xs font-medium text-muted hover:text-fg">Minhas metas <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>
-    </form>
+      {(sp.from||sp.to||sp.client||sp.m)&&<Link href="/dashboard" className="text-xs font-medium text-muted underline">Restaurar padrão</Link>}
+      {seeFinance&&<Link href="/metas" className="ml-auto text-xs font-medium text-muted hover:text-fg">Minhas metas <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>}
+    </div>
 
     <section aria-label="Principais indicadores">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
