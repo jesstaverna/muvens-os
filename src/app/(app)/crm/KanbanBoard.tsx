@@ -1,11 +1,12 @@
 'use client';
-import { DiagTag } from '@/components/DiagTag';
+import { FormOriginTag, type FormOrigin } from '@/components/FormOriginTag';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { moveLead } from './actions';
+import { StageTag } from './StageTag';
 
-export interface KLead { id: string; name: string; company: string | null; potential_value: number; owner: string | null; stage_id: string; daysSinceContact: number; stale: boolean; diag?: boolean }
+export interface KLead { id: string; name: string; company: string | null; potential_value: number; owner: string | null; stage_id: string; daysSinceContact: number; stale: boolean; origin?: FormOrigin | null }
 export interface KStage { id: string; name: string; kind: 'open' | 'won' | 'lost' }
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -53,17 +54,14 @@ export function KanbanBoard({ stages, leads }: { stages: KStage[]; leads: KLead[
                 {items.map((l) => (
                   <article key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)}
                     className="cursor-grab rounded-xl border border-line bg-surface p-3.5 active:cursor-grabbing">
-                    <Link href={`/crm/${l.id}`} className="text-sm font-medium hover:underline">{l.name}</Link>{l.diag && <DiagTag />}
+                    <Link href={`/crm/${l.id}`} className="text-sm font-medium hover:underline">{l.name}</Link>{l.origin && <div className="mt-1"><FormOriginTag origin={l.origin} /></div>}
                     {l.company && <div className="text-xs text-muted">{l.company}</div>}
                     <div className="mt-2 flex items-center justify-between text-xs">
                       <span className="font-medium">{brl(Number(l.potential_value))}</span>
                       <span className="text-muted">{l.owner ?? 'Sem resp.'}</span>
                     </div>
                     {l.stale && s.kind === 'open' && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Sem contato há {l.daysSinceContact} dias</div>}
-                    <label className="sr-only" htmlFor={`mv-${l.id}`}>Mover {l.name}</label>
-                    <select id={`mv-${l.id}`} value={l.stage_id} onChange={(e) => move(l.id, stages.find((x) => x.id === e.target.value)!)} className="mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs">
-                      {stages.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                    </select>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><StageTag name={s.name} kind={s.kind} /><details className="text-xs"><summary className="cursor-pointer text-muted">Mover</summary><div className="mt-2 grid gap-1">{stages.filter(x => x.id !== s.id).map(x => <button key={x.id} type="button" disabled={pending} onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); move(l.id, x); }} className="rounded-md border border-line px-2 py-1 text-left hover:bg-subtle">{x.name}</button>)}</div></details></div>
                   </article>
                 ))}
                 {!items.length && <p className="px-1.5 py-6 text-center text-xs text-muted">Arraste um lead para cá</p>}

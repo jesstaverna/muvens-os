@@ -5,13 +5,13 @@ import { requireModule } from '@/lib/session';
 import { PageHeader, Field, Empty } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { LeadForm } from '../LeadForm';
-import { addInteraction, addReminder, completeReminder, updateLead } from '../actions';
+import { addInteraction, addReminder, completeReminder, updateLead, deleteLead } from '../actions';
 import { dateTimeBR, money } from '@/lib/format';
 import { PROPOSAL_STATUS } from '@/lib/domain';
 import { AREAS, CONTATO, DECISOR, INVEST, PRAZO } from '@/lib/leads/qualify';
 import { CopyButton } from '@/components/ClientButtons';
 import { SERVICE_LABEL } from '@/lib/proposal-templates';
-import { DiagTag, isDiag } from '@/components/DiagTag';
+import { FormOriginTag, formOrigin } from '@/components/FormOriginTag';
 import { LinkButton } from '@/components/LinkButton';
 
 const KIND: Record<string, string> = { nota: 'Nota', ligacao: 'Ligação', whatsapp: 'WhatsApp', email: 'E-mail', reuniao: 'Reunião', sistema: 'Sistema' };
@@ -19,7 +19,7 @@ const KIND: Record<string, string> = { nota: 'Nota', ligacao: 'Ligação', whats
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const { supabase } = await requireModule('crm');
+  const { supabase, profile } = await requireModule('crm');
   const [{ data: lead }, { data: stages }, { data: owners }, { data: inter }, { data: rem }, { data: props }, { data: qual }] = await Promise.all([
     supabase.from('leads').select('*, pipeline_stages(name, kind)').eq('id', id).maybeSingle(),
     supabase.from('pipeline_stages').select('id, name').eq('active', true).order('position'),
@@ -36,14 +36,14 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader title={lead.name} subtitle={`${lead.company ?? 'Sem empresa'} · etapa: ${st?.name}${lead.lost_reason ? ` · motivo da perda: ${lead.lost_reason}` : ''}`}
         actions={<>
-          {isDiag(lead.service_interest) && <DiagTag />}
+          <FormOriginTag origin={formOrigin(lead.service_interest, lead.notes)} />
           <LinkButton href="/crm" className="btn">← Funil</LinkButton>
           {lead.client_id && <LinkButton href={`/clientes/${lead.client_id}`} className="btn">Ver cliente</LinkButton>}
           <LinkButton href={`/propostas/nova?lead=${lead.id}`} className="btn btn-primary">Criar proposta</LinkButton>
         </>} />
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="card xl:col-span-2"><h2 className="mb-5 text-base font-semibold">Dados do lead</h2>
-          <LeadForm action={updateLead.bind(null, id)} stages={stages ?? []} owners={owners ?? []} lead={lead} submitLabel="Salvar alterações" /></div>
+          <LeadForm action={updateLead.bind(null, id)} stages={stages ?? []} owners={owners ?? []} lead={lead} currentStage={st} submitLabel="Salvar alterações" /></div>
 
         <div className="space-y-6">
           {qual && (() => {
@@ -91,6 +91,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           })}</ol> : <Empty title="Sem registros" text="Registre ligações, mensagens e reuniões. Contatos por WhatsApp/e-mail/ligação atualizam o “último contato”." />}
         </section>
       </div>
+      {profile.role === 'admin' && !lead.client_id && st?.kind !== 'won' && !props?.length && <section className="card mt-6 border border-line"><details><summary className="cursor-pointer text-sm font-semibold text-red-600">Excluir lead</summary><p className="mt-3 text-sm text-muted">Esta ação é irreversível. O lead, seu histórico de contato, lembretes e qualificação serão removidos do CRM. Registros independentes da Prospecção serão preservados.</p><form action={deleteLead.bind(null, id)} className="mt-4 space-y-3"><label className="flex items-center gap-2 text-sm"><input name="confirm" type="checkbox" required /> Confirmo que quero excluir este lead.</label><SubmitButton className="btn border-red-500 text-red-600" pendingText="Excluindo…">Excluir definitivamente</SubmitButton></form></details></section>}
     </>
   );
 }

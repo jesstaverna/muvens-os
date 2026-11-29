@@ -1,9 +1,11 @@
 import { Field } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { StageTag } from './StageTag';
 
 export interface LeadFormProps {
   action: (fd: FormData) => Promise<void>;
-  stages: { id: string; name: string }[];
+  stages: { id: string; name: string; kind?: string }[];
+  currentStage?: { name: string; kind?: string };
   owners: { id: string; full_name: string }[];
   lead?: Record<string, string | number | null>;
   submitLabel: string;
@@ -12,7 +14,7 @@ export interface LeadFormProps {
 const toLocal = (iso?: string | number | null) => (iso ? new Date(String(iso)).toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T').slice(0, 16) : '');
 const v = (x: unknown) => (x == null ? '' : String(x));
 
-export function LeadForm({ action, stages, owners, lead, submitLabel }: LeadFormProps) {
+export function LeadForm({ action, stages, owners, lead, submitLabel, currentStage }: LeadFormProps) {
   return (
     <form action={action} className="space-y-8">
       <div className="grid gap-5 sm:grid-cols-2">
@@ -27,7 +29,7 @@ export function LeadForm({ action, stages, owners, lead, submitLabel }: LeadForm
         <Field label="Serviço de interesse"><input name="service_interest" defaultValue={v(lead?.service_interest)} className="input" /></Field>
         <Field label="Investimento estimado do cliente (R$)"><input name="estimated_investment" inputMode="decimal" defaultValue={v(lead?.estimated_investment)} className="input" /></Field>
         <Field label="Valor potencial da negociação (R$)"><input name="potential_value" inputMode="decimal" defaultValue={v(lead?.potential_value ?? 0)} className="input" /></Field>
-        <Field label="Etapa do funil *"><select name="stage_id" required defaultValue={v(lead?.stage_id) || stages[0]?.id} className="input">{stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+        <Field label="Etapa do funil">{lead ? <div className="flex min-h-10 items-center"><StageTag name={currentStage?.name ?? stages.find(s => s.id === v(lead.stage_id))?.name ?? "Etapa atual"} kind={currentStage?.kind} /></div> : <select name="stage_id" required defaultValue={stages[0]?.id} className="input">{stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}</Field>
         <Field label="Responsável"><select name="owner_id" defaultValue={v(lead?.owner_id)} className="input"><option value="">Sem responsável</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</select></Field>
         <Field label="Próxima ação"><input name="next_action" defaultValue={v(lead?.next_action)} className="input" /></Field>
         <Field label="Data da próxima ação"><input name="next_action_at" type="datetime-local" defaultValue={toLocal(lead?.next_action_at)} className="input" /></Field>
