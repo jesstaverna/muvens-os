@@ -29,14 +29,14 @@ type SocialPeriod = {platform:string;reach:number;impressions:number;engagements
 type SocialPost = {id:string;post_title:string;platform:string;post_url:string|null;published_on:string;reach:number;views:number;interactions:number};
 type KPI = {title:string;value:string;description:string;href:string;Icon:LucideIcon;highlight?:boolean};
 
-function SectionHeading({number,title,description,href,linkLabel}:{
-  number:string;title:string;description?:string;href?:string;linkLabel?:string;
+function SectionHeading({id,number,title,description,href,linkLabel}:{
+  id:string;number:string;title:string;description?:string;href?:string;linkLabel?:string;
 }) {
   return <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
     <div className="flex min-w-0 items-start gap-3">
       <span aria-hidden className="mt-0.5 text-xs font-semibold tabular-nums text-muted/70">{number}</span>
       <div>
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        <h2 id={id} className="text-lg font-semibold tracking-tight">{title}</h2>
         {description&&<p className="mt-1 max-w-xl text-xs leading-5 text-muted">{description}</p>}
       </div>
     </div>
@@ -204,7 +204,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
 
     {/* 02 · KPIs principais */}
     <section aria-labelledby="kpis-title">
-      <SectionHeading number="01" title="Os números que importam" description="Um panorama rápido, sem abrir vários relatórios."/>
+      <SectionHeading id="kpis-title" number="01" title="Os números que importam" description="Um panorama rápido, sem abrir vários relatórios."/>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map(kpi=><Link href={kpi.href} key={kpi.title}
           className={'group relative overflow-hidden rounded-2xl border border-line p-5 transition hover:-translate-y-0.5 hover:shadow-md '+
@@ -223,7 +223,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
 
     {/* 03 · Operação */}
     <section aria-labelledby="operations-title">
-      <SectionHeading number="02" title="A operação, em movimento"
+      <SectionHeading id="operations-title" number="02" title="A operação, em movimento"
         description="O andamento das demandas e o que a equipe precisa acompanhar."
         href="/projetos?view=kanban" linkLabel="Abrir quadro"/>
       <div className="grid gap-4 lg:grid-cols-[.9fr_1.1fr]">
@@ -272,7 +272,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
 
     {/* 04 · Marketing / redes */}
     {social&&<section aria-labelledby="marketing-title">
-      <SectionHeading number="03" title="Marketing e redes sociais"
+      <SectionHeading id="marketing-title" number="03" title="Marketing e redes sociais"
         description={'A presença digital da Muvens em '+MONTHS[selectedMonth-1]+'.'}
         href="/social-insights" linkLabel="Ver resultados completos"/>
       <div className="grid gap-4 lg:grid-cols-[1.12fr_.88fr]">
@@ -318,13 +318,13 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
 
     {/* 05 · Meta e tendência */}
     {finance&&<section aria-labelledby="goals-title">
-      <SectionHeading number="04" title="Meta e tendência"
+      <SectionHeading id="goals-title" number="04" title="Meta e tendência"
         description="Como está o faturamento em relação ao objetivo e aos últimos meses."
         href="/financeiro" linkLabel="Abrir financeiro"/>
       <div className="grid gap-4 lg:grid-cols-[.8fr_1.2fr]">
         <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <h3 className="text-sm font-semibold">Meta do mês</h3>
-          {goal.error?<p className="mt-6 text-sm text-muted">Não foi possível consultar a meta.</p>
+          {goal.error||financialMetrics.error?<p className="mt-6 text-sm text-muted">Não foi possível consultar a meta ou os resultados deste período.</p>
             :goalData&&goal.data?<div className="mt-1 flex flex-wrap items-center justify-center gap-5 sm:justify-start">
               <GoalRing percent={goalData.percent}/>
               <div className="min-w-[145px] flex-1">
