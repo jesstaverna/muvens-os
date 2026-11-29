@@ -1,10 +1,14 @@
 import Link from 'next/link';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { InstagramBrand } from '@/lib/instagram/connection';
+import { EDITORIAL_PLAN_IDS, EDITORIAL_STATES, editorialStatus } from '@/lib/editorial';
+import { saveEditorial } from './editorial-actions';
+import { Field } from '@/components/ui';
+import { SubmitButton } from '@/components/SubmitButton';
 
 // Explicit existing plan mapping prevents internal plans from leaking between brands.
 // Future multi-plan support should use a persisted brand_id relation and RLS.
-const plans: Partial<Record<InstagramBrand, string>> = { muvens: 'faa64499-52e2-44fd-9688-83a06a34b23a' };
+const plans: Partial<Record<InstagramBrand, string>> = EDITORIAL_PLAN_IDS;
 type Activity = { id: string; title: string; channel: string | null; format: string | null; status: string; planned_on: string | null; description: string | null; cta: string | null; destination_url: string | null };
 
 function monthLabel(key: string) {
@@ -32,10 +36,26 @@ export async function EditorialCalendar({ supabase, brand, month }: { supabase: 
       const time = a.description?.match(/Horário Brasília:\s*(\d{2}:\d{2})/)?.[1];
       return <details className="card" key={a.id}>
         <summary className="cursor-pointer">
-          <div className="inline-flex flex-wrap items-center gap-2 align-middle"><span className="text-sm text-muted">{dayLabel(a.planned_on!)}{time ? ' · ' + time : ''}</span><span className="badge">{a.format ?? 'Conteúdo'}</span><span className="badge">{a.status}</span></div>
+          <div className="inline-flex flex-wrap items-center gap-2 align-middle"><span className="text-sm text-muted">{dayLabel(a.planned_on!)}{time ? ' · ' + time : ''}</span><span className="badge">{a.format ?? 'Conteúdo'}</span><span className={`badge ${editorialStatus(a.status).tone}`}>{editorialStatus(a.status).label}</span></div>
           <h4 className="mt-2 font-semibold">{a.title}</h4><p className="mt-1 text-xs text-muted">{a.channel ?? 'Canal não informado'} · Abrir briefing completo</p>
         </summary>
         <div className="mt-4 border-t border-line pt-4"><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{a.description ?? 'Briefing não informado.'}</p>{a.cta && <p className="mt-4 text-sm font-medium">CTA: {a.cta}</p>}{a.destination_url && <p className="mt-2 break-all text-xs text-muted">Destino: {a.destination_url}</p>}</div>
+        {EDITORIAL_STATES.some(s => s.value === a.status) && <details className="mt-5 rounded-xl border border-line p-4"><summary className="cursor-pointer text-sm font-semibold">Editar conteúdo e situação</summary>
+          <form action={saveEditorial.bind(null, a.id)} className="mt-4 space-y-4">
+            <Field label="Título"><input name="title" className="input" required maxLength={180} defaultValue={a.title}/></Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Data prevista"><input type="date" name="planned_on" className="input" required defaultValue={a.planned_on ?? ''}/></Field>
+              <Field label="Horário (Brasília)"><input type="time" name="time" className="input" defaultValue={time ?? ''}/></Field>
+              <Field label="Formato"><input name="format" className="input" maxLength={80} defaultValue={a.format ?? ''}/></Field>
+              <Field label="Etapa de produção"><select name="status" className="input" defaultValue={a.status}>{EDITORIAL_STATES.map(s => <option value={s.value} key={s.value}>{s.label}</option>)}</select></Field>
+            </div>
+            <Field label="Briefing completo"><textarea name="description" className="input font-mono text-xs leading-relaxed" rows={18} maxLength={60000} defaultValue={a.description ?? ''}/></Field>
+            <Field label="CTA / palavra-chave"><input name="cta" className="input" maxLength={500} defaultValue={a.cta ?? ''}/></Field>
+            <Field label="URL de destino"><input name="destination_url" type="url" className="input" maxLength={2000} defaultValue={a.destination_url ?? ''}/></Field>
+            <p className="text-xs text-muted">A aprovação é interna. Salvar não agenda nem publica no Instagram.</p>
+            <SubmitButton>Salvar conteúdo</SubmitButton>
+          </form>
+        </details>}
       </details>;
     })}</div>
     {filtered.length === 0 && <section className="card text-sm text-muted">Nenhum conteúdo com data neste plano.</section>}
