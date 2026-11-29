@@ -5,20 +5,26 @@ import { EDITORIAL_MEDIA_BUCKET } from '@/lib/editorial-media';
 import { createImageContainer,publishImageContainer,readContainerStatus } from './publisher';
 
 type Mode='manual'|'automatic';
-type QueueRow={id:string;activity_id:string;brand:string;platform:string;publication_mode:Mode;scheduled_at:string|null;state:string;caption:string;media_path:string;container_id:string|null};
+type QueueRow={id:string;activity_id:string;brand:string;platform:string;publication_mode:Mode;scheduled_at:string|null;state:string;caption:string;media_path:string;container_id:string|null;armed_at?:string|null;armed_by?:string|null};
 type Outcome={state:string;detail:string};
 /** Server-only execution primitive. No route or worker calls this function yet.
  * Only invoke after explicit authorization for manual mode or an armed automatic job.
  * A stalled creating/publishing record must be reconciled, never blindly reclaimed. */
 export async function advancePublication(db:SupabaseClient,id:string,mode:Mode,expectedStage?:'prepared'|'container_ready'):Promise<Outcome> {
   if(process.env.INSTAGRAM_PUBLISH_ENABLED!=='true')return {state:'disabled',detail:'Envio desativado.'};
+  if(mode==='automatic'&&process.env.INSTAGRAM_AUTOMATIC_PUBLISH_ENABLED!=='true')return {state:'disabled',detail:'Publicação automática desativada.'};
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return {state:'invalid',detail:'Registro inválido.'};
   const {data,error}=await db.from('editorial_publish_queue').select('*').eq('id',id).eq('brand','muvens').eq('platform','instagram').eq('publication_mode',mode).maybeSingle();
   if(error||!data)return {state:'unavailable',detail:'Registro indisponível.'};
   const row=data as QueueRow;
   if(expectedStage && row.state!==expectedStage)return {state:'stale',detail:'O registro mudou. Atualize a página e confirme novamente.'};
   if(!['prepared','container_ready'].includes(row.state))return {state:row.state,detail:'Nenhum novo envio realizado.'};
-  if(mode==='automatic'&&(!row.scheduled_at||Date.parse(row.scheduled_at)>Date.now()))return {state:'waiting',detail:'Aguardando horário.'};
+  if(mode==='automatic'){
+    if(!row.armed_at||!row.armed_by)return {state:'blocked',detail:'Agendamento sem autorização explícita.'};
+    const scheduled=Date.parse(row.scheduled_at??'');
+    if(!Number.isFinite(scheduled)||scheduled>Date.now())return {state:'waiting',detail:'Aguardando horário.'};
+    if(Date.now()-scheduled>15*60*1000)return {state:'expired',detail:'Horário excedido. Requer revisão, sem envio tardio.'};
+  }
   const activity=await db.from('marketing_activities').select('id').eq('id',row.activity_id).eq('plan_id',EDITORIAL_PLAN_IDS.muvens).eq('kind','conteudo').eq('status','aprovado').eq('channel','instagram').ilike('format','estático').maybeSingle();
   if(activity.error||!activity.data)return {state:'blocked',detail:'Conteúdo não aprovado ou fora do plano autorizado.'};
   if(!row.media_path.startsWith('muvens/'+row.activity_id+'/')||!/^muvens\/[0-9a-f-]+\/[a-zA-Z0-9._-]+\.jpe?g$/i.test(row.media_path))return {state:'invalid',detail:'Arquivo inválido.'};
