@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle, ArrowLeft, ArrowRight, CalendarDays,
-  CircleDot, Clock3, FilterX, GripVertical, ListFilter, Search, Users, X,
+  CircleDot, Clock3, FilterX, GripVertical, ListFilter, Search, Users, X, SlidersHorizontal,
 } from 'lucide-react';
 import { useMemo, useRef, useState, useTransition } from 'react';
 import { moveTask } from './actions';
@@ -73,14 +73,13 @@ function BoardCard({
         (pending?'opacity-65 ':'')+(task.status==='solicitada'?'border-[#DCEA1E]/60 ':'border-line ')+(canWrite?'cursor-grab active:cursor-grabbing':'')}>
       <div className="mb-2 flex items-start justify-between gap-2">
         <span className="min-w-0 truncate rounded-md bg-subtle px-2 py-1 text-[10px] font-semibold uppercase tracking-[.035em] text-muted">
-          {task.client || 'Agência Muvens'}
+          {task.project || 'Projeto da Muvens'}
         </span>
         {canWrite && <GripVertical className="h-[16px] w-[16px] shrink-0 text-muted/40 opacity-0 transition group-hover:opacity-100" aria-hidden="true"/>}
       </div>
       <Link href={'/projetos/tarefas/'+task.id} className="block break-words text-[13px] font-semibold leading-[1.55] text-fg hover:underline">
         {taskDisplayTitle(task.task_number, task.client, task.title)}
       </Link>
-      {task.project && <p className="mt-1.5 truncate text-[11px] text-muted" title={task.project}>{task.project}</p>}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/70 pt-3">
         <span className={'inline-flex items-center gap-1 text-[11px] font-medium ' + (task.late?'text-danger':'text-muted')}
@@ -107,13 +106,13 @@ function BoardCard({
       </div>
       {task.category && <div className="mt-2"><span className="rounded-md border border-line bg-subtle px-2 py-1 text-[10px] font-medium text-muted">{taskCategoryLabel(task.category)}</span></div>}
       {task.out_of_scope && <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/10 px-2 py-1.5 text-[10px] font-medium text-warn">Fora do escopo contratado</div>}
-      {canWrite&&<label className="mt-3 flex items-center gap-2 border-t border-line/70 pt-2.5 text-[11px] text-muted">
-        <span className="shrink-0">Mover:</span>
+      {canWrite && <details className="mt-3 border-t border-line/70 pt-2.5">
+        <summary className="cursor-pointer text-[11px] font-medium text-muted hover:text-fg">Mover para outra etapa</summary>
         <select aria-label={'Mover '+task.title} value={task.status} onChange={e=>onMove(task.id,e.target.value)}
-          disabled={pending} className="min-w-0 w-full cursor-pointer rounded-md bg-transparent py-1 text-[11px] text-muted outline-none focus-visible:ring-2 focus-visible:ring-lime">
+          disabled={pending} className="mt-2 w-full rounded-lg border border-line bg-surface px-2 py-2 text-xs text-fg outline-none focus-visible:ring-2 focus-visible:ring-lime">
           {COLS.map(c=><option key={c.key} value={c.key} disabled={c.key==='solicitada'&&task.origin!=='cliente'}>{c.label}</option>)}
         </select>
-      </label>}
+      </details>}
     </article>
   );
 }
@@ -167,46 +166,62 @@ export function TaskBoard({tasks,canWrite=true}:{tasks:KTask[];canWrite?:boolean
   const reset=()=>{setTerm('');setPriority('todos');setCategory('todos');setAssignee('todos');setLateOnly(false);};
   const hasFilters=Boolean(term.trim()||priority!=='todos'||category!=='todos'||assignee!=='todos'||lateOnly);
   return <section aria-label="Quadro de produção" className="space-y-4">
-    <div className="grid gap-3 sm:grid-cols-3">
-      {[
-        {label:'Demandas ativas',value:totalActive,Icon:Clock3},
-        {label:'Solicitações para triagem',value:totalTriage,Icon:ListFilter},
-        {label:'Tarefas em atraso',value:totalLate,Icon:AlertCircle},
-      ].map(stat=><div key={stat.label} className="flex items-center justify-between rounded-2xl border border-line bg-surface p-4">
-        <div><p className="text-xs text-muted">{stat.label}</p><p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{stat.value}</p></div>
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-subtle"><stat.Icon className="h-[18px] w-[18px] text-muted"/></span>
-      </div>)}
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-xs text-muted">
+      <span className="inline-flex items-center gap-2">
+        <Clock3 className="h-4 w-4" /><strong className="text-sm text-fg tabular-nums">{totalActive}</strong> demandas em aberto
+      </span>
+      <span className="inline-flex items-center gap-2">
+        <ListFilter className="h-4 w-4" /><strong className="text-sm text-fg tabular-nums">{totalTriage}</strong> pedidos para analisar
+      </span>
+      <span className={'inline-flex items-center gap-2 ' + (totalLate ? 'text-danger' : '')}>
+        <AlertCircle className="h-4 w-4" /><strong className="text-sm tabular-nums">{totalLate}</strong> atrasadas
+      </span>
     </div>
     <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-surface p-3">
       <label className="relative min-w-[190px] flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"/>
         <input value={term} onChange={e=>setTerm(e.target.value)}
-          placeholder="Buscar tarefa, cliente ou projeto" aria-label="Buscar no quadro"
+          placeholder="Buscar uma demanda…" aria-label="Buscar tarefa, cliente ou projeto"
           className="input !pl-9 !py-2"/>
       </label>
       <select value={assignee} onChange={e=>setAssignee(e.target.value)} aria-label="Filtrar por responsável"
         className="input !w-auto min-w-[150px] !py-2">
-        <option value="todos">Todos os responsáveis</option><option value="sem_responsavel">Sem responsável</option>
+        <option value="todos">Toda a equipe</option><option value="sem_responsavel">Sem responsável</option>
         {owners.map(o=><option key={o} value={o}>{o}</option>)}
       </select>
-      <select value={category} onChange={e=>setCategory(e.target.value)} aria-label="Filtrar por categoria" className="input !w-auto min-w-[150px] !py-2">
-        <option value="todos">Todas as categorias</option>
-        {Object.entries(TASK_CATEGORIES).map(([k,label])=><option key={k} value={k}>{label}</option>)}
-      </select>
-      <select value={priority} onChange={e=>setPriority(e.target.value)} aria-label="Filtrar por prioridade"
-        className="input !w-auto min-w-[130px] !py-2">
-        <option value="todos">Todas as prioridades</option>
-        {Object.entries(PRIORITY).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}
-      </select>
-      <label className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium">
-        <input type="checkbox" checked={lateOnly} onChange={e=>setLateOnly(e.target.checked)}/> Atrasadas
-      </label>
-      {hasFilters&&<button type="button" onClick={reset} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-muted hover:bg-subtle"><FilterX className="h-4 w-4"/> Limpar</button>}
+      <details className="group relative">
+        <summary className="btn flex cursor-pointer list-none items-center gap-2 !py-2 text-xs">
+          <SlidersHorizontal className="h-4 w-4"/> Mais filtros
+          {(priority!=='todos'||category!=='todos'||lateOnly) && <span className="h-1.5 w-1.5 rounded-full bg-[#A6BB08]"/>}
+        </summary>
+        <div className="absolute right-0 z-30 mt-2 w-[235px] space-y-3 rounded-xl border border-line bg-surface p-3 shadow-xl">
+          <label className="block text-xs font-medium">Categoria
+            <select value={category} onChange={e=>setCategory(e.target.value)} aria-label="Filtrar por categoria"
+              className="input mt-1 !py-2">
+              <option value="todos">Todas as categorias</option>
+              {Object.entries(TASK_CATEGORIES).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+          <label className="block text-xs font-medium">Prioridade
+            <select value={priority} onChange={e=>setPriority(e.target.value)} aria-label="Filtrar por prioridade"
+              className="input mt-1 !py-2">
+              <option value="todos">Todas as prioridades</option>
+              {Object.entries(PRIORITY).map(([key,p])=><option key={key} value={key}>{p.label}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 rounded-lg bg-subtle px-3 py-2.5 text-xs font-medium">
+            <input type="checkbox" checked={lateOnly} onChange={e=>setLateOnly(e.target.checked)}/> Mostrar só atrasadas
+          </label>
+        </div>
+      </details>
+      {hasFilters&&<button type="button" onClick={reset} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs text-muted hover:bg-subtle">
+        <FilterX className="h-4 w-4"/> Limpar
+      </button>}
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2 text-sm">
-        <span className="font-semibold">Kanban de produção</span>
+        <span className="font-semibold">Seu quadro de tarefas</span>
         <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs tabular-nums text-muted">{filtered.length} {filtered.length===1?'tarefa':'tarefas'}</span>
         {pending&&<span className="text-xs text-muted">Salvando movimentação…</span>}
       </div>
@@ -241,22 +256,18 @@ export function TaskBoard({tasks,canWrite=true}:{tasks:KTask[];canWrite?:boolean
           </header>
           <div className="flex-1 space-y-2.5">
             {items.map(t=><BoardCard key={t.id} task={t} pending={pending} canWrite={canWrite} onMove={move}/>)}
-            {items.length===0&&<div className="rounded-xl border border-dashed border-line/90 bg-surface/30 px-4 py-10 text-center text-[11px] leading-5 text-muted">
-              Nenhuma tarefa nesta etapa
-            </div>}
+            {items.length===0&&<div className="rounded-xl px-3 py-8 text-center text-[11px] leading-5 text-muted/70">Tudo tranquilo por aqui</div>}
           </div>
           {canWrite&&col.key==='a_fazer'&&<Link href="/projetos/tarefas/nova"
             className="mt-3 block rounded-xl border border-dashed border-line bg-surface/60 px-3 py-3 text-center text-xs font-medium text-muted hover:border-fg/20 hover:text-fg">
             + Nova tarefa
           </Link>}
-          {col.key==='solicitada'&&<Link href="/portal?tab=acessos" className="mt-3 block rounded-xl border border-dashed border-[#DCEA1E]/40 bg-[#DCEA1E]/10 px-3 py-3 text-center text-xs font-medium hover:bg-[#DCEA1E]/20">
-            Gerenciar acesso dos clientes
-          </Link>}
+
         </section>;
       })}
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted">
-      <span>{canWrite?'Arraste cartões para mudar de etapa ou use o seletor do cartão.':'Seu perfil possui acesso de leitura a este quadro.'}</span>
+      <span>{canWrite?'Arraste um cartão para outra coluna. Para ver briefing, arquivos e responsáveis, clique na tarefa.':'Você pode acompanhar as demandas neste quadro.'}</span>
       {activeOnly&&<span>As etapas concluídas e de produção intermediária estão ocultas nesta visualização.</span>}
       {hasFilters&&filtered.length===0&&<span>Nenhuma tarefa corresponde aos filtros.</span>}
     </div>
