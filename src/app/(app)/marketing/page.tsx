@@ -3,12 +3,14 @@ import { requireModule } from '@/lib/session';
 import { PageHeader, Stat, Tabs } from '@/components/ui';
 import { checkInstagramBrand, checkInstagramAccounts, getRecentPosts, type InstagramBrand } from '@/lib/instagram/connection';
 
+import { EditorialCalendar } from './EditorialCalendar';
+
 export const metadata = { title: 'Central de Marketing' };
 export const dynamic = 'force-dynamic';
 
 const sections = [
   { key: 'overview', label: 'Visão geral', ready: true, description: 'Indicadores atuais da conta selecionada.' },
-  { key: 'calendar', label: 'Calendário editorial', ready: false, description: 'Planejamento de conteúdos, campanhas e aprovação.' },
+  { key: 'calendar', label: 'Calendário editorial', ready: true, description: 'Consulte o planejamento e os briefings de produção.' },
   { key: 'feed', label: 'Feed', ready: true, description: 'Consulta às publicações recentes no Instagram.' },
   { key: 'schedule', label: 'Agendamento', ready: false, description: 'Publicação automática e fila de conteúdos.' },
   { key: 'automation', label: 'Automações', ready: false, description: 'Fluxos, palavras-chave, condições e respostas.' },
@@ -32,8 +34,8 @@ function AccountCard({ a }: { a: Awaited<ReturnType<typeof checkInstagramBrand>>
   </section>;
 }
 
-export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string }> }) {
-  await requireModule('marketing');
+export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string; month?: string }> }) {
+  const { supabase } = await requireModule('marketing');
   const sp = await searchParams;
   const brand: InstagramBrand = sp.brand === 'guria' ? 'guria' : 'muvens';
   const section = sections.find(s => s.key === sp.tab) ?? sections[0];
@@ -65,6 +67,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
       <p className="mt-3 text-xs text-muted">Curtidas: {post.likes?.toLocaleString('pt-BR') ?? '—'} · Comentários: {post.comments?.toLocaleString('pt-BR') ?? '—'}</p>
       {post.url && <a className="mt-3 inline-block text-sm underline" href={post.url} target="_blank" rel="noopener noreferrer">Ver no Instagram</a>}
     </article>)}</div>}<p className="mt-4 text-xs text-muted">Até 12 publicações recentes. Prévia visual e planejamento de feed ainda não implementados.</p></>}
+    {section.key === 'calendar' && <EditorialCalendar supabase={supabase} brand={brand} month={sp.month} />}
     {!section.ready && <section className="card"><h3 className="font-semibold">Em desenvolvimento</h3><p className="mt-2 text-sm text-muted">{section.description} Esta área ainda não executa ações nem apresenta dados simulados.</p></section>}
   </>;
 }
