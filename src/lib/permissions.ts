@@ -31,7 +31,7 @@ export interface ModuleDef {
 }
 
 export const MODULES: ModuleDef[] = [
-  { key: 'dashboard', group: 'Visão geral', label: 'Início', href: '/inicio', roles: STAFF, phase: 1, icon: 'layout-dashboard', summary: 'Resumo executivo da operação, marketing e resultados.' },
+  { key: 'dashboard', group: 'Visão geral', label: 'Início', href: '/dashboard', roles: STAFF, phase: 1, icon: 'layout-dashboard', summary: 'Resumo executivo da operação, marketing e resultados.' },
   { key: 'crm', group: 'Comercial', label: 'CRM e Leads', href: '/crm', roles: ['admin', 'comercial'], phase: 1, icon: 'kanban', summary: 'Funil, leads e follow-ups.' },
   { key: 'diagnosticos', group: 'Comercial', label: 'Diagnósticos', href: '/diagnosticos', roles: ['admin', 'comercial'], phase: 1, icon: 'clipboard-check', summary: 'Auditorias digitais com evidências, IA e relatório compartilhável.' },
   { key: 'prospeccao', group: 'Comercial', label: 'Prospecção', href: '/prospeccao', roles: ['admin', 'comercial'], phase: 3, done: true, icon: 'radar', summary: 'Descoberta, análise e abordagem de novos clientes.' },
