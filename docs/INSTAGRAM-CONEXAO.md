@@ -18,3 +18,12 @@ Referência: issue #18.
 4. Confirmar ambas as consultas reais em ambiente autorizado; só depois avançar para calendário/publicação e webhooks. Não fazer deploy de produção sem revisão.
 
 Referências: https://developers.facebook.com/docs/graph-api/reference/shadow-ig-user e https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-instagram/
+
+## Etapa 1B — validação do callback (ainda sem assinaturas)
+
+- Callback planejado em produção: `https://muvens-os.vercel.app/api/instagram/webhook` (confirmar domínio público e deploy antes de registrar).
+- Na Vercel, variáveis sensíveis exclusivas do servidor: `META_APP_SECRET` (segredo do app da Meta, não o token de acesso do Instagram) e `META_WEBHOOK_VERIFY_TOKEN` (segredo aleatório exclusivo com pelo menos 32 bytes).
+- GET retorna o desafio apenas se modo e token forem válidos. POST verifica HMAC SHA-256 no corpo bruto, limita tamanho e retorna 503 mesmo para uma entrega válida enquanto a fila durável não existir. Não registra conteúdo de DM, credenciais ou eventos.
+- A exceção de autenticação do middleware é restrita ao caminho exato do callback; nenhuma outra rota foi liberada.
+- **Não habilitar assinaturas de webhooks ainda**. A persistência de eventos, deduplicação por evento/entrega, retenção, isolamento por marca e testes de recebimento são obrigatórios antes da ativação. Um GET aprovado não comprova que comentários ou mensagens são processados.
+- O Supabase de produção já tem `hub_brands`, `marketing_plans`, `marketing_activities`, `social_connections`, `social_connection_secrets`, `social_oauth_pending`, `social_period_metrics` e `social_post_metrics`. Reconciliar essas estruturas com o código e RLS antes de criar tabelas novas; não duplicar ou substituir dados legados. Nenhuma migração foi aplicada nesta etapa.
