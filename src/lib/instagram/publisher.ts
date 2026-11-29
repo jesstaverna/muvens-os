@@ -59,3 +59,27 @@ export async function readContainerStatus(brand:InstagramBrand,containerId:strin
     return {ok:false,reason:'uncertain',detail:'Não foi possível confirmar o processamento da mídia.'};
   } catch {return {ok:false,reason:'uncertain',detail:'Consulta de processamento indisponível.'};}
 }
+
+/** Create a single Reel or an image child, not a published post. */
+export async function createReelContainer(brand:InstagramBrand,videoUrl:string,caption:string):Promise<Result<string>> {
+  if(process.env.INSTAGRAM_PUBLISH_ENABLED!=='true')return {ok:false,reason:'disabled',detail:'Envio desativado.'};
+  if(!validSignedMedia(videoUrl)||caption.length>2200)return {ok:false,reason:'invalid',detail:'Vídeo ou legenda inválida.'};
+  const ctx=await context(brand);
+  if(!ctx)return {ok:false,reason:'identity',detail:'Conta não validada.'};
+  return post(ctx,'media',new URLSearchParams({media_type:'REELS',video_url:videoUrl,caption}));
+}
+export async function createCarouselImageChild(brand:InstagramBrand,imageUrl:string):Promise<Result<string>> {
+  if(process.env.INSTAGRAM_PUBLISH_ENABLED!=='true')return {ok:false,reason:'disabled',detail:'Envio desativado.'};
+  if(!validSignedMedia(imageUrl))return {ok:false,reason:'invalid',detail:'Imagem inválida.'};
+  const ctx=await context(brand);
+  if(!ctx)return {ok:false,reason:'identity',detail:'Conta não validada.'};
+  return post(ctx,'media',new URLSearchParams({image_url:imageUrl,is_carousel_item:'true'}));
+}
+/** Call only after all ordered child IDs have been persisted and confirmed FINISHED. */
+export async function createCarouselContainer(brand:InstagramBrand,children:string[],caption:string):Promise<Result<string>> {
+  if(process.env.INSTAGRAM_PUBLISH_ENABLED!=='true')return {ok:false,reason:'disabled',detail:'Envio desativado.'};
+  if(children.length<2||children.length>10||new Set(children).size!==children.length||!children.every(validId)||caption.length>2200)return {ok:false,reason:'invalid',detail:'Carrossel inválido.'};
+  const ctx=await context(brand);
+  if(!ctx)return {ok:false,reason:'identity',detail:'Conta não validada.'};
+  return post(ctx,'media',new URLSearchParams({media_type:'CAROUSEL',children:children.join(','),caption}));
+}
