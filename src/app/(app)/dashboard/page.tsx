@@ -227,7 +227,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<SP>
           </Link>}
         </div>}
         {Boolean(alerts.data?.length)&&<div className="mt-4 border-t border-line pt-3">
-          {alerts.data.map(a=><Link href={a.link??'/inicio'} key={a.id} className="block rounded-lg px-2 py-2 text-xs hover:bg-subtle">
+          {alerts.data?.map(a=><Link href={a.link??'/inicio'} key={a.id} className="block rounded-lg px-2 py-2 text-xs hover:bg-subtle">
             <span className={a.severity==='critical'?'font-semibold text-danger':'font-medium text-warn'}>{a.severity==='critical'?'Importante: ':'Atenção: '}</span>{a.title}
           </Link>)}
         </div>}
