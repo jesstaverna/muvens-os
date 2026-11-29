@@ -10,6 +10,8 @@ import { PlannedFeed } from './PlannedFeed';
 import { SchedulingQueue } from './SchedulingQueue';
 import { AutomationWorkspace } from './AutomationWorkspace';
 import { InstagramInbox } from './InstagramInbox';
+import { InstagramAnalytics } from './InstagramAnalytics';
+import { analyticsDays } from '@/lib/instagram/analytics-period';
 
 export const metadata = { title: 'Central de Marketing' };
 export const dynamic = 'force-dynamic';
@@ -21,7 +23,7 @@ const sections = [
   { key: 'schedule', label: 'Agendamento', ready: true, description: 'Prepare conteúdos aprovados; publicação automática ainda desativada.' },
   { key: 'automation', label: 'Automações', ready: true, description: 'Fluxos, palavras-chave, condições e respostas.' },
   { key: 'inbox', label: 'Inbox', ready: true, description: 'Comentários e Direct após validação dos webhooks.' },
-  { key: 'analytics', label: 'Analytics', ready: true, description: 'Totais do perfil e principais métricas dos últimos 28 dias.' },
+  { key: 'analytics', label: 'Analytics', ready: true, description: 'Totais do perfil, comparação de períodos e conteúdos em destaque.' },
   { key: 'ads', label: 'Anúncios', ready: false, description: 'Métricas de campanhas após integração da conta de anúncios.' },
   { key: 'integrations', label: 'Integrações', ready: true, description: 'Status das duas conexões com a Meta.' },
 ];
@@ -34,7 +36,7 @@ function InsightsCards({ insights, profile }: { insights: InstagramInsights | nu
     { label: 'Seguidores', value: profile.followers_count, icon: Users, hint: 'Total atual' },
     { label: 'Publicações', value: profile.media_count, icon: Grid3X3, hint: 'Total atual' },
   ];
-  return <><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Desempenho do Instagram</h3><span className="text-xs text-muted">{insights ? '28 dias completos (UTC) · ' + insights.since.split('-').reverse().join('/') + ' a ' + insights.until.split('-').reverse().join('/') : 'Totais atuais'}</span></div>
+  return <><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Desempenho do Instagram</h3><span className="text-xs text-muted">{insights ? 'Dias completos (UTC) · ' + insights.since.split('-').reverse().join('/') + ' a ' + insights.until.split('-').reverse().join('/') : 'Totais atuais'}</span></div>
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{metrics.map(m => <div key={m.label} className="card !p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs font-medium text-muted">{m.label}</span><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-subtle text-fg"><m.icon className="h-4 w-4" strokeWidth={1.7}/></span></div><div className="mt-3 text-2xl font-semibold tracking-tight">{m.value?.toLocaleString('pt-BR') ?? '—'}</div><p className="mt-1 text-xs text-muted">{m.hint}</p></div>)}</div>
     {insights?.unavailable && <p className="mt-3 text-xs text-muted">Métricas com traço ainda não foram retornadas pela Meta. Pode ser necessário autorizar insights; nenhum valor foi estimado.</p>}
   </>;
@@ -54,7 +56,7 @@ function AccountCard({ a }: { a: Awaited<ReturnType<typeof checkInstagramBrand>>
   </section>;
 }
 
-export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string; month?: string; view?: string; selected?: string; format?: string; status?: string; inboxKind?:string; inboxState?:string; inboxEvent?:string }> }) {
+export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string; month?: string; view?: string; selected?: string; format?: string; status?: string; inboxKind?:string; inboxState?:string; inboxEvent?:string; days?:string }> }) {
   const { supabase } = await requireModule('marketing');
   const sp = await searchParams;
   const brand: InstagramBrand = sp.brand === 'guria' ? 'guria' : 'muvens';
@@ -63,7 +65,8 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
   const selected = brand === 'guria' ? 'Guria do Design' : 'Muvens Agência';
   const showProfile = section.key === 'overview' || section.key === 'analytics';
   const profile = showProfile ? await checkInstagramBrand(brand) : null;
-  const insights = profile?.status === 'connected' ? await getInstagramInsights(brand) : null;
+  const days=section.key==='analytics'?analyticsDays(sp.days):28;
+  const insights = profile?.status === 'connected' ? await getInstagramInsights(brand,days,0,profile) : null;
   const accounts = section.key === 'integrations' ? await checkInstagramAccounts() : [];
   const plannedView = sp.view === 'planned';
   const feed = section.key === 'feed' && !plannedView ? await getRecentPosts(brand) : null;
@@ -81,7 +84,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
         <p className="mt-2 text-sm text-muted">{s.description}</p>
       </Link>)}
     </div>}
-    {section.key === 'analytics' && <p className="mt-4 text-sm text-muted">Alcance e interações usam o período exibido; seguidores e publicações são totais atuais. Série histórica e relatórios detalhados ainda pendentes.</p>}
+    {section.key === 'analytics' && <InstagramAnalytics brand={brand} days={days} current={insights}/>}
     {section.key === 'integrations' && <><div className="grid gap-4 md:grid-cols-2">{accounts.map(a => <AccountCard key={a.username} a={a} />)}</div><p className="mt-4 text-sm text-muted">Webhooks e permissões avançadas pendentes. Mantenha o ManyChat ativo.</p></>}
     {section.key === 'feed' && <div className="mb-5 flex flex-wrap gap-2">{[{key:'published',label:'Publicados'},{key:'planned',label:'Planejados'}].map(v=><Link key={v.key} href={href('feed')+'&view='+v.key} className={'rounded-lg border px-4 py-2 text-sm font-medium '+((plannedView?v.key==='planned':v.key==='published')?'bg-lime text-black border-transparent':'border-line text-muted')}>{v.label}</Link>)}</div>}
     {section.key === 'feed' && plannedView && <PlannedFeed brand={brand}/>}
