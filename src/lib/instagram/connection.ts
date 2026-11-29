@@ -1,8 +1,8 @@
 import 'server-only';
 
 const accounts = [
-  { brand: 'Muvens Agência', username: 'muvens_ag', id: '17841461877688828', key: 'INSTAGRAM_MUVENS_ACCESS_TOKEN' },
-  { brand: 'Guria do Design', username: 'guria.dodesign', id: '17841448834596397', key: 'INSTAGRAM_GURIA_ACCESS_TOKEN' },
+  { slug: 'muvens', brand: 'Muvens Agência', username: 'muvens_ag', id: '17841461877688828', key: 'INSTAGRAM_MUVENS_ACCESS_TOKEN' },
+  { slug: 'guria', brand: 'Guria do Design', username: 'guria.dodesign', id: '17841448834596397', key: 'INSTAGRAM_GURIA_ACCESS_TOKEN' },
 ] as const;
 
 type Profile = { id: string; username: string; followers_count?: number; media_count?: number };
@@ -46,4 +46,42 @@ async function probe(account: typeof accounts[number]): Promise<AccountResult> {
 }
 export async function checkInstagramAccounts() {
   return Promise.all(accounts.map(probe));
+}
+
+export type InstagramBrand = typeof accounts[number]['slug'];
+
+export async function checkInstagramBrand(slug: InstagramBrand) {
+  return probe(accounts.find(a => a.slug === slug)!);
+}
+
+export type RecentPost = { id: string; caption?: string; timestamp: string; type: string; url?: string; likes?: number; comments?: number };
+export async function getRecentPosts(slug: InstagramBrand): Promise<{ posts: RecentPost[]; error?: string }> {
+  const account = accounts.find(a => a.slug === slug);
+  if (!account) return { posts: [], error: 'Marca inválida.' };
+  const status = await probe(account);
+  if (status.status !== 'connected' || !status.host) return { posts: [], error: status.detail ?? 'Conexão indisponível.' };
+  const version = process.env.INSTAGRAM_GRAPH_VERSION || 'v27.0';
+  const url = new URL('https://' + status.host + '/' + version + '/' + account.id + '/media');
+  url.searchParams.set('fields', 'id,caption,media_type,permalink,timestamp,like_count,comments_count');
+  url.searchParams.set('limit', '12');
+  try {
+    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + process.env[account.key]!.trim() }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(7000) });
+    const body = await res.json();
+    if (!res.ok || body?.error || !Array.isArray(body?.data)) {
+      return { posts: [], error: 'Não foi possível consultar as publicações. Verifique as permissões da Meta.' };
+    }
+    const posts: RecentPost[] = [];
+    for (const item of body.data.slice(0, 12)) {
+      if (typeof item?.id !== 'string' || typeof item?.timestamp !== 'string' || !Number.isFinite(Date.parse(item.timestamp))) continue;
+      let link: string | undefined;
+      try {
+        const u = new URL(item.permalink);
+        if (u.protocol === 'https:' && ['www.instagram.com', 'instagram.com'].includes(u.hostname) && !u.username && !u.password) link = u.href;
+      } catch { /* ignore invalid external links */ }
+      posts.push({ id: item.id, caption: typeof item.caption === 'string' ? item.caption.slice(0, 400) : undefined, timestamp: item.timestamp, type: typeof item.media_type === 'string' ? item.media_type : 'Desconhecido', url: link, likes: count(item.like_count), comments: count(item.comments_count) });
+    }
+    return { posts };
+  } catch {
+    return { posts: [], error: 'A consulta de publicações está indisponível.' };
+  }
 }
