@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { checkInstagramAccounts, checkInstagramBrand, getRecentPosts } from './connection';
+import { checkInstagramAccounts, checkInstagramBrand, getRecentPosts, getInstagramInsights } from './connection';
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe('Instagram connection probe', () => {
@@ -59,5 +59,25 @@ describe('Brand-scoped media', () => {
     expect((await checkInstagramBrand('muvens')).status).toBe('missing');
     expect((await getRecentPosts('muvens')).error).toBeDefined();
     expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe('Instagram insights', () => {
+  it('keeps real zero distinct from unavailable and requests only the selected brand', async () => {
+    vi.stubEnv('INSTAGRAM_MUVENS_ACCESS_TOKEN', 'muvens-secret');
+    vi.stubEnv('INSTAGRAM_GURIA_ACCESS_TOKEN', 'guria-secret');
+    const fetcher = vi.fn(async (url: URL, options: RequestInit) => {
+      expect(url.pathname).toContain('17841461877688828/insights');
+      expect((options.headers as Record<string, string>).Authorization).toBe('Bearer muvens-secret');
+      expect(url.searchParams.get('metric_type')).toBe('total_value');
+      const metric = url.searchParams.get('metric');
+      return new Response(JSON.stringify(metric === 'reach' ? {data:[{name:metric,total_value:{value:0}}]} : {error:{message:'unavailable'}}), {status:metric === 'reach' ? 200 : 403});
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const result = await getInstagramInsights('muvens');
+    expect(result.reach).toBe(0);
+    expect(result.interactions).toBeUndefined();
+    expect(result.unavailable).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 });

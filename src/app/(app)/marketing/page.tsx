@@ -1,7 +1,8 @@
 import Link from 'next/link';
+import { Activity, CalendarDays, CircleCheck, Eye, Grid3X3, LayoutDashboard, Megaphone, MessageCircle, Send, Settings, Users, Workflow, type LucideIcon } from 'lucide-react';
 import { requireModule } from '@/lib/session';
 import { PageHeader, Stat, Tabs } from '@/components/ui';
-import { checkInstagramBrand, checkInstagramAccounts, getRecentPosts, type InstagramBrand } from '@/lib/instagram/connection';
+import { checkInstagramBrand, checkInstagramAccounts, getRecentPosts, getInstagramInsights, type InstagramBrand, type InstagramInsights } from '@/lib/instagram/connection';
 
 import { EditorialCalendar } from './EditorialCalendar';
 
@@ -15,10 +16,24 @@ const sections = [
   { key: 'schedule', label: 'Agendamento', ready: false, description: 'Publicação automática e fila de conteúdos.' },
   { key: 'automation', label: 'Automações', ready: false, description: 'Fluxos, palavras-chave, condições e respostas.' },
   { key: 'inbox', label: 'Inbox', ready: false, description: 'Comentários e Direct após validação dos webhooks.' },
-  { key: 'analytics', label: 'Analytics', ready: true, description: 'Totais do perfil; insights por período ainda pendentes.' },
+  { key: 'analytics', label: 'Analytics', ready: true, description: 'Totais do perfil e principais métricas dos últimos 28 dias.' },
   { key: 'ads', label: 'Anúncios', ready: false, description: 'Métricas de campanhas após integração da conta de anúncios.' },
   { key: 'integrations', label: 'Integrações', ready: true, description: 'Status das duas conexões com a Meta.' },
 ];
+
+const sectionIcons: Record<string, LucideIcon> = { overview: LayoutDashboard, calendar: CalendarDays, feed: Grid3X3, schedule: Send, automation: Workflow, inbox: MessageCircle, analytics: Activity, ads: Megaphone, integrations: Settings };
+function InsightsCards({ insights, profile }: { insights: InstagramInsights | null; profile: NonNullable<Awaited<ReturnType<typeof checkInstagramBrand>>['profile']> }) {
+  const metrics = [
+    { label: 'Alcance', value: insights?.reach, icon: Eye, hint: 'Contas alcançadas · período' },
+    { label: 'Interações', value: insights?.interactions, icon: Activity, hint: 'Total de interações · período' },
+    { label: 'Seguidores', value: profile.followers_count, icon: Users, hint: 'Total atual' },
+    { label: 'Publicações', value: profile.media_count, icon: Grid3X3, hint: 'Total atual' },
+  ];
+  return <><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Desempenho do Instagram</h3><span className="text-xs text-muted">{insights ? '28 dias completos (UTC) · ' + insights.since.split('-').reverse().join('/') + ' a ' + insights.until.split('-').reverse().join('/') : 'Totais atuais'}</span></div>
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{metrics.map(m => <div key={m.label} className="card !p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs font-medium text-muted">{m.label}</span><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-subtle text-fg"><m.icon className="h-4 w-4" strokeWidth={1.7}/></span></div><div className="mt-3 text-2xl font-semibold tracking-tight">{m.value?.toLocaleString('pt-BR') ?? '—'}</div><p className="mt-1 text-xs text-muted">{m.hint}</p></div>)}</div>
+    {insights?.unavailable && <p className="mt-3 text-xs text-muted">Métricas com traço ainda não foram retornadas pela Meta. Pode ser necessário autorizar insights; nenhum valor foi estimado.</p>}
+  </>;
+}
 
 function AccountCard({ a }: { a: Awaited<ReturnType<typeof checkInstagramBrand>> }) {
   return <section className="card">
@@ -43,6 +58,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
   const selected = brand === 'guria' ? 'Guria do Design' : 'Muvens Agência';
   const showProfile = section.key === 'overview' || section.key === 'analytics';
   const profile = showProfile ? await checkInstagramBrand(brand) : null;
+  const insights = profile?.status === 'connected' ? await getInstagramInsights(brand) : null;
   const accounts = section.key === 'integrations' ? await checkInstagramAccounts() : [];
   const feed = section.key === 'feed' ? await getRecentPosts(brand) : null;
   return <>
@@ -50,16 +66,16 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     <div className="mb-6 flex flex-wrap items-center gap-2" aria-label="Selecionar marca">
       {(['muvens', 'guria'] as const).map(b => <Link key={b} href={href(section.key, b)} aria-current={brand === b ? 'true' : undefined} className={'rounded-xl border px-4 py-2 text-sm font-medium ' + (brand === b ? 'bg-lime text-black border-transparent' : 'border-line text-muted hover:text-fg')}>{b === 'muvens' ? 'Muvens Agência' : 'Guria do Design'}</Link>)}
     </div>
-    <Tabs current={section.key} items={sections.map(s => ({ key: s.key, label: s.label, href: href(s.key) }))} />
+    <Tabs current={section.key} items={sections.map(s => ({ key: s.key, label: s.label, href: href(s.key), icon: sectionIcons[s.key] }))} />
     <div className="mb-5"><h2 className="text-xl font-semibold">{section.label} · {section.key === 'integrations' ? 'Todas as marcas' : selected}</h2><p className="mt-1 text-sm text-muted">{section.description}</p></div>
-    {profile && <AccountCard a={profile} />}
+    {profile && (profile.profile ? <section className="mb-6"><div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4"><div><p className="font-semibold">{profile.brand}</p><p className="text-xs text-muted">@{profile.username}</p></div><span className="flex items-center gap-1.5 text-xs font-medium text-ok"><CircleCheck className="h-4 w-4"/> Conectado ao Instagram</span></div><InsightsCards insights={insights} profile={profile.profile}/></section> : <AccountCard a={profile} />)}
     {section.key === 'overview' && <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {sections.filter(s => s.key !== 'overview').map(s => <Link key={s.key} href={href(s.key)} className="card block transition hover:border-fg">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{s.label}</h3><span className="text-xs text-muted">{s.ready ? 'Disponível parcialmente' : 'Em desenvolvimento'}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold">{(() => { const I = sectionIcons[s.key]; return <I className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.7}/>; })()}{s.label}</h3><span className="text-xs text-muted">{s.ready ? 'Disponível parcialmente' : 'Em desenvolvimento'}</span></div>
         <p className="mt-2 text-sm text-muted">{s.description}</p>
       </Link>)}
     </div>}
-    {section.key === 'analytics' && <p className="mt-4 text-sm text-muted">Os números acima são totais atuais. Ainda não há série histórica, alcance, impressões ou engajamento por período validado.</p>}
+    {section.key === 'analytics' && <p className="mt-4 text-sm text-muted">Alcance e interações usam o período exibido; seguidores e publicações são totais atuais. Série histórica e relatórios detalhados ainda pendentes.</p>}
     {section.key === 'integrations' && <><div className="grid gap-4 md:grid-cols-2">{accounts.map(a => <AccountCard key={a.username} a={a} />)}</div><p className="mt-4 text-sm text-muted">Webhooks e permissões avançadas pendentes. Mantenha o ManyChat ativo.</p></>}
     {feed && <>{feed.error ? <section className="card text-sm text-muted">{feed.error}</section> : feed.posts.length === 0 ? <section className="card text-sm text-muted">Nenhuma publicação retornada nesta consulta.</section> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{feed.posts.map(post => <article className="card" key={post.id}>
       <div className="flex items-center justify-between gap-2"><span className="badge">{post.type}</span><span className="text-xs text-muted">{new Date(post.timestamp).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</span></div>

@@ -6,11 +6,13 @@ import { money } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
 
 export const metadata = { title: 'Clientes' };
-const TONE: Record<string, string> = { ativo: 'bg-lime/40', pausado: 'bg-amber-500/15 text-warn', encerrado: 'bg-subtle text-muted' };
+import { CLIENT_STATUS, statusInfo } from '@/lib/client-status';
+import { changeClientStatus } from './actions';
+import { SubmitButton } from '@/components/SubmitButton';
 
 export default async function Clientes({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   const { supabase, profile } = await requireModule('clientes');
-  const { q = '', status = '' } = await searchParams;
+  const { q = '', status = 'ativo' } = await searchParams;
   const term = q.replace(/[%,()]/g, ' ').trim();
   let query = supabase.from('clients').select('id, name, segment, status, email, phone, owner:profiles!clients_owner_id_fkey(full_name, email)').order('name').limit(300);
   if (term) query = query.or(`name.ilike.%${term}%,legal_name.ilike.%${term}%,email.ilike.%${term}%`);
@@ -29,7 +31,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
       <PageHeader title="Clientes" subtitle="Cadastro único compartilhado por CRM, propostas e financeiro." actions={canCreate ? <LinkButton href="/clientes/novo" className="btn btn-primary">Novo cliente</LinkButton> : undefined} />
       <form className="mb-6 flex flex-wrap gap-2" method="get">
         <input name="q" defaultValue={q} placeholder="Buscar por nome ou e-mail" className="input max-w-sm" aria-label="Buscar clientes" />
-        <select name="status" defaultValue={status} className="input w-44" aria-label="Situação"><option value="">Todas as situações</option><option value="ativo">Ativos</option><option value="pausado">Pausados</option><option value="encerrado">Encerrados</option></select>
+        <select name="status" defaultValue={status} className="input w-44" aria-label="Situação"><option value="todos">Todas as situações</option>{CLIENT_STATUS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
         <button className="btn btn-dark">Filtrar</button>
       </form>
       {!clients?.length ? <Empty title="Nenhum cliente" text="Clientes são criados automaticamente quando uma proposta é aceita, ou manualmente aqui." action={canCreate ? <LinkButton href="/clientes/novo" className="btn btn-primary">Novo cliente</LinkButton> : undefined} /> : (
@@ -39,7 +41,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
               <tr key={c.id} className="border-b border-line last:border-0 hover:bg-subtle/60">
                 <td className="td"><Link href={`/clientes/${c.id}`} className="font-medium hover:underline">{c.name}</Link></td><td className="td">{c.segment ?? '—'}</td>
                 <td className="td text-muted">{c.email ?? c.phone ?? '—'}</td><td className="td">{personName((Array.isArray(c.owner) ? c.owner[0] : c.owner) as { full_name: string | null; email: string | null } | null, '—')}</td>{seeMoney && <td className="td">{mrr.has(c.id) ? money(mrr.get(c.id)) : '—'}</td>}
-                <td className="td"><span className={`badge ${TONE[c.status]}`}>{c.status}</span></td></tr>))}</tbody></table>
+                <td className="td"><span className={`badge ${statusInfo(c.status).tone}`}>{statusInfo(c.status).label}</span>{canCreate && <details className="mt-2"><summary className="cursor-pointer text-xs text-muted underline">Alterar situação</summary><form action={changeClientStatus.bind(null, c.id)} className="mt-2 flex min-w-44 flex-wrap gap-2"><input type="hidden" name="returnTo" value="list"/><select aria-label="Nova situação" name="status" defaultValue={c.status} className="input !py-1.5">{CLIENT_STATUS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select><SubmitButton className="btn btn-sm" confirm="Alterar a situação cadastral? Os serviços e lançamentos financeiros não serão alterados.">Salvar</SubmitButton></form></details>}</td></tr>))}</tbody></table>
         </div>)}
     </>
   );
