@@ -9,7 +9,7 @@ import { runPool } from './pool';
 import { pickBestEmail } from './emails';
 
 /** Versão das regras de análise. Ao mudar, as análises antigas aparecem como "desatualizadas" e podem ser refeitas em lote. */
-export const ANALYSIS_VERSION = 'regras-v3';
+export const ANALYSIS_VERSION = 'regras-v4';
 
 export interface AnalyzeOptions { site?: SafeFetchOptions & { withPageSpeed?: boolean } }
 

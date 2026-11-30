@@ -1,0 +1,9 @@
+import {diagnosticEvidence} from '@/lib/prospecting/diagnostic-evidence';
+import type {SiteFindings} from '@/lib/prospecting/analysis';
+import {CheckCircle2,AlertTriangle,HelpCircle} from 'lucide-react';
+export function DiagnosticEvidence({website,site,analyzed,error}:{website?:string|null;site?:SiteFindings|null;analyzed:boolean;error?:string|null}){
+ const findings=diagnosticEvidence(website,site,analyzed,error);
+ const order={review:0,unknown:1,positive:2};
+ const sorted=[...findings].sort((a,b)=>order[a.level]-order[b.level]);
+ return <section className="card space-y-3"><div><h2 className="font-semibold">Diagnóstico consultivo · evidências e ações</h2><p className="text-xs text-muted mt-1">Leitura interna. Sinais do HTML e PageSpeed, quando disponível; não comprovam ranking, resultado comercial ou experiência visual completa. Análises anteriores podem precisar de atualização.</p></div><div className="grid grid-cols-3 gap-2 text-center text-xs">{([['review','Revisar'],['positive','Identificado'],['unknown','Sem dados']] as const).map(([k,l])=><div key={k} className="rounded-xl border border-line p-2"><p className="text-lg font-semibold">{findings.filter(f=>f.level===k).length}</p><span className="text-muted">{l}</span></div>)}</div><div className="space-y-2">{sorted.map((f,i)=>{const I=f.level==='review'?AlertTriangle:f.level==='positive'?CheckCircle2:HelpCircle;return <article key={i} className="rounded-xl border border-line p-3"><div className="flex gap-2 items-center"><I className={'h-4 w-4 '+(f.level==='review'?'text-warn':f.level==='positive'?'text-ok':'text-muted')}/><h3 className="text-sm font-semibold">{f.area}</h3></div><p className="mt-1 text-sm">{f.evidence}</p><p className="mt-1 text-xs text-muted">Próximo passo: {f.action}</p></article>})}</div></section>;
+}

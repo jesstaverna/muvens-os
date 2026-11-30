@@ -16,6 +16,8 @@ import { dateTimeBR } from '@/lib/format';
 import { Diagnostico } from '../Diagnostico';
 import { LinkButton } from '@/components/LinkButton';
 import { QualificationCard } from '../QualificationCard';
+import { DiagnosticEvidence } from '../DiagnosticEvidence';
+import { ConsultativeDrafts } from '../ConsultativeDrafts';
 
 export const maxDuration = 60;
 const Yes = ({ v, label }: { v: boolean; label: string }) => <li className="flex items-center justify-between gap-3"><span>{label}</span><span className={`badge ${v ? 'bg-lime/40' : 'border-amber-500/40 text-warn'}`}>{v ? 'encontrado' : 'não encontrado'}</span></li>;
@@ -49,6 +51,7 @@ export default async function ProspectoPage({ params }: { params: Promise<{ id: 
               <p className="mt-3 text-xs text-muted">Pontuação por regras simples (editáveis no código) e não por estatística; use como triagem, não como verdade. Última análise: {dateTimeBR(p.analyzed_at)}.</p></div>}
             {p.analysis_error && <p className="mt-3 text-sm text-danger">Erro na última análise: {p.analysis_error}</p>}</section>
 
+          <DiagnosticEvidence website={p.website} site={site} analyzed={!!p.analyzed_at} error={p.analysis_error}/>
           {p.source !== 'inbound' && <QualificationCard supabase={supabase} id={id} locked={['descartado','convertido'].includes(p.status)}/>}
 
           {p.analyzed_at && p.report_token && p.status !== 'descartado' && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted">Proposta online:</span><span className={`badge ${p.report_views ? 'bg-lime/50 text-fg' : 'text-muted'}`} title="Pode incluir leitores automáticos de e-mail; as aberturas feitas por você pelos botões do sistema não contam.">{p.report_views ? `Aberto ${p.report_views}× · última em ${dateTimeBR(p.report_last_viewed_at)}` : 'Ainda não aberto'}</span><a className="btn btn-sm btn-primary" href={`/diagnostico/${p.report_token}?p=1`} target="_blank" rel="noreferrer noopener">Ver proposta online</a></div>}
@@ -73,7 +76,8 @@ export default async function ProspectoPage({ params }: { params: Promise<{ id: 
                   <div className="mt-4 text-sm"><span className="label">Redes sociais encontradas no site</span>{Object.keys(site.socials).length ? <ul className="space-y-1">{Object.entries(site.socials).map(([k, v]) => <li key={k}><a className="underline" href={v} target="_blank" rel="noreferrer noopener">{k}</a></li>)}</ul> : <span className="text-muted">nenhuma</span>}</div></>)}
               <p className="mt-4 rounded-xl bg-subtle p-3 text-xs text-muted"><Pending>Identidade visual</Pending> {an?.visual?.note}</p></section>)}
 
-          <section className="space-y-4"><h2 className="text-base font-semibold">Mensagens</h2>
+          <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>
+          <section className="space-y-4"><h2 className="text-base font-semibold">Mensagens existentes</h2>
             {!msgs?.length && <p className="text-sm text-muted">Nenhuma mensagem ainda. Analise o prospecto para gerar os rascunhos.</p>}
             {msgs?.map((m) => (
               <article key={m.id} className="card"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium">{m.channel === 'email' ? 'E-mail' : 'WhatsApp (assistido)'} · {m.step === 1 ? '1º contato' : `follow-up ${m.step - 1}`}</div><span className="badge">{MESSAGE_STATUS[m.status]}{m.sent_at ? ` · ${dateTimeBR(m.sent_at)}` : ''}</span></div>

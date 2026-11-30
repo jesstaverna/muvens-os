@@ -21,7 +21,7 @@ const worst = (items: { ok: boolean | null }[]): Status => {
 
 export function buildReport(i: ReportInput): Report {
   const s = i.site; const reach = !!s?.reachable; const hasSite = !!i.website;
-  const k = (v: boolean | undefined): boolean | null => (reach ? !!v : null);
+  const k = (v: boolean | undefined): boolean | null => (reach && typeof v === 'boolean' ? v : null);
   const siteItems = hasSite
     ? [{ label: 'Site acessível', ok: i.analyzed ? reach : null }, { label: 'Conexão segura (HTTPS)', ok: k(s?.https) }, { label: 'Adaptado para celular', ok: k(s?.hasViewport) }, { label: 'Descrição para o Google', ok: k(s?.hasMetaDescription) },
         ...(typeof s?.pageSpeedScore === 'number' ? [{ label: `Velocidade no celular (${s.pageSpeedScore}/100)`, ok: s.pageSpeedScore >= 50 }] : [])]
@@ -46,7 +46,7 @@ export function buildReport(i: ReportInput): Report {
   });
   const score = i.score ?? null;
   const level = score == null ? 'indefinida' : score >= 60 ? 'alta' : score >= 30 ? 'media' : 'baixa';
-  const headline = i.analyzed && !hasSite ? `${i.name} ainda não tem site próprio — e essa é a maior oportunidade` : i.analyzed && hasSite && !reach ? `O site de ${i.name} não abriu na nossa análise — e isso afasta clientes` : !i.analyzed ? `Diagnóstico de presença digital de ${i.name}` :
+  const headline = i.analyzed && !hasSite ? `Não encontramos um site cadastrado para ${i.name} — vale confirmar` : i.analyzed && hasSite && !reach ? `Não conseguimos acessar o site de ${i.name} durante a análise` : !i.analyzed ? `Diagnóstico de presença digital de ${i.name}` :
     level === 'alta' ? `${i.name} tem bastante espaço para crescer no digital` : level === 'media' ? `${i.name} tem boas oportunidades de melhoria no digital` : `${i.name} já tem uma boa base digital, com ajustes pontuais`;
   const strengths = pillars.flatMap((p) => p.items.filter((x) => x.ok === true).map((x) => x.label));
   // B2B com estrutura comercial visível: segmento B2B + (cargo/e-mail de comercial, compras ou direção, ou LinkedIn) publicados no site. Heurística, não mede porte real.
