@@ -17,6 +17,7 @@ import { Diagnostico } from '../Diagnostico';
 import { LinkButton } from '@/components/LinkButton';
 import { QualificationCard } from '../QualificationCard';
 import { DiagnosticEvidence } from '../DiagnosticEvidence';
+import { ConsultativeDrafts } from '../ConsultativeDrafts';
 
 export const maxDuration = 60;
 const Yes = ({ v, label }: { v: boolean; label: string }) => <li className="flex items-center justify-between gap-3"><span>{label}</span><span className={`badge ${v ? 'bg-lime/40' : 'border-amber-500/40 text-warn'}`}>{v ? 'encontrado' : 'não encontrado'}</span></li>;
@@ -75,7 +76,8 @@ export default async function ProspectoPage({ params }: { params: Promise<{ id: 
                   <div className="mt-4 text-sm"><span className="label">Redes sociais encontradas no site</span>{Object.keys(site.socials).length ? <ul className="space-y-1">{Object.entries(site.socials).map(([k, v]) => <li key={k}><a className="underline" href={v} target="_blank" rel="noreferrer noopener">{k}</a></li>)}</ul> : <span className="text-muted">nenhuma</span>}</div></>)}
               <p className="mt-4 rounded-xl bg-subtle p-3 text-xs text-muted"><Pending>Identidade visual</Pending> {an?.visual?.note}</p></section>)}
 
-          <section className="space-y-4"><h2 className="text-base font-semibold">Mensagens</h2>
+          <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>
+          <section className="space-y-4"><h2 className="text-base font-semibold">Mensagens existentes</h2>
             {!msgs?.length && <p className="text-sm text-muted">Nenhuma mensagem ainda. Analise o prospecto para gerar os rascunhos.</p>}
             {msgs?.map((m) => (
               <article key={m.id} className="card"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium">{m.channel === 'email' ? 'E-mail' : 'WhatsApp (assistido)'} · {m.step === 1 ? '1º contato' : `follow-up ${m.step - 1}`}</div><span className="badge">{MESSAGE_STATUS[m.status]}{m.sent_at ? ` · ${dateTimeBR(m.sent_at)}` : ''}</span></div>
