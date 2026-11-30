@@ -23,6 +23,7 @@ import { ChannelBadges } from './ChannelBadges';
 import { NicheField } from './NicheField';
 import { groupCampaigns, slug } from '@/lib/prospecting/groups';
 import { ConsultativeRadar } from './ConsultativeRadar';
+import { ProspectKanban } from './ProspectKanban';
 
 export const metadata = { title: 'Prospecção' };
 export const maxDuration = 60;
@@ -32,7 +33,7 @@ type SP = { tab?: string; status?: string; grp?: string; min?: string; q?: strin
 export default async function Prospeccao({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireModule('prospeccao');
   const sp = await searchParams;
-  const tab = ['radar', 'prospectos', 'campanhas', 'fila', 'novo', 'bloqueios', 'config', 'resumo', 'funil'].includes(sp.tab ?? '') ? sp.tab! : 'radar';
+  const tab = ['radar', 'kanban', 'prospectos', 'campanhas', 'fila', 'novo', 'bloqueios', 'config', 'resumo', 'funil'].includes(sp.tab ?? '') ? sp.tab! : 'radar';
   const isAdmin = profile.role === 'admin';
   const [{ data: campaigns }, { data: settings, error: settingsError }] = await Promise.all([supabase.from('prospect_campaigns').select('*').order('created_at', { ascending: false }), supabase.from('outreach_settings').select('*').eq('id', 1).maybeSingle()]);
 
@@ -126,9 +127,10 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
         <span>Envio automático: {settings?.sending_enabled ? <b className="text-warn">LIGADO</b> : <b>desligado</b>}</span>
       </div>
 
-      <Tabs current={tab} items={[{ key: 'radar', label: 'Radar de oportunidades', href: nav('radar') }, { key: 'prospectos', label: 'Prospectos', href: nav('prospectos') }, { key: 'resumo', label: 'Resumo', href: nav('resumo') }, { key: 'funil', label: 'Funil comercial', href: nav('funil') }, { key: 'campanhas', label: 'Campanhas (Google Maps)', href: nav('campanhas') }, { key: 'fila', label: 'Fila de e-mails', href: nav('fila') }, { key: 'novo', label: 'Cadastrar manualmente', href: nav('novo') }, { key: 'bloqueios', label: 'Lista de bloqueio', href: nav('bloqueios') }, { key: 'config', label: 'Configurações de envio', href: nav('config') }]} />
+      <Tabs current={tab} items={[{ key: 'radar', label: 'Radar de oportunidades', href: nav('radar') }, { key: 'kanban', label: 'Kanban', href: nav('kanban') }, { key: 'prospectos', label: 'Prospectos', href: nav('prospectos') }, { key: 'resumo', label: 'Resumo', href: nav('resumo') }, { key: 'funil', label: 'Funil comercial', href: nav('funil') }, { key: 'campanhas', label: 'Campanhas (Google Maps)', href: nav('campanhas') }, { key: 'fila', label: 'Fila de e-mails', href: nav('fila') }, { key: 'novo', label: 'Cadastrar manualmente', href: nav('novo') }, { key: 'bloqueios', label: 'Lista de bloqueio', href: nav('bloqueios') }, { key: 'config', label: 'Configurações de envio', href: nav('config') }]} />
 
       {tab === 'radar' && <ConsultativeRadar supabase={supabase} sendingEnabled={settings?.sending_enabled} />}
+      {tab === 'kanban' && <ProspectKanban supabase={supabase} />}
 
       {tab === 'prospectos' && !listMode && (() => {
         const boxes = [...groups.values()].sort((x, y) => y.latest.localeCompare(x.latest)).map((g) => ({ href: `/prospeccao?tab=prospectos&grp=${g.key}`, title: `${g.niche} (${g.city})`, sub: `${g.ids.length} campanha(s)`, rows: counts?.filter((c) => g.ids.includes(c.campaign_id)) ?? [] }));

@@ -1,0 +1,2 @@
+import {describe,it,expect} from 'vitest';import {groupBoard} from './kanban';
+describe('Kanban',()=>{it('keeps recorded status and excludes inbound',()=>{const b=groupBoard([{id:'1',name:'A',source:'google_maps',status:'analisado'},{id:'2',name:'B',source:'inbound',status:'contatado'},{id:'3',name:'C',source:'manual',status:'convertido'}]);expect(b.find(s=>s.key==='analisado')?.rows).toHaveLength(1);expect(b.find(s=>s.key==='contatado')?.rows).toHaveLength(0);expect(b.find(s=>s.key==='convertido')?.rows[0].id).toBe('3');});});
