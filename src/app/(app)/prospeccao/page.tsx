@@ -58,9 +58,9 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
   if (sp.min && Number(sp.min) > 0) pq = pq.gte('score', Number(sp.min));
   const qText = (sp.q ?? '').trim().replace(/[%,()]/g, ' ').slice(0, 60);
   if (qText) pq = pq.or(`name.ilike.%${qText}%,category.ilike.%${qText}%`);
-  const [{ data: prospects }, { data: counts }, { data: queue }, { data: priceRows }, { data: supp }] = await Promise.all([
+  const [{ data: prospects }, { data: counts, error: countsError }, { data: queue }, { data: priceRows }, { data: supp }] = await Promise.all([
     listMode ? pq : Promise.resolve({ data: [] as never[] }),
-    supabase.from('prospects').select('status, campaign_id, score').limit(5000),
+    supabase.from('prospects').select('status, campaign_id, score, source').limit(1000),
     tab === 'fila' ? supabase.from('outreach_messages').select('id, prospect_id, channel, step, subject, status, created_at, sent_at, error, prospects(name, email)').eq('channel', 'email').order('created_at', { ascending: false }).limit(200) : Promise.resolve({ data: [] as never[] }),
     tab === 'config' ? supabase.from('service_prices').select('service, price_from, unit') : Promise.resolve({ data: [] as never[] }),
     tab === 'bloqueios' ? supabase.from('suppression_list').select('*').order('created_at', { ascending: false }).limit(300) : Promise.resolve({ data: [] as never[] }),
@@ -96,7 +96,11 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
       supabase.from('outreach_messages').select('error').eq('channel', 'email').eq('status', 'falhou').order('created_at', { ascending: false }).limit(1)]);
     diag = diagnoseSending({ settings, providerConfigured: !!process.env.RESEND_API_KEY, cronSecretConfigured: !!process.env.CRON_SECRET, appUrlConfigured: isValidAppUrl(appUrl()), approved: ap.count ?? 0, drafts: dr.count ?? 0, failed: fa.count ?? 0, sentToday: sent.count ?? 0, lastError: last.data?.[0]?.error ?? null });
   }
-  const by = (s: string) => counts?.filter((c) => c.status === s).length ?? 0;
+  const directCounts=(counts??[]).filter(c=>c.source!=='inbound');
+  const inboundCount=(counts??[]).filter(c=>c.source==='inbound').length;
+  const countsPartial=!!countsError||(counts??[]).length>=1000;
+  const by=(s:string)=>directCounts.filter(c=>c.status===s).length;
+  const metric=(n:number)=>countsPartial?'—':n;
   const placesOk = placesConfigured(), emailOk = !!process.env.RESEND_API_KEY;
   const identOk = !!(settings?.sender_name && settings?.sender_email && settings?.company_legal_name && settings?.company_address);
   const nav = (k: string) => `/prospeccao?tab=${k}`;
@@ -106,29 +110,40 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
     <>
       <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." />
 
-      <form action={quickSearch} className="card mb-6 !p-4" role="search" aria-label="Buscar prospectos">
+      {['radar','prospectos','campanhas'].includes(tab)&&<details className="card mb-4 !p-4" open={tab==='campanhas'}><summary className="cursor-pointer font-medium text-sm">Buscar novas empresas</summary><form action={quickSearch} className="mt-4" role="search" aria-label="Buscar prospectos">
         <NicheField>
           <label className="block"><span className="label">Cidade</span><input name="city" required minLength={2} maxLength={80} className="input" placeholder="ex.: Curitiba" /></label>
           <SubmitButton className="btn btn-primary w-full md:w-auto" pendingText="Buscando…">Buscar prospectos</SubmitButton>
         </NicheField>
         <p className="mt-2 text-xs text-muted">Busca empresas no Google Maps, analisa o site de cada uma e mostra os resultados abaixo, agrupados por nicho e cidade. {!placesOk && <><Pending>Google Maps pendente</Pending> — configure a chave na Vercel; até lá, use <Link href={nav('novo')} className="underline">Cadastrar manualmente</Link>.</>}</p>
-      </form>
+      </form></details>}
 
-      <section className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Prospectos analisados" value={by('analisado') + by('aprovado')} hint={`${by('novo')} aguardando análise`} href={nav('prospectos')} />
-        <Stat label="Contatados" value={by('contatado')} />
-        <Stat label="Responderam" value={by('respondeu')} tone="lime" />
-        <Stat label="Viraram lead" value={by('convertido')} href="/crm" />
-      </section>
+      {tab==='radar'&&<section className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Empresas prospectadas" value={metric(directCounts.length)} hint={countsPartial?'Contagem indisponível':`${by('analisado')+by('aprovado')} analisadas/aprovadas · ${by('novo')} a analisar`} href="/prospeccao?tab=prospectos&grp=todos&direct=1" />
+        <Stat label="Contatados" value={metric(by('contatado'))} />
+        <Stat label="Responderam" value={metric(by('respondeu'))} tone="lime" />
+        <Stat label="Viraram lead" value={metric(by('convertido'))} href="/crm" />
+      </section>}
+      {tab==='radar'&&<p className="mb-4 text-xs text-muted">Inbound: {metric(inboundCount)} contatos separados dos indicadores acima. <Link href="/prospeccao?tab=funil&o=anuncios" className="underline">Ver funil inbound</Link>.</p>}
 
-      <div className="card mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+      <details className="mb-4 rounded-xl border border-line px-4 py-2 text-sm" open={tab==='config'}><summary className="cursor-pointer text-xs text-muted">Integrações · Envio automático: {settingsError||!settings?'não confirmado':settings.sending_enabled?'ligado':'desligado'}</summary><div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         <span>Google Maps: {placesOk ? <b>configurado</b> : <Pending>pendente (GOOGLE_PLACES_API_KEY)</Pending>}</span>
         <span>Envio de e-mail: {emailOk ? <b>provedor configurado</b> : <Pending>pendente (RESEND_API_KEY)</Pending>}</span>
         <span>Identificação da empresa: {identOk ? <b>completa</b> : <Pending>incompleta</Pending>}</span>
-        <span>Envio automático: {settings?.sending_enabled ? <b className="text-warn">LIGADO</b> : <b>desligado</b>}</span>
-      </div>
+        <span>Envio automático: {settingsError||!settings?<Pending>não confirmado</Pending>:settings.sending_enabled ? <b className="text-warn">LIGADO</b> : <b>desligado</b>}</span>
+      </div></details>
 
-      <Tabs current={tab} items={[{ key: 'radar', label: 'Radar de oportunidades', href: nav('radar') }, { key: 'kanban', label: 'Kanban', href: nav('kanban') }, { key: 'resultados', label: 'Resultados', href: nav('resultados') }, { key: 'prospectos', label: 'Prospectos', href: nav('prospectos') }, { key: 'resumo', label: 'Resumo', href: nav('resumo') }, { key: 'funil', label: 'Funil comercial', href: nav('funil') }, { key: 'campanhas', label: 'Campanhas (Google Maps)', href: nav('campanhas') }, { key: 'fila', label: 'Fila de e-mails', href: nav('fila') }, { key: 'novo', label: 'Cadastrar manualmente', href: nav('novo') }, { key: 'bloqueios', label: 'Lista de bloqueio', href: nav('bloqueios') }, { key: 'config', label: 'Configurações de envio', href: nav('config') }]} />
+      <div className="mb-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-1"><Tabs current={tab} items={[{key:'radar',label:'Radar',href:nav('radar')},{key:'prospectos',label:'Prospectos',href:nav('prospectos')},{key:'kanban',label:'Kanban',href:nav('kanban')},{key:'resultados',label:'Resultados',href:nav('resultados')}]} /></div>
+          <details className="rounded-xl border border-line px-3 py-2 text-sm max-w-full" open={['resumo','funil','campanhas','fila','novo','bloqueios','config'].includes(tab)}>
+            <summary className="cursor-pointer font-medium">Mais opções</summary>
+            <div className="mt-3 space-y-3 pb-1">
+              {[{label:'Operação',items:[['campanhas','Campanhas e buscas'],['novo','Cadastrar empresa']]},{label:'Relatórios complementares',items:[['resumo','Resumo por período'],['funil','Funil comercial geral']]},{label:'Configurações e controle',items:[['fila','Fila de e-mails'],['bloqueios','Lista de bloqueio'],['config','Configurações de envio']]}].map(g=><div key={g.label}><p className="text-xs text-muted mb-1">{g.label}</p>{g.items.map(([k,l])=><Link key={k} href={nav(k)} aria-current={tab===k?'page':undefined} className={'block rounded-lg px-2 py-1.5 '+(tab===k?'bg-subtle font-medium':'text-muted hover:bg-subtle hover:text-fg')}>{l}</Link>)}</div>)}
+            </div>
+          </details>
+        </div>
+      </div>
 
       {tab === 'radar' && <ConsultativeRadar supabase={supabase} sendingEnabled={settings?.sending_enabled} />}
       {tab === 'kanban' && <ProspectKanban supabase={supabase} />}
@@ -173,7 +188,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
             </div>
             <fieldset><legend className="label">Contato disponível (marque os que você exige)</legend>
               <div className="flex flex-wrap gap-2">{CONTACT_FILTERS.map((f) => <label key={f.key} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs has-[:checked]:border-transparent has-[:checked]:bg-lime has-[:checked]:font-medium has-[:checked]:text-black"><input type="checkbox" name="f" value={f.key} defaultChecked={activeF.includes(f.key)} className="sr-only" />{f.label}</label>)}</div></fieldset>
-            <div className="flex flex-wrap items-center gap-3"><button className="btn btn-dark">Filtrar</button><LinkButton href={`/prospeccao?tab=prospectos&grp=${grp}&f=email&f=wa&ord=contato`} className="btn btn-sm">Prontos: e-mail + WhatsApp</LinkButton><LinkButton href={`/prospeccao?tab=prospectos&grp=${grp}`} className="btn btn-sm">Limpar filtros</LinkButton>
+            <div className="flex flex-wrap items-center gap-3"><button className="btn btn-dark">Filtrar</button><LinkButton href={`/prospeccao?tab=prospectos&grp=${grp}&f=email&f=wa&ord=contato${sp.direct==='1'?'&direct=1':''}`} className="btn btn-sm">Prontos: e-mail + WhatsApp</LinkButton><LinkButton href={`/prospeccao?tab=prospectos&grp=${grp}${sp.direct==='1'?'&direct=1':''}`} className="btn btn-sm">Limpar filtros</LinkButton>
               <span className="text-sm text-muted">{activeF.length || sp.q || sp.status || sp.min || sp.foco ? `${shown.length} de ${totalFetched} prospecto(s) no grupo` : `${totalFetched} prospecto(s)`}{totalFetched >= 300 ? ' (mostrando os 300 primeiros)' : ''}</span></div></form>
           {!shown.length ? <Empty title="Nenhum prospecto com esses filtros" text="Ajuste os filtros ou rode a busca da campanha novamente." /> : (
             <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Empresa</th><th className="th">Oportunidade</th><th className="th">Serviço sugerido</th><th className="th">Contato</th><th className="th">Status</th></tr></thead>
