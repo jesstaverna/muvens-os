@@ -10,6 +10,8 @@ import { addChecklistItem, addComment, addTaskLink, removeTaskLink, setTaskConta
 import { PRIORITY, TASK_STATUS, fmtMinutes, todayBR } from '@/lib/domain';
 import { dateTimeBR } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
+import { CommentConversation } from '@/components/CommentConversation';
+import { MessageCircle, Send, LockKeyhole } from 'lucide-react';
 
 const EVT: Record<string, string> = { criada: 'Criada', status: 'Status', responsavel: 'Responsável', prazo: 'Prazo', prioridade: 'Prioridade', fora_escopo: 'Escopo' };
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
@@ -21,10 +23,10 @@ export default async function TarefaPage({ params }: { params: Promise<{ id: str
   const canWrite = ['admin', 'comercial', 'designer', 'trafego'].includes(profile.role);
   const { data: t } = await supabase.from('tasks').select('*, projects(id, name, client_id, clients(name))').eq('id', id).maybeSingle();
   if (!t) notFound();
-  const [{ data: people }, { data: items }, { data: comments }, { data: events }, { data: files }, { data: time }, { data: links }, { data: coRows }, { data: services }, { data: contactsAll }, { data: tcRows }] = await Promise.all([
+  const [{ data: people }, { data: items }, { data: comments, error: commentsError }, { data: events }, { data: files }, { data: time }, { data: links }, { data: coRows }, { data: services }, { data: contactsAll }, { data: tcRows }] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email').in('role', ['admin', 'comercial', 'designer', 'trafego']).eq('active', true).order('full_name'),
     supabase.from('task_checklist_items').select('*').eq('task_id', id).order('position'),
-    supabase.from('task_comments').select('id, body, created_at, from_client, client_visible, author:profiles(full_name, email)').eq('task_id', id).order('created_at', { ascending: false }),
+    supabase.from('task_comments').select('id, author_id, body, created_at, from_client, client_visible, author:profiles(full_name, email)').eq('task_id', id).order('created_at', { ascending: false }),
     supabase.from('task_events').select('id, kind, detail, created_at, actor:profiles(full_name, email)').eq('task_id', id).order('created_at', { ascending: false }).limit(60),
     supabase.from('task_files').select('id, name, size, created_at, client_visible').eq('task_id', id).order('created_at', { ascending: false }),
     supabase.from('time_entries').select('id, minutes, worked_on, note, user_id, who:profiles(full_name, email)').eq('task_id', id).order('worked_on', { ascending: false }),
@@ -93,9 +95,12 @@ export default async function TarefaPage({ params }: { params: Promise<{ id: str
               {canWrite && <form action={removeChecklistItem.bind(null, id, i.id)}><button className="text-xs text-muted hover:text-danger" aria-label="Remover">remover</button></form>}</li>))}{!items?.length && <li className="text-sm text-muted">Sem itens.</li>}</ul>
             {canWrite && <form action={addChecklistItem.bind(null, id)} className="flex gap-2"><input name="text" required placeholder="Novo item" className="input" aria-label="Novo item" /><SubmitButton className="btn btn-sm" pendingText="…">Adicionar</SubmitButton></form>}</section>
 
-          <section className="card"><h2 className="mb-4 text-base font-semibold">Comentários</h2>
-            {canWrite && <form action={addComment.bind(null, id)} className="mb-5 space-y-2"><div className="flex gap-2"><input name="body" required placeholder="Escreva um comentário" className="input" aria-label="Comentário" /><SubmitButton pendingText="…">Publicar</SubmitButton></div><label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="client_visible" /> Visível ao cliente no portal (desmarcado = comentário interno)</label></form>}
-            <ul className="space-y-3">{comments?.map((c) => (<li key={c.id} className="text-sm"><div className="text-xs text-muted">{personName(one(c.author), 'Usuário')} · {dateTimeBR(c.created_at)}{c.from_client ? ' · do cliente' : c.client_visible ? ' · visível ao cliente' : ' · interno'}</div>{c.body}</li>))}{!comments?.length && <li className="text-sm text-muted">Sem comentários.</li>}</ul></section>
+          <section className="card space-y-3" id="comentarios">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-base font-semibold"><MessageCircle className="h-5 w-5" aria-hidden/>Conversas da tarefa</h2><span className="text-xs text-muted">{commentsError?'Histórico indisponível':(comments??[]).length+' comentários'}</span></div>
+            <p className="text-xs text-muted">Suas mensagens ficam à direita. As demais, à esquerda. A indicação de visibilidade informa quem pode ler cada mensagem.</p>
+            {commentsError?<p className="rounded-xl border border-line p-4 text-sm text-warn">Não foi possível carregar a conversa. Atualize a página.</p>:<CommentConversation comments={comments??[]} viewerId={profile.id}/>}
+            {canWrite && <form action={addComment.bind(null, id)} className="space-y-3 border-t border-line pt-3"><Field label="Nova mensagem"><textarea name="body" rows={3} required placeholder="Escreva uma mensagem…" className="input resize-y" aria-label="Mensagem da tarefa"/></Field><div className="flex flex-wrap items-center justify-between gap-3"><label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="client_visible" className="mt-0.5"/><span>Visível ao cliente no portal<span className="mt-0.5 flex items-center gap-1"><LockKeyhole className="h-3 w-3" aria-hidden/>Desmarcado: somente equipe</span></span></label><SubmitButton pendingText="Enviando…" icon={Send}>Enviar mensagem</SubmitButton></div></form>}
+          </section>
         </div>
 
         <aside className="space-y-6">
