@@ -15,6 +15,7 @@ import type { SiteFindings } from '@/lib/prospecting/analysis';
 import { dateTimeBR } from '@/lib/format';
 import { Diagnostico } from '../Diagnostico';
 import { LinkButton } from '@/components/LinkButton';
+import { QualificationCard } from '../QualificationCard';
 
 export const maxDuration = 60;
 const Yes = ({ v, label }: { v: boolean; label: string }) => <li className="flex items-center justify-between gap-3"><span>{label}</span><span className={`badge ${v ? 'bg-lime/40' : 'border-amber-500/40 text-warn'}`}>{v ? 'encontrado' : 'não encontrado'}</span></li>;
@@ -47,6 +48,8 @@ export default async function ProspectoPage({ params }: { params: Promise<{ id: 
               <p className="mt-3 text-sm">{(p.analysis as { need_score?: number } | null)?.need_score != null ? <>Necessidade <b>{(p.analysis as { need_score: number }).need_score}</b> · alcance de contato <b>{(((p.analysis as { contact_bonus?: number }).contact_bonus ?? 0) >= 0 ? '+' : '') + ((p.analysis as { contact_bonus?: number }).contact_bonus ?? 0)}</b> = {p.score}/100. <span className="text-muted">{((p.analysis as { reasons?: string[] }).reasons ?? []).filter((x) => /\([+-]\d+\)/.test(x)).join(' · ')}</span></> : null}</p>
               <p className="mt-3 text-xs text-muted">Pontuação por regras simples (editáveis no código) e não por estatística; use como triagem, não como verdade. Última análise: {dateTimeBR(p.analyzed_at)}.</p></div>}
             {p.analysis_error && <p className="mt-3 text-sm text-danger">Erro na última análise: {p.analysis_error}</p>}</section>
+
+          {p.source !== 'inbound' && <QualificationCard supabase={supabase} id={id} locked={['descartado','convertido'].includes(p.status)}/>}
 
           {p.analyzed_at && p.report_token && p.status !== 'descartado' && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted">Proposta online:</span><span className={`badge ${p.report_views ? 'bg-lime/50 text-fg' : 'text-muted'}`} title="Pode incluir leitores automáticos de e-mail; as aberturas feitas por você pelos botões do sistema não contam.">{p.report_views ? `Aberto ${p.report_views}× · última em ${dateTimeBR(p.report_last_viewed_at)}` : 'Ainda não aberto'}</span><a className="btn btn-sm btn-primary" href={`/diagnostico/${p.report_token}?p=1`} target="_blank" rel="noreferrer noopener">Ver proposta online</a></div>}
           {p.analyzed_at && p.report_token === undefined && <p className="rounded-lg border border-amber-500/40 px-4 py-3 text-sm text-warn">O link público do diagnóstico ainda não está ativo: falta aplicar a migração 12 no Supabase (arquivo <code>supabase/atualizacoes/C_link_publico_diagnostico.sql</code>, rodar uma vez no SQL Editor).</p>}

@@ -244,3 +244,12 @@ end $$;
 reset role;
 select pg_temp.expect_error($$insert into gmn_reports (client_id, period) values ('eeeeeeee-0000-0000-0000-000000000001', '2026-10-15')$$, '23514');   -- período precisa ser o 1º dia do mês
 select pg_temp.expect_error($$insert into gmn_reports (client_id, period) values ('eeeeeeee-0000-0000-0000-000000000001', '2026-10-01')$$, '23505');   -- 1 relatório por mês
+
+-- Manual qualification is internal and subject to role/actor checks.
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a2';
+insert into prospect_qualifications(prospect_id,updated_by,fit) values ('bbbbbbbb-0000-0000-0000-000000000001',auth.uid(),'good');
+do $$ begin assert (select interest from prospect_qualifications where prospect_id='bbbbbbbb-0000-0000-0000-000000000001')='unknown'; end $$;
+reset role;
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a4';
+do $$ begin assert (select count(*) from prospect_qualifications)=0; end $$;
+reset role;

@@ -1,0 +1,11 @@
+import {Field} from '@/components/ui';
+import {SubmitButton} from '@/components/SubmitButton';
+import {FIT,INTEREST,TIMING,ACTION,type Qualification} from '@/lib/prospecting/qualification';
+import {saveQualification} from './qualification-actions';
+import type {SupabaseClient} from '@supabase/supabase-js';
+export async function QualificationCard({supabase,id,locked}:{supabase:SupabaseClient;id:string;locked:boolean}){
+ const {data,error}=await supabase.from('prospect_qualifications').select('fit,interest,timing,next_action,next_date,notes').eq('prospect_id',id).maybeSingle();
+ const q=data as Qualification|null;
+ const options=(name:string,label:string,values:Record<string,string>,value:string)=><Field label={label}><select className="input" name={name} defaultValue={value}>{Object.entries(values).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></Field>;
+ return <section className="card"><h2 className="font-semibold">Qualificação comercial</h2><p className="mt-1 mb-4 text-xs text-muted">Preencha com informações verificadas ou confirmadas na conversa. O diagnóstico técnico não mede intenção de compra.</p>{error?<p className="text-sm text-warn">Qualificação indisponível. Não foi possível consultar os dados.</p>:<form action={saveQualification.bind(null,id)} className="space-y-3"><fieldset disabled={locked} className="space-y-3"><div className="grid gap-3 sm:grid-cols-2">{options('fit','Aderência ao serviço',FIT,q?.fit??'unknown')}{options('interest','Interesse declarado',INTEREST,q?.interest??'unknown')}{options('timing','Momento de contratação',TIMING,q?.timing??'unknown')}{options('next_action','Próxima ação',ACTION,q?.next_action??'review')}<Field label="Data da próxima ação"><input type="date" className="input" name="next_date" defaultValue={q?.next_date??''}/></Field></div><Field label="Observações comerciais"><textarea name="notes" maxLength={2000} rows={3} className="input" defaultValue={q?.notes??''} placeholder="O que foi confirmado, necessidade, contexto e próximos passos."/></Field></fieldset>{!locked&&<SubmitButton className="btn btn-sm btn-primary">Salvar qualificação</SubmitButton>}<p className="text-xs text-muted">Registro interno. Não envia mensagens, não modifica o status do prospecto nem agenda reuniões automaticamente.</p></form>}</section>;
+}
