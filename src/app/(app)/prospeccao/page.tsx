@@ -22,16 +22,17 @@ import { diagnoseSending } from '@/lib/prospecting/send-diagnosis';
 import { ChannelBadges } from './ChannelBadges';
 import { NicheField } from './NicheField';
 import { groupCampaigns, slug } from '@/lib/prospecting/groups';
+import { ConsultativeRadar } from './ConsultativeRadar';
 
 export const metadata = { title: 'Prospecção' };
 export const maxDuration = 60;
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
-type SP = { tab?: string; status?: string; grp?: string; min?: string; q?: string; f?: string | string[]; ord?: string; foco?: string; d?: string; o?: string; per?: string };
+type SP = { tab?: string; status?: string; grp?: string; min?: string; q?: string; f?: string | string[]; ord?: string; foco?: string; d?: string; o?: string; per?: string; direct?:string };
 
 export default async function Prospeccao({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireModule('prospeccao');
   const sp = await searchParams;
-  const tab = ['prospectos', 'campanhas', 'fila', 'novo', 'bloqueios', 'config', 'resumo', 'funil'].includes(sp.tab ?? '') ? sp.tab! : 'prospectos';
+  const tab = ['radar', 'prospectos', 'campanhas', 'fila', 'novo', 'bloqueios', 'config', 'resumo', 'funil'].includes(sp.tab ?? '') ? sp.tab! : 'radar';
   const isAdmin = profile.role === 'admin';
   const [{ data: campaigns }, { data: settings, error: settingsError }] = await Promise.all([supabase.from('prospect_campaigns').select('*').order('created_at', { ascending: false }), supabase.from('outreach_settings').select('*').eq('id', 1).maybeSingle()]);
 
@@ -49,6 +50,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
   }
 
   let pq = supabase.from('prospects').select('id, name, category, website, email, phone, score, status, recommended_service, rating, reviews_count, campaign_id, site_numbers:analysis->site->whatsappNumbers, email_src:analysis->>email_source, linkedin:analysis->site->socials->>linkedin, people:analysis->site->people, contacts:analysis->site->contacts, needs:analysis->needs, analyzed_at, prospect_campaigns(name)').order('score', { ascending: false, nullsFirst: false }).limit(300);
+  if (sp.direct === '1') pq = pq.neq('source','inbound');
   if (sp.status && sp.status in PROSPECT_STATUS) pq = pq.eq('status', sp.status);
   if (grp === 'manual') pq = pq.is('campaign_id', null); else if (groups.get(grp)) pq = pq.in('campaign_id', groups.get(grp)!.ids);
   if (sp.min && Number(sp.min) > 0) pq = pq.gte('score', Number(sp.min));
@@ -100,7 +102,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Prospecção" subtitle="Descobre empresas, analisa a presença digital com dados públicos e prepara a abordagem. E-mail automático; WhatsApp assistido (uma pessoa envia)." />
+      <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." />
 
       <form action={quickSearch} className="card mb-6 !p-4" role="search" aria-label="Buscar prospectos">
         <NicheField>
@@ -124,7 +126,9 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
         <span>Envio automático: {settings?.sending_enabled ? <b className="text-warn">LIGADO</b> : <b>desligado</b>}</span>
       </div>
 
-      <Tabs current={tab} items={[{ key: 'prospectos', label: 'Prospectos', href: nav('prospectos') }, { key: 'resumo', label: 'Resumo', href: nav('resumo') }, { key: 'funil', label: 'Funil comercial', href: nav('funil') }, { key: 'campanhas', label: 'Campanhas (Google Maps)', href: nav('campanhas') }, { key: 'fila', label: 'Fila de e-mails', href: nav('fila') }, { key: 'novo', label: 'Cadastrar manualmente', href: nav('novo') }, { key: 'bloqueios', label: 'Lista de bloqueio', href: nav('bloqueios') }, { key: 'config', label: 'Configurações de envio', href: nav('config') }]} />
+      <Tabs current={tab} items={[{ key: 'radar', label: 'Radar de oportunidades', href: nav('radar') }, { key: 'prospectos', label: 'Prospectos', href: nav('prospectos') }, { key: 'resumo', label: 'Resumo', href: nav('resumo') }, { key: 'funil', label: 'Funil comercial', href: nav('funil') }, { key: 'campanhas', label: 'Campanhas (Google Maps)', href: nav('campanhas') }, { key: 'fila', label: 'Fila de e-mails', href: nav('fila') }, { key: 'novo', label: 'Cadastrar manualmente', href: nav('novo') }, { key: 'bloqueios', label: 'Lista de bloqueio', href: nav('bloqueios') }, { key: 'config', label: 'Configurações de envio', href: nav('config') }]} />
+
+      {tab === 'radar' && <ConsultativeRadar supabase={supabase} sendingEnabled={settings?.sending_enabled} />}
 
       {tab === 'prospectos' && !listMode && (() => {
         const boxes = [...groups.values()].sort((x, y) => y.latest.localeCompare(x.latest)).map((g) => ({ href: `/prospeccao?tab=prospectos&grp=${g.key}`, title: `${g.niche} (${g.city})`, sub: `${g.ids.length} campanha(s)`, rows: counts?.filter((c) => g.ids.includes(c.campaign_id)) ?? [] }));
@@ -155,7 +159,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
           <div className="mb-5 flex flex-wrap items-center gap-3"><LinkButton href="/prospeccao?tab=prospectos" className="btn btn-sm">← Todos os grupos</LinkButton><h2 className="text-lg font-semibold">{current!.title}</h2></div>
           <AutoAnalyze grp={grp} pending={pendingCount} />
           <ReanalyzeStale grp={grp} stale={staleCount} />
-          <form method="get" className="card mb-5 space-y-3 !p-4"><input type="hidden" name="tab" value="prospectos" /><input type="hidden" name="grp" value={grp} />
+          <form method="get" className="card mb-5 space-y-3 !p-4"><input type="hidden" name="tab" value="prospectos" /><input type="hidden" name="grp" value={grp} />{sp.direct==='1'&&<input type="hidden" name="direct" value="1"/>}
             <div className="flex flex-wrap items-end gap-2">
               <label className="min-w-[14rem] flex-1"><span className="label">Buscar</span><input name="q" defaultValue={sp.q ?? ''} placeholder="Nome ou segmento da empresa" className="input" /></label>
               <label><span className="label">Status</span><select name="status" defaultValue={sp.status ?? ''} className="input w-44"><option value="">Todos</option>{Object.entries(PROSPECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
