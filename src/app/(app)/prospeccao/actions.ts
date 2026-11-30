@@ -15,6 +15,7 @@ import { analyzeMany, analyzeNextBatch, analyzeProspect, reanalyzeNextBatch } fr
 import { groupCampaigns } from '@/lib/prospecting/groups';
 import { SERVICE_LABEL } from '@/lib/proposal-templates';
 import { slug } from '@/lib/prospecting/groups';
+import { validContactEmail } from '@/lib/prospecting/emails';
 
 const B = '/prospeccao';
 const dbErr = (to: string, e: { code?: string; message: string }): never => flash(to, 'err', e.code === '42501' ? 'Seu perfil não tem permissão para esta ação.' : e.code === '23505' ? 'Já existe um registro com este e-mail, site ou local.' : e.code === '23514' ? 'Valor inválido.' : 'Não foi possível concluir a operação.');
@@ -115,7 +116,7 @@ export async function useContactEmail(id: string, fd: FormData) {
   const email = String(fd.get('email') ?? '').trim().toLowerCase();
   const { data: p } = await supabase.from('prospects').select('analysis').eq('id', id).maybeSingle();
   const allowed = ((p?.analysis as { site?: { emails?: string[] } } | null)?.site?.emails ?? []).includes(email);
-  if (!allowed) flash(`${B}/${id}`, 'err', 'Esse e-mail não está entre os encontrados no site.');
+  if (!allowed||!validContactEmail(email)) flash(`${B}/${id}`, 'err', 'Esse e-mail não está entre os encontrados no site.');
   const { error } = await supabase.from('prospects').update({ email, analysis: { ...(p!.analysis as object), email_source: 'site' } }).eq('id', id);
   if (error) dbErr(`${B}/${id}`, error);
   revalidatePath(`${B}/${id}`);
@@ -147,7 +148,7 @@ export async function approveMessage(id: string, prospectId: string) {
   const { data: m } = await supabase.from('outreach_messages').select('channel, status').eq('id', id).maybeSingle();
   if (m?.channel !== 'email') flash(`${B}/${prospectId}`, 'err', 'Somente e-mails são aprovados para envio automático.');
   const { data: p } = await supabase.from('prospects').select('email, status').eq('id', prospectId).maybeSingle();
-  if (!p?.email) flash(`${B}/${prospectId}`, 'err', 'O prospecto não tem e-mail.');
+  if (!validContactEmail(p?.email)) flash(`${B}/${prospectId}`, 'err', 'O prospecto não tem e-mail válido para revisão.');
   if (['descartado', 'respondeu', 'convertido'].includes(p!.status)) flash(`${B}/${prospectId}`, 'err', 'Este prospecto não pode receber novas mensagens.');
   const { error } = await supabase.from('outreach_messages').update({ status: 'aprovada', approved_by: profile.id, approved_at: new Date().toISOString() }).eq('id', id).in('status', ['rascunho', 'falhou']);
   if (error) dbErr(`${B}/${prospectId}`, error);

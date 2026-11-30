@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyEmail, extractEmails, pickBestEmail } from './emails';
+import { classifyEmail, extractEmails, pickBestEmail, validContactEmail } from './emails';
 
 describe('extractEmails', () => {
   it('lê mailto e texto, em minúsculas, sem duplicar', () => {
@@ -31,3 +31,5 @@ describe('classifyEmail e preferência comercial', () => {
     expect(pickBestEmail(['contato@a.com.br', 'comercial@a.com.br'], 'a.com.br')).toBe('comercial@a.com.br');
   });
 });
+
+it('decodifica mailto, rejeita placeholders e lixo de scripts',()=>{expect(extractEmails('<a href="mailto:%20contato@empresa.com.br">Contato</a><script>var x="teste@empresa.com.br"</script><p>exemplo@exemplo.com</p>')).toEqual(['contato@empresa.com.br']);expect(validContactEmail('%20contato@empresa.com.br')).toBe(false);expect(validContactEmail('exemplo@exemplo.com')).toBe(false);});

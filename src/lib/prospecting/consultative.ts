@@ -1,4 +1,5 @@
 import { normEmail,normPhone } from '@/lib/domain';
+import {validContactEmail} from './emails';
 export type RadarRow={id:string;name:string;category?:string|null;source:string;status:string;website?:string|null;email?:string|null;phone?:string|null;score?:number|null;analyzed_at?:string|null;analysis_error?:string|null;lead_id?:string|null;analysis?:{site?:{reachable?:boolean;https?:boolean;hasViewport?:boolean;hasContactForm?:boolean;hasWhatsappLink?:boolean;hasMetaDescription?:boolean;pageSpeedScore?:number;whatsappNumbers?:string[]}|null;needs?:{site?:number;convert?:number};need_score?:number;observations?:string[]}|null;prospect_campaigns?:{niche?:string;city?:string}|{niche?:string;city?:string}[]|null};
 export type Suppression={email?:string|null;domain?:string|null;phone?:string|null};
 const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -24,7 +25,7 @@ export function siteEvidence(p:RadarRow){
 }
 export function priorityCandidates(rows:RadarRow[],blocked:Suppression[],limit=5){
  return rows.filter(p=>p.source!=='inbound'&&!p.lead_id&&['analisado','aprovado'].includes(p.status)&&accounting(p)&&!isSuppressed(p,blocked))
- .map(p=>({p,evidence:siteEvidence(p),rank:(p.analysis?.needs?.site??0)+(p.analysis?.needs?.convert??0),contact:!!p.email||!!p.phone||!!p.analysis?.site?.whatsappNumbers?.length}))
+ .map(p=>({p,evidence:siteEvidence(p),rank:(p.analysis?.needs?.site??0)+(p.analysis?.needs?.convert??0),contact:validContactEmail(p.email)||!!p.phone||!!p.analysis?.site?.whatsappNumbers?.length}))
  .filter(x=>x.evidence.length>0&&x.contact)
  .sort((a,b)=>b.rank-a.rank||(b.p.score??0)-(a.p.score??0)||a.p.id.localeCompare(b.p.id)).slice(0,limit);
 }
