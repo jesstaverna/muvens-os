@@ -10,6 +10,7 @@ export interface SiteFindings {
   https: boolean;
   finalUrl?: string;
   title?: string;
+  seoSignals?: { hasTitle:boolean; hasH1:boolean; hasCanonical:boolean; noindexMeta:boolean };
   hasMetaDescription: boolean;
   hasViewport: boolean;           // sinal de adaptação para celular
   hasWhatsappLink: boolean;
@@ -45,6 +46,7 @@ export function analyzeHtml(html: string, finalUrl: string): SiteFindings {
     https: /^https:/i.test(finalUrl),
     finalUrl,
     title: title || undefined,
+    seoSignals: { hasTitle:!!title, hasH1:/<h1(?:\s|>)/i.test(html), hasCanonical:/<link\b[^>]*\brel\s*=\s*["']canonical["']/i.test(html), noindexMeta: (html.match(/<meta\b[^>]*>/gi)??[]).some(t=>/\bname\s*=\s*["'](?:robots|googlebot)["']/i.test(t)&&/\bcontent\s*=\s*["'][^"']*\bnoindex\b/i.test(t)) },
     hasMetaDescription: /<meta[^>]+name=["']description["'][^>]*content=["'][^"']{10,}/i.test(html) || /<meta[^>]+content=["'][^"']{10,}["'][^>]*name=["']description["']/i.test(html),
     hasViewport: /<meta[^>]+name=["']viewport["']/i.test(html),
     emails: extractEmails(html),
