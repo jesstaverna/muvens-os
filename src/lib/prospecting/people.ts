@@ -8,19 +8,24 @@ const ROLES: { role: Person['role']; re: RegExp }[] = [
 ];
 const NAME = /([A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+(?:\s+(?:d[aeo]s?|e)\s+|\s+)[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+)?)/;
 
+/** Exige nome e cargo próximos, com separador explícito, no mesmo bloco textual.
+ * Não trata menções isoladas de cargos ou palavras de serviços como decisores. */
 export function extractPeople(html: string): Person[] {
-  const text = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
-  const out: Person[] = []; const seen = new Set<string>();
-  for (const { role, re } of ROLES) {
-    const g = new RegExp(re.source, 'gi'); let m: RegExpExecArray | null; let n = 0;
-    while ((m = g.exec(text)) && n < 3) {
-      const title = m[0].replace(/\s+/g, ' ').trim();
-      const before = text.slice(Math.max(0, m.index - 50), m.index); const after = text.slice(m.index + m[0].length, m.index + m[0].length + 50);
-      const name = (before.match(new RegExp(NAME.source + '\\W*$'))?.[1]) ?? after.match(new RegExp('^\\W{0,4}' + NAME.source))?.[1];
-      const key = role + (name ?? title).toLowerCase();
-      if (seen.has(key)) continue; seen.add(key); n++;
-      out.push({ role, title, ...(name ? { name: name.trim() } : {}) });
-    }
+ const text=html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi,' ').replace(/<!--[\s\S]*?-->/g,' ').replace(/<\/?(?:p|div|section|article|li|h[1-6]|br|td|tr)\b[^>]*>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ');
+ const out:Person[]=[];const seen=new Set<string>();
+ const bad=/\b(?:rua|alameda|avenida|presumido|lucro|simples|nacional|contabilidade|serviços|contato|empresa|tributário|fiscal|compras|comercial)\b/i;
+ for(const block of text.split(/\n+/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean)){
+  for(const {role,re} of ROLES){
+   const rolePattern='(?:'+re.source+')';
+   // Cargo case-insensitive; o nome mantém capitalização para evitar extrair texto livre.
+   const match=new RegExp(rolePattern,'i').exec(block);
+   if(!match)continue;
+   const title=match[0];const before=block.slice(0,match.index).trim();const after=block.slice(match.index+title.length).trim();
+   const name=before.match(new RegExp('^'+NAME.source+'\\s*[,–—|:-]\\s*$'))?.[1]??after.match(new RegExp('^\\s*[,–—|:-]\\s*'+NAME.source+'$'))?.[1];
+   if(!name||bad.test(name))continue;
+   const key=role+name.toLowerCase();if(seen.has(key))continue;seen.add(key);out.push({role,title,name});
   }
-  return out;
+  if(out.length>=8)break;
+ }
+ return out.slice(0,8);
 }

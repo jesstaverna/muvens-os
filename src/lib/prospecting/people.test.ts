@@ -8,3 +8,5 @@ describe('extractPeople', () => {
   });
   it('vazio quando não há', () => expect(extractPeople('<p>olá</p>')).toEqual([]));
 });
+
+it('não confunde endereço, serviços ou cargo isolado com pessoa',()=>expect(extractPeople('<p>Presidente: Rua Alameda</p><div>Diretor Comercial: Presumido e Lucro</div><p>Diretor Comercial</p>')).toEqual([]));

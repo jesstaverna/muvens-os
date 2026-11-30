@@ -1,5 +1,6 @@
 import { classifyPhone, whatsappSignal } from './phone';
 import type { Person } from './people';
+import {validContactEmail} from './emails';
 
 export interface FilterRow { email?: string | null; phone?: string | null; site_numbers?: string[] | null; linkedin?: string | null; people?: Person[] | null; contacts?: { email: string; kind: string }[] | null; name?: string | null; score?: number | null }
 export const CONTACT_FILTERS = [
@@ -17,10 +18,10 @@ const has = (r: FilterRow): Record<ContactFilter, boolean> => {
   const w = whatsappSignal(r.phone, r.site_numbers ?? []);
   const hasPhone = !!r.phone && r.phone.replace(/\D/g, '').length >= 8;
   return {
-    email: !!r.email, tel: hasPhone, cel: classifyPhone(r.phone).kind === 'celular',
+    email: validContactEmail(r.email), tel: hasPhone, cel: classifyPhone(r.phone).kind === 'celular',
     wa: w.level === 'confirmado' || w.level === 'provavel' || w.level === 'outro',
     linkedin: !!r.linkedin, decisor: (r.people ?? []).length > 0,
-    emailcom: (r.contacts ?? []).some((c) => ['comercial', 'compras', 'diretoria'].includes(c.kind)),
+    emailcom: (r.contacts ?? []).some((c) => validContactEmail(c.email)&&['comercial', 'compras', 'diretoria'].includes(c.kind)),
   };
 };
 

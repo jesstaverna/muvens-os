@@ -16,6 +16,7 @@ import { dateTimeBR } from '@/lib/format';
 import { Diagnostico } from '../Diagnostico';
 import { LinkButton } from '@/components/LinkButton';
 import { QualificationCard } from '../QualificationCard';
+import {validContactEmail} from '@/lib/prospecting/emails';
 import { DiagnosticEvidence } from '../DiagnosticEvidence';
 import { ConsultativeDrafts } from '../ConsultativeDrafts';
 
@@ -51,6 +52,7 @@ export default async function ProspectoPage({ params }: { params: Promise<{ id: 
               <p className="mt-3 text-xs text-muted">Pontuação por regras simples (editáveis no código) e não por estatística; use como triagem, não como verdade. Última análise: {dateTimeBR(p.analyzed_at)}.</p></div>}
             {p.analysis_error && <p className="mt-3 text-sm text-danger">Erro na última análise: {p.analysis_error}</p>}</section>
 
+          {p.email&&!validContactEmail(p.email)&&<p className="card text-sm text-warn">E-mail cadastrado precisa de revisão: formato inválido ou provável placeholder. O endereço original foi preservado; confirme outro contato publicado antes de usar.</p>}
           <DiagnosticEvidence website={p.website} site={site} analyzed={!!p.analyzed_at} error={p.analysis_error}/>
           {p.source !== 'inbound' && <QualificationCard supabase={supabase} id={id} locked={['descartado','convertido'].includes(p.status)}/>}
 

@@ -6,21 +6,21 @@ import { scoreProspect } from './analysis';
 import { createInboundDrafts } from '@/lib/leads/ingest';
 import { draftFirstEmail, WHATSAPP_INTRO } from './message';
 import { runPool } from './pool';
-import { pickBestEmail } from './emails';
+import { pickBestEmail, validContactEmail } from './emails';
 
 /** Versão das regras de análise. Ao mudar, as análises antigas aparecem como "desatualizadas" e podem ser refeitas em lote. */
-export const ANALYSIS_VERSION = 'regras-v4';
+export const ANALYSIS_VERSION = 'regras-v5';
 
 export interface AnalyzeOptions { site?: SafeFetchOptions & { withPageSpeed?: boolean } }
 
 /** Analisa um prospecto (site público), calcula a pontuação e prepara os rascunhos de mensagem. Idempotente. */
 export async function analyzeProspect(db: SupabaseClient, prospectId: string, opts: AnalyzeOptions = {}): Promise<{ ok: boolean; error?: string }> {
-  const { data: p, error } = await db.from('prospects').select('id, name, category, source, website, phone, email, rating, reviews_count, status, campaign_id, prospect_campaigns(city)').eq('id', prospectId).maybeSingle();
+  const { data: p, error } = await db.from('prospects').select('id, name, category, source, website, phone, email, rating, reviews_count, status, analysis, campaign_id, prospect_campaigns(city)').eq('id', prospectId).maybeSingle();
   if (error || !p) return { ok: false, error: error?.message ?? 'Prospecto não encontrado' };
   const site = p.website ? await analyzeSite(p.website, opts.site) : null;
   // sem e-mail cadastrado: usa um e-mail comercial público encontrado no próprio site da empresa
-  let email: string | null = p.email; let emailSource: string | undefined;
-  if (!email && site?.emails?.length) {
+  let email: string | null = validContactEmail(p.email)?p.email:null; let emailSource: string | undefined = (p.analysis as {email_source?:string}|null)?.email_source;
+  if (!p.email && site?.emails?.length) {
     const best = pickBestEmail(site.emails, p.website ? new URL(/^https?:/i.test(p.website) ? p.website : `https://${p.website}`).hostname : null);
     if (best) { const { error: eErr } = await db.from('prospects').update({ email: best }).eq('id', p.id); if (!eErr) { email = best; emailSource = 'site'; } }
   }
