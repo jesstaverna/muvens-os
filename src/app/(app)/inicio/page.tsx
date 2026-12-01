@@ -116,10 +116,11 @@ export default async function Inicio() {
   const alerts=unread.error?null:(unread.count??0);
   const snapshot=(financial.data??{}) as Record<string,number>;
   const hasFinancial=!financial.error&&Boolean(financial.data);
-  const moneyIn=hasFinancial?money(Number(snapshot.received??0)):null;
   const goalAmount=Number(goal.data?.revenue_target??0);
-  const received=Number(snapshot.received??0);
-  const goalPercent=goalAmount>0&&hasFinancial?Math.max(0,Math.round(received/goalAmount*100)):null;
+  const goalBasis=goal.data?.basis??'recebido';
+  const goalActual=Number(goalBasis==='contratado'?snapshot.contracted??0:goalBasis==='emitido'?snapshot.issued??0:snapshot.received??0);
+  const goalLabel=goalBasis==='contratado'?'contratado':goalBasis==='emitido'?'emitido':'recebido';
+  const goalPercent=goalAmount>0&&hasFinancial?Math.max(0,Math.round(goalActual/goalAmount*100)):null;
   const periodNote=MONTHS[month-1]+' de '+year;
 
   const [{data:socialPeriods,error:socialError},{data:topPosts,error:postError}]=internalClient.data?.id?await Promise.all([
@@ -355,7 +356,7 @@ export default async function Inicio() {
               aria-label="Progresso da meta mensal">
               <div className="h-full rounded-full bg-[#DCEA1E]" style={{width:Math.min(goalPercent??0,100)+'%'}}/>
             </div>
-            <p className="mt-3 text-xs leading-5 text-white/60">{moneyIn??'—'} recebido de {money(goalAmount)} previstos.</p>
+            <p className="mt-3 text-xs leading-5 text-white/60">{money(goalActual)} {goalLabel} de {money(goalAmount)} previstos.</p>
           </div>:<p className="mt-5 text-sm leading-6 text-white/60">Ainda não há meta de faturamento para este mês.</p>}
           <Link href="/metas" className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#DCEA1E]">
             {goalAmount>0?'Acompanhar meta':'Definir meta'} <ArrowRight className="h-4 w-4"/>
