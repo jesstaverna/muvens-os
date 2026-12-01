@@ -17,7 +17,7 @@ export function AppShell({ items, userName, roleLabel, signOut, topBar, children
       <Sidebar items={items} userName={userName} roleLabel={roleLabel} signOut={signOut} collapsed={collapsed} onToggle={toggle} />
       <div className={`transition-[padding] ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-[278px]'}`}>
         <div className={`${isFeedHome ? 'hidden lg:flex' : 'flex'} items-center justify-end gap-2 px-4 pt-[4.5rem] sm:px-6 lg:px-10 lg:pt-5`}>{topBar}</div>
-        <main className={`mx-auto px-3 pb-[calc(100px+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:pb-20 lg:pt-6 ${isFeedHome ? 'max-w-[1320px] pt-[4.65rem] lg:px-8 lg:pt-6' : isProductionWorkspace ? 'max-w-none lg:px-7 2xl:px-10' : 'max-w-[1400px] lg:px-10'}`}>
+        <main className={`mx-auto px-3 pb-[calc(100px+env(safe-area-inset-bottom))] sm:px-6 lg:pb-20 ${isFeedHome ? 'max-w-[1320px] pt-[4.65rem] lg:px-8 lg:pt-6' : isProductionWorkspace ? 'max-w-none pt-4 lg:px-7 lg:pt-6 2xl:px-10' : 'max-w-[1400px] pt-4 lg:px-10 lg:pt-6'}`}>
           {children}
         </main>
       </div>
