@@ -9,7 +9,7 @@ import { monthRange, todayBR } from '@/lib/domain';
 import { LinkButton } from '@/components/LinkButton';
 
 export const metadata = { title: 'CRM e Leads' };
-type SP = { view?: string; q?: string; owner?: string };
+type SP = { view?: string; q?: string; owner?: string; origin?: string };
 
 export default async function CRM({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase } = await requireModule('crm');
@@ -19,9 +19,11 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   const { from, to } = monthRange(y, m);
 
   const q = (sp.q ?? '').replace(/[%,()]/g, ' ').trim();
-  let query = supabase.from('leads').select('id, name, company, whatsapp, phone, email, source, service_interest, notes, potential_value, stage_id, owner:profiles!leads_owner_id_fkey(full_name), owner_id, last_contact_at, created_at, next_action, next_action_at, pipeline_stages(name, kind)').order('created_at', { ascending: false }).limit(500);
+  let query = supabase.from('leads').select('id, name, company, whatsapp, phone, email, source, service_interest, notes, form_origin, potential_value, stage_id, owner:profiles!leads_owner_id_fkey(full_name), owner_id, last_contact_at, created_at, next_action, next_action_at, pipeline_stages(name, kind)').order('created_at', { ascending: false }).limit(500);
   if (q) query = query.or(`name.ilike.%${q}%,company.ilike.%${q}%,email.ilike.%${q}%`);
   if (sp.owner) query = query.eq('owner_id', sp.owner);
+  const origin = sp.origin === 'sites' || sp.origin === 'diagnostico' ? sp.origin : '';
+  if (origin) query = query.eq('form_origin', origin);
 
   const [{ data: stages }, { data: leads }, { data: conv }, { data: owners }, { data: reminders }] = await Promise.all([
     supabase.from('pipeline_stages').select('id, name, kind').eq('active', true).order('position'),
@@ -35,11 +37,11 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   const k: KLead[] = (leads ?? []).map((l) => {
     const d = relativeDays(l.last_contact_at ?? l.created_at, now) ?? 0;
     const owner = Array.isArray(l.owner) ? l.owner[0] : l.owner;
-    return { id: l.id, name: l.name, company: l.company, potential_value: Number(l.potential_value), owner: owner?.full_name ?? null, stage_id: l.stage_id, daysSinceContact: d, stale: d >= 3, origin: formOrigin(l.service_interest, l.notes) };
+    return { id: l.id, name: l.name, company: l.company, potential_value: Number(l.potential_value), owner: owner?.full_name ?? null, stage_id: l.stage_id, daysSinceContact: d, stale: d >= 3, origin: formOrigin(l.service_interest, l.notes, l.form_origin) };
   });
   const c = (conv ?? {}) as Record<string, number>;
   const stale = k.filter((l) => l.stale && stages?.find((s) => s.id === l.stage_id)?.kind === 'open').length;
-  const href = (v: string) => `/crm?view=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+  const href = (v: string) => `/crm?view=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}${sp.owner ? `&owner=${encodeURIComponent(sp.owner)}` : ''}${origin ? `&origin=${origin}` : ''}`;
 
   // agenda: próximas ações + lembretes agrupados por dia
   const agenda = new Map<string, { when: string; label: string; lead: string; id: string }[]>();
@@ -47,6 +49,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
     const day = l.next_action_at.slice(0, 10); (agenda.get(day) ?? agenda.set(day, []).get(day)!).push({ when: l.next_action_at, label: l.next_action, lead: l.name, id: l.id });
   }
   for (const r of reminders ?? []) {
+    if (origin && !(leads ?? []).some(l => l.id === r.lead_id)) continue;
     const day = r.due_at.slice(0, 10); const lead = Array.isArray(r.leads) ? r.leads[0] : r.leads;
     (agenda.get(day) ?? agenda.set(day, []).get(day)!).push({ when: r.due_at, label: `Lembrete: ${r.title}`, lead: lead?.name ?? '', id: r.lead_id });
   }
@@ -68,11 +71,12 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
         <form method="get" className="mb-6 flex gap-2"><input type="hidden" name="view" value={view} />
           <input name="q" defaultValue={q} placeholder="Buscar nome, empresa, e-mail" className="input w-64" aria-label="Buscar leads" />
           <select name="owner" defaultValue={sp.owner ?? ''} className="input w-44" aria-label="Responsável"><option value="">Todos</option>{owners?.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</select>
+          <select name="origin" defaultValue={origin} className="input w-48" aria-label="Origem do formulário"><option value="">Todas as origens</option><option value="sites">LP SITE CONTABILIDADE</option><option value="diagnostico">DIAGNÓSTICO SITE</option></select>
           <button className="btn btn-dark">Filtrar</button></form>
       </div>
 
       {!k.length ? (
-        <Empty title={q || sp.owner ? 'Nenhum lead encontrado' : 'Nenhum lead ainda'} text="Cadastre o primeiro lead manualmente. Quando o RD Station/RD Conversas for conectado (Fase 3), os leads chegam automaticamente." action={<LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton>} />
+        <Empty title={q || sp.owner || origin ? 'Nenhum lead encontrado' : 'Nenhum lead ainda'} text="Cadastre o primeiro lead manualmente. Quando o RD Station/RD Conversas for conectado (Fase 3), os leads chegam automaticamente." action={<LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton>} />
       ) : view === 'kanban' ? (
         <KanbanBoard stages={(stages ?? []) as { id: string; name: string; kind: 'open' | 'won' | 'lost' }[]} leads={k} />
       ) : view === 'lista' ? (
@@ -81,7 +85,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
             <tbody>{(leads ?? []).map((l) => {
               const st = Array.isArray(l.pipeline_stages) ? l.pipeline_stages[0] : l.pipeline_stages; const ow = Array.isArray(l.owner) ? l.owner[0] : l.owner;
               return (<tr key={l.id} className="border-b border-line last:border-0 hover:bg-subtle/60">
-                <td className="td"><Link href={`/crm/${l.id}`} className="font-medium hover:underline">{l.name}</Link>{formOrigin(l.service_interest, l.notes) && <div className="mt-1"><FormOriginTag origin={formOrigin(l.service_interest, l.notes)} /></div>}<div className="text-xs text-muted">{l.company}</div></td>
+                <td className="td"><Link href={`/crm/${l.id}`} className="font-medium hover:underline">{l.name}</Link>{formOrigin(l.service_interest, l.notes, l.form_origin) && <div className="mt-1"><FormOriginTag origin={formOrigin(l.service_interest, l.notes, l.form_origin)} /></div>}<div className="text-xs text-muted">{l.company}</div></td>
                 <td className="td"><StageTag name={st?.name ?? "Sem etapa"} kind={st?.kind} /></td><td className="td">{l.service_interest ?? '—'}</td><td className="td">{l.source ?? '—'}</td>
                 <td className="td">{money(l.potential_value)}</td><td className="td">{ow?.full_name ?? '—'}</td><td className="td whitespace-nowrap">{l.last_contact_at ? dateBR(l.last_contact_at) : 'Nunca'}</td></tr>);
             })}</tbody></table>

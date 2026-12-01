@@ -1,7 +1,9 @@
 import { isDiag } from './DiagTag';
 
 export type FormOrigin = 'sites' | 'diagnostico';
-export function formOrigin(interest?: string | null, notes?: string | null): FormOrigin | null {
+export function formOrigin(interest?: string | null, notes?: string | null, stored?: string | null): FormOrigin | null {
+  if (stored === 'sites' || stored === 'diagnostico') return stored;
+  if (stored === 'other') return null;
   if (/^origem formulario:\s*LP Sites\s*$/im.test(notes ?? '')) return 'sites';
   if (isDiag(interest)) return 'diagnostico';
   return null;
