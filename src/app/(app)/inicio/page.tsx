@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 import {
-  ArrowRight, Bell, CalendarDays, ChartNoAxesCombined, CheckCheck,
+  ArrowRight, Bell, CalendarDays,
   ClipboardCheck, Clock3, FileSearch, FolderKanban, Heart,
-  Instagram, Megaphone, MessageCircle, Plus, Search, Sparkles,
+  Instagram, Megaphone, MessageCircle, Plus, Sparkles,
   TrendingUp, UsersRound, Wallet,
 } from 'lucide-react';
 import { requireModule } from '@/lib/session';
@@ -11,6 +11,7 @@ import { MODULES } from '@/lib/permissions';
 import { dateBR, money } from '@/lib/format';
 import { monthRange, TASK_STATUS, todayBR } from '@/lib/domain';
 import { taskDisplayTitle } from '@/lib/projects/task-label';
+import { HomeSearchButton } from '@/components/HomeSearchButton';
 
 export const metadata = { title: 'Início | MUVENS OS' };
 export const dynamic = 'force-dynamic';
@@ -161,9 +162,7 @@ export default async function Inicio() {
           <Bell className="h-[19px] w-[19px]"/>
           {alerts!==null&&alerts>0&&<span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#DCEA1E] px-1 text-[9px] font-bold text-black">{alerts>9?'9+':alerts}</span>}
         </Link>
-        <Link href="/dashboard" aria-label="Ver Dashboard detalhado" className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface">
-          <ChartNoAxesCombined className="h-[19px] w-[19px]"/>
-        </Link>
+        <HomeSearchButton />
       </div>
     </header>
 
