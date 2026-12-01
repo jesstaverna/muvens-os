@@ -43,6 +43,12 @@ export function Sidebar({ items, userName, roleLabel, signOut, collapsed, onTogg
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
   useEffect(() => {
+    const openFromBottomNav=()=>setMobileOpen(true);
+    window.addEventListener('muvens:open-menu',openFromBottomNav);
+    return ()=>window.removeEventListener('muvens:open-menu',openFromBottomNav);
+  }, []);
+
+  useEffect(() => {
     if (!mobileOpen) return;
     const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false); };
     window.addEventListener('keydown', onEsc);
