@@ -5,6 +5,7 @@ import { draftInboundEmail, WHATSAPP_INBOUND } from '@/lib/prospecting/message';
 import { sendHotLeadAlert } from './alert';
 import { type Answers, scoreAnswers } from './qualify';
 import type { InboundLead } from './normalize';
+import { persistedAttribution } from './attribution';
 
 const noteOf = (l: InboundLead) => [l.interest && `Interesse: ${l.interest}`, `Origem: ${l.source}`, l.campaign && `Campanha: ${l.campaign}`, l.ad && `Anúncio: ${l.ad}`, l.website && `Site: ${l.website}`, l.instagram && `Instagram: ${l.instagram}`, l.message && `Mensagem: ${l.message}`, ...Object.entries(l.extra).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`)].filter(Boolean).join('\n');
 
@@ -34,7 +35,7 @@ export interface IngestResult { ok: boolean; duplicate?: boolean; leadId?: strin
 export async function ingestLead(db: SupabaseClient, l: InboundLead, appUrl: string, opts: { willQualify?: boolean } = {}): Promise<IngestResult> {
   const { data: stage } = await db.from('pipeline_stages').select('id').eq('active', true).order('position').limit(1).single();
   if (!stage) return { ok: false, error: 'Funil sem etapas ativas' };
-  const { data: lead, error } = await db.from('leads').insert({ name: l.name, company: l.company, email: l.email, phone: l.phone, whatsapp: l.phone, source: l.source, service_interest: l.interest, stage_id: stage.id, notes: noteOf(l), next_action: l.interest ? `Pedido: ${l.interest} — enviar o diagnóstico e entrar em contato` : 'Revisar rascunho de contato e qualificar o lead' }).select('id').single();
+  const { data: lead, error } = await db.from('leads').insert({ name: l.name, company: l.company, email: l.email, phone: l.phone, whatsapp: l.phone, source: l.source, service_interest: l.interest, stage_id: stage.id, ...persistedAttribution(l), notes: noteOf(l), next_action: l.interest ? `Pedido: ${l.interest} — enviar o diagnóstico e entrar em contato` : 'Revisar rascunho de contato e qualificar o lead' }).select('id').single();
   if (error) {
     if (error.code !== '23505') return { ok: false, error: error.message };
     let q = db.from('leads').select('id').limit(1);

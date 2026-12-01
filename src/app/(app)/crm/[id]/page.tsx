@@ -12,6 +12,7 @@ import { AREAS, CONTATO, DECISOR, INVEST, PRAZO } from '@/lib/leads/qualify';
 import { CopyButton } from '@/components/ClientButtons';
 import { SERVICE_LABEL } from '@/lib/proposal-templates';
 import { FormOriginTag, formOrigin } from '@/components/FormOriginTag';
+import { creativeLabel } from '@/lib/leads/attribution';
 import { LinkButton } from '@/components/LinkButton';
 
 const KIND: Record<string, string> = { nota: 'Nota', ligacao: 'Ligação', whatsapp: 'WhatsApp', email: 'E-mail', reuniao: 'Reunião', sistema: 'Sistema' };
@@ -36,7 +37,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader title={lead.name} subtitle={`${lead.company ?? 'Sem empresa'} · etapa: ${st?.name}${lead.lost_reason ? ` · motivo da perda: ${lead.lost_reason}` : ''}`}
         actions={<>
-          <FormOriginTag origin={formOrigin(lead.service_interest, lead.notes)} />
+          <FormOriginTag origin={formOrigin(lead.service_interest, lead.notes, lead.form_origin)} />
           <LinkButton href="/crm" className="btn">← Funil</LinkButton>
           {lead.client_id && <LinkButton href={`/clientes/${lead.client_id}`} className="btn">Ver cliente</LinkButton>}
           <LinkButton href={`/propostas/nova?lead=${lead.id}`} className="btn btn-primary">Criar proposta</LinkButton>
@@ -46,6 +47,11 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <LeadForm action={updateLead.bind(null, id)} stages={stages ?? []} owners={owners ?? []} lead={lead} currentStage={st} submitLabel="Salvar alterações" /></div>
 
         <div className="space-y-6">
+          <section className="card"><h2 className="mb-3 text-base font-semibold">Origem e rastreamento</h2>
+            <p className="mb-4 text-xs text-muted">Dados da primeira captação. Novos contatos ficam registrados no histórico.</p>
+            <dl className="space-y-3 text-sm">
+              {([["Canal", lead.source], ["Formulário", lead.form_origin === "sites" ? "LP SITE CONTABILIDADE" : lead.form_origin === "diagnostico" ? "DIAGNÓSTICO SITE" : null], ["Criativo", creativeLabel(lead.utm_content)], ["UTM source", lead.utm_source], ["UTM medium", lead.utm_medium], ["UTM campaign", lead.utm_campaign], ["UTM content", lead.utm_content], ["UTM term", lead.utm_term], ["Página de origem", lead.landing_page_url], ["FBCLID", lead.fbclid], ["Data da captação", dateTimeBR(lead.acquired_at ?? lead.created_at)]] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-all">{value || "—"}</dd></div>)}
+            </dl></section>
           {qual && (() => {
             const a = (qual.answers ?? {}) as Record<string, any>; const base = appUrl(); const url = `${base}/qualificar/${qual.token}`;
             const lab = (list: readonly { v: string; l: string }[], v: string) => list.find((x) => x.v === v)?.l ?? '—';
