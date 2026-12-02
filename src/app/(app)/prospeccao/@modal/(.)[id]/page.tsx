@@ -5,6 +5,7 @@ import {
   parseProspectModalSource,prospectNeighbors
 } from '@/lib/prospecting/modal-navigation';
 import ProspectoPage from '../../[id]/page';
+import {MIN_VISIBLE_PROSPECT_SCORE} from '@/lib/prospecting/high-score';
 
 export default async function ProspectInterceptedModal({
   params,searchParams
@@ -23,10 +24,10 @@ export default async function ProspectInterceptedModal({
 
   const source=parseProspectModalSource((await searchParams).from);
 
-  // A navegação só usa registros que a sessão atual pode consultar via RLS.
+  // A navegação usa apenas registros de nota >60 visíveis à sessão via RLS.
   // Radar e Kanban excluem a base inbound; listagem/filas mantêm ambas.
   let query=supabase.from('prospects')
-    .select('id,name').order('score',{ascending:false,nullsFirst:false})
+    .select('id,name').gt('score',MIN_VISIBLE_PROSPECT_SCORE).order('score',{ascending:false,nullsFirst:false})
     .order('id',{ascending:true}).limit(500);
   if(source==='radar'||source==='kanban')query=query.neq('source','inbound');
   const {data:available,error:navError}=await query;
