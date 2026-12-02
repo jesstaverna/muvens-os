@@ -40,7 +40,7 @@ export async function preparePublication(id:string,fd:FormData) {
 export async function cancelPrepared(id:string) {
   const {profile}=await requireModule('marketing');
   if(profile.role!=='admin'||!z.string().uuid().safeParse(id).success) flash(back,'err','Registro inválido.');
-  const {data,error}=await createAdminClient().from('editorial_publish_queue').update({state:'cancelled',updated_at:new Date().toISOString()}).eq('id',id).eq('brand','muvens').eq('state','prepared')
+  const {data,error}=await createAdminClient().from('editorial_publish_queue').update({state:'cancelled',updated_at:new Date().toISOString()}).eq('id',id).eq('brand','muvens').eq('platform','instagram').eq('state','prepared')
     .is('armed_at',null).is('claimed_at',null)
     .is('container_id',null).is('published_media_id',null)
     .eq('child_container_ids','{}')
