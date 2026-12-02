@@ -4,6 +4,7 @@ import { PageHeader, Empty } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { dateTimeBR } from '@/lib/format';
 import { revalidatePath } from 'next/cache';
+import { CommercialPriorities } from '@/components/CommercialPriorities';
 import { LinkButton } from '@/components/LinkButton';
 
 async function markAllRead() {
@@ -20,13 +21,15 @@ const TONE = { critical: 'border-danger/40 text-danger', warning: 'border-amber-
 export const metadata = { title: 'Alertas' };
 
 export default async function Alertas() {
-  const { supabase } = await requireModule('dashboard');
-  const { data } = await supabase.from('notifications').select('id, severity, title, body, link, read_at, created_at').order('created_at', { ascending: false }).limit(100);
+  const { supabase, profile } = await requireModule('dashboard');
+  const { data, error } = await supabase.from('notifications').select('id, severity, title, body, link, read_at, created_at').order('created_at', { ascending: false }).limit(100);
   return (
     <>
-      <PageHeader title="Alertas" subtitle="Gerados automaticamente pelo worker — funcionam 24h, mesmo sem ninguém logado."
+      <PageHeader title="Alertas" subtitle="Prioridades comerciais e notificações do sistema."
         actions={<form action={markAllRead}><SubmitButton className="btn btn-sm" pendingText="…">Marcar todos como lidos</SubmitButton></form>} />
-      {!data?.length ? <Empty title="Nenhum alerta" text="Quando houver pagamentos atrasados, oportunidades paradas ou propostas aceitas, eles aparecem aqui." /> : (
+      {['admin','comercial'].includes(profile.role)&&<CommercialPriorities supabase={supabase}/>}
+      <h2 className="mb-3 font-semibold">Notificações do sistema</h2>
+      {error?<p className="card text-sm text-warn">Não foi possível consultar as notificações.</p>:!data?.length ? <Empty title="Nenhum alerta" text="Quando houver pagamentos atrasados, oportunidades paradas ou propostas aceitas, eles aparecem aqui." /> : (
         <ul className="space-y-3">
           {data.map((n) => (
             <li key={n.id} className={`card flex items-start justify-between gap-4 !p-4 ${n.read_at ? 'opacity-60' : ''}`}>

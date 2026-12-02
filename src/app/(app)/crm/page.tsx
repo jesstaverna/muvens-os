@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CommercialPriorities } from '@/components/CommercialPriorities';
 import { StageTag } from './StageTag';
 import { FormOriginTag, formOrigin } from '@/components/FormOriginTag';
 import { requireModule } from '@/lib/session';
@@ -13,7 +14,7 @@ export const metadata = { title: 'CRM e Leads' };
 type SP = { view?: string; q?: string; owner?: string; origin?: string; channel?: string };
 
 export default async function CRM({ searchParams }: { searchParams: Promise<SP> }) {
-  const { supabase } = await requireModule('crm');
+  const { supabase,profile } = await requireModule('crm');
   const sp = await searchParams;
   const view = ['kanban', 'lista', 'calendario'].includes(sp.view ?? '') ? sp.view! : 'kanban';
   const [y, m] = todayBR().split('-').map(Number);
@@ -70,6 +71,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
         <Stat label="Sem acompanhamento" value={stale} tone={stale ? 'danger' : undefined} hint="Abertos há 3+ dias sem contato" />
       </section>
 
+      {['admin','comercial'].includes(profile.role)&&<CommercialPriorities supabase={supabase} compact/>}
       <Tabs current={view} items={[{ key: 'kanban', label: 'Kanban', href: href('kanban') }, { key: 'lista', label: 'Lista', href: href('lista') }, { key: 'calendario', label: 'Calendário', href: href('calendario') }]} />
       <FilterPanel ariaLabel="Filtrar leads" className="flex flex-wrap items-center gap-2"><input type="hidden" name="view" value={view} />
           <input name="q" defaultValue={q} maxLength={80} placeholder="Buscar nome, empresa, e-mail" className="input min-w-0 flex-[2_1_190px] !py-2.5" aria-label="Buscar leads" />
