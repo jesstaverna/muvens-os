@@ -42,9 +42,10 @@ function MarketingLinks({onNavigate}:{onNavigate:()=>void}){
   const search=useSearchParams();
   const brand=search.get('brand')==='guria'?'guria':'muvens';
   const current=search.get('tab')||'overview';
+  const pathname=usePathname();
   return <nav aria-label="Áreas da Central de Marketing" className="my-1 ml-7 space-y-0.5 border-l border-line pl-2.5">
     {MARKETING_PAGES.map(page=>{
-      const active=current===page.key;
+      const active=pathname.startsWith('/marketing')&&current===page.key;
       return <Link key={page.key}
         href={'/marketing?brand='+brand+'&tab='+page.key}
         onClick={onNavigate}
@@ -138,6 +139,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
     <div className={'my-3 border-t border-line/70 '+(compact?'mx-2':'mx-2.5')}/>
 
     {groups.map(group=>{
+      const menuId='muvens-menu-'+group.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'-');
       const IconComponent=GROUP_ICONS[group.name as keyof typeof GROUP_ICONS];
       const active=group.items.some(isActive);
       const open=expanded===group.name;
@@ -150,7 +152,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
             <IconComponent className="h-[19px] w-[19px]" aria-hidden/>
           </button>
         :<>
-          <button type="button" aria-expanded={open} aria-controls={'muvens-menu-'+group.name}
+          <button type="button" aria-expanded={open} aria-controls={menuId}
             onClick={()=>setExpanded(open?null:group.name)}
             className={'flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors '+
               (active?'text-fg':'text-muted hover:bg-subtle hover:text-fg')}>
@@ -158,7 +160,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
             <span className="min-w-0 flex-1 truncate">{group.name}</span>
             <ChevronDown className={'h-4 w-4 shrink-0 transition-transform '+(open?'rotate-180':'')} aria-hidden/>
           </button>
-          {open&&<div id={'muvens-menu-'+group.name} className="mt-0.5 space-y-0.5 pl-2.5">
+          {open&&<div id={menuId} className="mt-0.5 space-y-0.5 pl-2.5">
             {group.items.map(item=>{
               const selected=isActive(item);
               return <div key={item.key}>
