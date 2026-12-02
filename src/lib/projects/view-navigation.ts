@@ -46,3 +46,14 @@ export function availableProjectViews(role:string):ProjectView[] {
   if(role==='admin')views.push('avisos');
   return views;
 }
+
+/** A Lista recupera uma página por vez, em vez de até mil tarefas completas. */
+export const PROJECT_LIST_PAGE_SIZE=80;
+export function projectListPage(value:string|undefined):number{
+  if(!value||!/^[1-9]\d*$/.test(value))return 1;
+  const n=Number(value);
+  return Number.isSafeInteger(n)&&n<=500?n:1;
+}
+export function projectListPageHref(filters:ProjectFilters,page:number):string{
+  return projectViewHref('lista',filters)+'&page='+Math.max(1,Math.floor(page));
+}
