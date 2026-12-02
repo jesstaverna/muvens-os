@@ -62,7 +62,7 @@ export function TaskDetailLayout({
     comentarios:commentCount>0?String(commentCount):'',
   };
   return <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-5">
-    <div className="min-w-0">
+    <div className="order-2 min-w-0 xl:order-1">
       <div role="tablist" aria-label="Detalhes da tarefa"
         className="mb-4 flex min-w-0 gap-1 rounded-2xl border border-line bg-surface p-1.5">
         {TABS.map((item,index)=><button type="button" key={item.value}
@@ -93,7 +93,7 @@ export function TaskDetailLayout({
         {comments}
       </section>
     </div>
-    <aside aria-label="Etapa e informações da tarefa" className="min-w-0 space-y-3 xl:sticky xl:top-5">
+    <aside aria-label="Etapa e informações da tarefa" className="order-1 min-w-0 space-y-3 xl:order-2 xl:sticky xl:top-5">
       {sidebar}
     </aside>
   </div>;
