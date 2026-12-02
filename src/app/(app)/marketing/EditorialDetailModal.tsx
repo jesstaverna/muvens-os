@@ -30,6 +30,7 @@ function Comments({activityId,enabled}:{activityId:string;enabled:boolean}){
   const [draft,setDraft]=useState('');
   const [posting,setPosting]=useState(false);
   const [loaded,setLoaded]=useState(false);
+  const [requested,setRequested]=useState(false);
   const end=useRef<HTMLDivElement|null>(null);
 
   async function load(){
@@ -42,7 +43,7 @@ function Comments({activityId,enabled}:{activityId:string;enabled:boolean}){
     }catch{setError('Não foi possível carregar os comentários agora.');}
     finally{setLoading(false);}
   }
-  useEffect(()=>{if(enabled&&!loaded&&!loading)void load();},[enabled,loaded,loading]);
+  useEffect(()=>{if(enabled&&!requested){setRequested(true);void load();}},[enabled,requested]);
   async function submit(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(!draft.trim()||posting)return;
@@ -67,6 +68,7 @@ function Comments({activityId,enabled}:{activityId:string;enabled:boolean}){
     </div>
     <div className="min-h-[160px] space-y-3 rounded-2xl bg-subtle/45 p-3 sm:p-4">
       {loading&&!loaded&&<p className="py-8 text-center text-sm text-muted">Carregando comentários...</p>}
+      {error&&!loaded&&!loading&&<button type="button" className="btn btn-sm mx-auto block" onClick={()=>void load()}>Tentar novamente</button>}
       {!loading&&loaded&&items.length===0&&<p className="py-8 text-center text-sm text-muted">Ainda não há comentários. Comece a conversa abaixo.</p>}
       {items.map(item=><div key={item.id} className="rounded-xl border border-line bg-surface px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
