@@ -3,7 +3,7 @@
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {
-  AlignLeft,ArrowRight,CalendarDays,CheckCircle2,CheckSquare,Clock3,
+  AlignLeft,ArrowRight,CalendarClock,CalendarDays,CheckCircle2,CheckSquare,Clock3,
   ExternalLink,MessageCircle,Send,X,
 } from 'lucide-react';
 import {EDITORIAL_STATES,editorialStatus} from '@/lib/editorial';
@@ -12,6 +12,7 @@ import {listEditorialComments,postEditorialComment,type EditorialComment} from '
 import type {EditorialBoardCard} from './EditorialKanban';
 import {EditorialCommentThread} from './EditorialCommentThread';
 import {EditorialProductionLink, type ProductionData} from './EditorialProductionLink';
+import {editorialScheduleHref} from '@/lib/editorial-navigation';
 
 type View='descricao'|'etapas'|'comentarios';
 const NAV=[
@@ -237,7 +238,12 @@ export function EditorialDetailModal({
               </div>}
             </div>
             <EditorialProductionLink key={card.id} activityId={card.id} linkedId={card.task_id} production={production} canEdit={canEdit}/>
-            <Link href={fullHref} className="btn btn-primary mt-7 inline-flex w-full items-center justify-center gap-2">
+            {card.status==='aprovado'&&card.channel?.toLowerCase()==='instagram'&&
+              <Link href={editorialScheduleHref(card.id)}
+                className="btn mt-6 inline-flex w-full items-center justify-center gap-2">
+                <CalendarClock className="h-4 w-4" aria-hidden/> Ver preparação da publicação
+              </Link>}
+            <Link href={fullHref} className="btn btn-primary mt-4 inline-flex w-full items-center justify-center gap-2">
               Editar briefing completo <ArrowRight className="h-4 w-4"/>
             </Link>
             <p className="mt-2 text-center text-[11px] leading-5 text-muted">Abre a edição completa sem perder o conteúdo.</p>
