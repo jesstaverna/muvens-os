@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { personName } from '@/lib/people';
 import { requireModule } from '@/lib/session';
-import { PageHeader, Stat, Tabs, Empty, Field } from '@/components/ui';
+import { PageHeader, Stat, Empty, Field } from '@/components/ui';
+import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
+import { taskCode } from '@/lib/projects/task-label';
+import { PRIMARY_PROJECT_VIEWS, ADVANCED_PROJECT_VIEWS, availableProjectViews, projectViewHref, normalizeTaskSearch, type ProjectView } from '@/lib/projects/view-navigation';
 import { SubmitButton } from '@/components/SubmitButton';
 import { TaskBoard, type KTask } from './TaskBoard';
 import { CalendarView, TimelineView } from '@/components/BoardViews';
@@ -15,14 +18,21 @@ import { dateBR, money } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
 
 export const metadata = { title: 'Projetos e Tarefas' };
-type SP = { by?: string; d?: string; view?: string; client?: string; project?: string; me?: string; m?: string };
+type SP = { by?: string; d?: string; view?: string; client?: string; project?: string; me?: string; m?: string; q?: string; status?: string; priority?: string };
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
 
 export default async function Projetos({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireModule('projetos');
   const sp = await searchParams;
-  const views = ['kanban', 'timeline', 'calendario', 'lista', 'metricas', 'pessoas', 'projetos', 'entregaveis', ...(['admin', 'financeiro'].includes(profile.role) ? ['rentabilidade'] : []), ...(profile.role === 'admin' ? ['avisos'] : [])];
-  const view = views.includes(sp.view ?? '') ? sp.view! : 'kanban';
+  const views = availableProjectViews(profile.role);
+  const requestedView = sp.view as ProjectView | undefined;
+  const view: ProjectView = requestedView && views.includes(requestedView) ? requestedView : 'kanban';
+  const q = normalizeTaskSearch(sp.q);
+  const status = sp.status && sp.status !== 'cancelada' && Object.hasOwn(TASK_STATUS,sp.status) ? sp.status : '';
+  const priority = sp.priority && Object.hasOwn(PRIORITY,sp.priority) ? sp.priority : '';
+  const hasFilters = Boolean(q || sp.client || sp.project || sp.me || status || priority);
+  const advanced = ADVANCED_PROJECT_VIEWS.filter(item=>views.includes(item.key));
+  const advancedActive = advanced.find(item=>item.key===view);
   const today = todayBR();
   const canWrite = ['admin', 'comercial', 'designer', 'trafego'].includes(profile.role);
   const canPlan = profile.role === 'admin' || profile.role === 'comercial';
@@ -32,8 +42,11 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
     supabase.from('projects').select('id, name, status, due_on, client_id, clients(name), owner:profiles!projects_owner_id_fkey(full_name, email)').order('created_at', { ascending: false }),
   ]);
 
-  let tq = supabase.from('tasks').select('id, title, status, priority, due_on, starts_on, review_due_on, changes_due_on, area, origin, out_of_scope, project_id, assignee_id, assignee:profiles!tasks_assignee_id_fkey(full_name, email), co:task_assignees(who:profiles(full_name, email)), tc:task_contacts(c:client_contacts(name, role_title)), projects!inner(name, client_id, clients(name))').neq('status', 'cancelada').order('due_on', { ascending: true, nullsFirst: false }).limit(1000);
+  let tq = supabase.from('tasks').select('id, title, status, priority, due_on, starts_on, review_due_on, changes_due_on, area, origin, out_of_scope, task_number, project_id, assignee_id, assignee:profiles!tasks_assignee_id_fkey(full_name, email), co:task_assignees(who:profiles(full_name, email)), tc:task_contacts(c:client_contacts(name, role_title)), projects!inner(name, client_id, clients(name))').neq('status', 'cancelada').order('due_on', { ascending: true, nullsFirst: false }).limit(1000);
   if (sp.project && /^[0-9a-f-]{36}$/.test(sp.project)) tq = tq.eq('project_id', sp.project);
+  if(status) tq=tq.eq('status',status);
+  if(priority) tq=tq.eq('priority',priority);
+  if(q) tq=tq.ilike('title','%'+q.replace(/[%_\\]/g,'')+'%');
   if (sp.client && /^[0-9a-f-]{36}$/.test(sp.client)) tq = tq.eq('projects.client_id', sp.client);
   if (sp.me) { const { data: co } = await supabase.from('task_assignees').select('task_id').eq('user_id', profile.id); const ids = (co ?? []).map((c) => c.task_id); tq = ids.length ? tq.or(`assignee_id.eq.${profile.id},id.in.(${ids.join(',')})`) : tq.eq('assignee_id', profile.id); }
   const { data: tasksRaw } = view === 'projetos' || view === 'entregaveis' || view === 'rentabilidade' || view === 'avisos' || view === 'metricas' || view === 'pessoas' ? { data: [] as never[] } : await tq;
@@ -41,33 +54,103 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
   const { data: waits } = (tasksRaw ?? []).length ? await supabase.from('task_client_wait').select('task_id, client_wait_days').in('task_id', (tasksRaw ?? []).map((t: any) => t.id)) : { data: [] as { task_id: string; client_wait_days: number }[] };
   const waitOf = new Map((waits ?? []).map((w) => [w.task_id, Number(w.client_wait_days)]));
   const tasks: KTask[] = (tasksRaw ?? []).map((t: any) => ({ client_wait_days: waitOf.get(t.id) ?? 0,
-    id: t.id, title: t.title, status: t.status, priority: t.priority, due_on: t.due_on, starts_on: t.starts_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, area: t.area, origin: t.origin, project_id: t.project_id, assignee: (one(t.assignee) ? personName(one(t.assignee)) : null), contacts: (t.tc ?? []).map((x: any) => ({ name: one(x.c)?.name, role: one(x.c)?.role_title ?? null })).filter((c: any) => c.name), assignees: (t.co ?? []).map((c: any) => personName(one(c.who), '')).filter(Boolean),
+    id: t.id, title: t.title, task_number: t.task_number, status: t.status, priority: t.priority, due_on: t.due_on, starts_on: t.starts_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, area: t.area, origin: t.origin, project_id: t.project_id, assignee: (one(t.assignee) ? personName(one(t.assignee)) : null), contacts: (t.tc ?? []).map((x: any) => ({ name: one(x.c)?.name, role: one(x.c)?.role_title ?? null })).filter((c: any) => c.name), assignees: (t.co ?? []).map((c: any) => personName(one(c.who), '')).filter(Boolean),
     client: one(one(t.projects)?.clients)?.name ?? null, project: one(t.projects)?.name ?? null, out_of_scope: t.out_of_scope,
     late: lateness({ status: t.status, due_on: t.due_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, client_wait_days: waitOf.get(t.id) ?? 0 }, today).late,
   }));
 
   const boardTasks: BoardTask[] = tasks.map((t) => ({ id: t.id, title: t.title, status: t.status, area: t.area, starts_on: t.starts_on, due_on: t.due_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, project_id: t.project_id, project: `${t.client ?? ''} · ${t.project ?? ''}`, assignee: t.assignee, assignees: t.assignees, contacts: t.contacts, links: 0, comments: 0, client_wait_days: t.client_wait_days }));
-  const qs = (extra: Record<string, string>) => { const p = new URLSearchParams({ ...(sp.client ? { client: sp.client } : {}), ...(sp.project ? { project: sp.project } : {}), ...(sp.me ? { me: '1' } : {}), ...extra }); return `/projetos?${p}`; };
-  const TABS = [{ key: 'kanban', label: 'Kanban' }, { key: 'timeline', label: 'Linha do tempo' }, { key: 'calendario', label: 'Calendário' }, { key: 'lista', label: 'Lista' }, { key: 'metricas', label: 'Métricas' }, { key: 'pessoas', label: 'Pessoas por projeto' }, { key: 'projetos', label: 'Projetos por cliente' }, { key: 'entregaveis', label: 'Entregáveis contratados' }, ...(views.includes('rentabilidade') ? [{ key: 'rentabilidade', label: 'Rentabilidade' }] : []), ...(views.includes('avisos') ? [{ key: 'avisos', label: 'Prazos e avisos' }] : [])];
+  const href = (target:ProjectView)=>projectViewHref(target,{...sp,q,status,priority});
   const late = tasks.filter((t) => t.late).length;
 
   return (
     <>
       <PageHeader title="Projetos e Tarefas" subtitle="Produção por cliente, com fluxo de aprovação, entregáveis e controle de horas."
         actions={canWrite ? <>{['admin', 'comercial'].includes(profile.role) && <LinkButton href="/portal/visualizar" className="btn">Ver como o cliente</LinkButton>}<LinkButton href="/projetos/novo" className="btn">Novo projeto</LinkButton><LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton></> : undefined} />
-      <Tabs current={view} items={TABS.map((t) => ({ ...t, href: `/projetos?view=${t.key}` }))} />
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
+        <nav aria-label="Visualizações principais de tarefas" className="flex flex-wrap items-center gap-1">
+          {PRIMARY_PROJECT_VIEWS.map(item=><Link key={item.key} href={href(item.key)}
+            aria-current={view===item.key?'page':undefined}
+            className={'inline-flex items-center rounded-xl px-4 py-2.5 text-[13px] font-semibold transition-colors '+
+              (view===item.key?'bg-lime text-black':'text-muted hover:bg-subtle hover:text-fg')}>
+            {item.label}
+          </Link>)}
+        </nav>
+        <details className="group relative" open={advancedActive?true:undefined}>
+          <summary className={'flex min-w-0 cursor-pointer list-none items-center gap-2 rounded-xl border px-3 py-2.5 text-[12px] font-semibold transition-colors '+
+            (advancedActive?'border-lime/50 bg-lime/10 text-fg':'border-line text-muted hover:bg-subtle hover:text-fg')}>
+            {advancedActive?advancedActive.label:'Mais visualizações'}
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden/>
+          </summary>
+          <div className="absolute right-0 z-30 mt-2 w-[min(280px,85vw)] rounded-2xl border border-line bg-surface p-1.5 shadow-2xl">
+            <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted">Outras formas de acompanhar</p>
+            {advanced.map(item=><Link key={item.key} href={href(item.key)}
+              aria-current={view===item.key?'page':undefined}
+              className={'flex items-center justify-between rounded-lg px-3 py-2.5 text-[12px] transition-colors '+
+                (view===item.key?'bg-lime/15 font-semibold text-fg':'text-muted hover:bg-subtle hover:text-fg')}>
+              {item.label}{view===item.key&&<span className="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden/>}
+            </Link>)}
+          </div>
+        </details>
+      </div>
 
       {(view === 'kanban' || view === 'lista' || view === 'timeline' || view === 'calendario') && (
         <>
-          <form method="get" className="mb-5 flex flex-wrap items-end gap-2"><input type="hidden" name="view" value={view} />
-            <select name="client" defaultValue={sp.client ?? ''} className="input w-52" aria-label="Cliente"><option value="">Todos os clientes</option>{clients?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-            <select name="project" defaultValue={sp.project ?? ''} className="input w-60" aria-label="Projeto"><option value="">Todos os projetos</option>{projects?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-            <label className="flex items-center gap-2 px-2 pb-2.5 text-sm"><input type="checkbox" name="me" value="1" defaultChecked={!!sp.me} /> Só minhas</label>
-            <button className="btn btn-dark">Filtrar</button>{late > 0 && <span className="pb-2.5 text-sm text-danger">{late} atrasada(s)</span>}</form>
-          {!tasks.length ? <Empty title="Nenhuma tarefa" text="Crie um projeto para o cliente e adicione tarefas. Ao assinar um contrato, o projeto de onboarding é criado automaticamente." action={canWrite ? <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton> : undefined} />
+          <form method="get" className="card mb-4 space-y-3 !p-3 sm:!p-4">
+            <input type="hidden" name="view" value={view}/>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="relative min-w-[190px] flex-[2_1_230px] sm:max-w-[380px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden/>
+                <input name="q" type="search" maxLength={80} defaultValue={q}
+                  aria-label="Buscar tarefas pelo título" placeholder="Buscar tarefas pelo título..."
+                  className="input !w-full !py-2.5 !pl-9 !text-[13px]"/>
+              </label>
+              <select name="client" defaultValue={sp.client??''} className="input min-w-[150px] flex-[1_1_165px] !py-2.5 !text-[13px]" aria-label="Filtrar cliente">
+                <option value="">Todos os clientes</option>
+                {clients?.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <select name="project" defaultValue={sp.project??''} className="input min-w-[170px] flex-[1_1_190px] !py-2.5 !text-[13px]" aria-label="Filtrar projeto">
+                <option value="">Todos os projetos</option>
+                {projects?.filter(p=>!sp.client||p.client_id===sp.client).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <button className="btn btn-primary !py-2.5 !text-xs">Aplicar</button>
+              {hasFilters&&<Link href={projectViewHref(view,{})} className="inline-flex items-center px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">
+                Limpar filtros
+              </Link>}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
+              <label className="flex items-center gap-2 text-xs text-muted">
+                <input type="checkbox" name="me" value="1" defaultChecked={!!sp.me}/> Só minhas tarefas
+              </label>
+              <details className="group w-full sm:w-auto" open={(status||priority)?true:undefined}>
+                <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-muted hover:bg-subtle hover:text-fg">
+                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden/>
+                  Etapa e prioridade {(status||priority)?'· filtrado':''}
+                  <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden/>
+                </summary>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <select name="status" defaultValue={status} className="input !w-auto min-w-[160px] !py-2 !text-xs" aria-label="Filtrar etapa">
+                    <option value="">Todas as etapas</option>
+                    {Object.entries(TASK_STATUS).filter(([key])=>key!=='cancelada').map(([key,item])=>
+                      <option key={key} value={key}>{item.label}</option>)}
+                  </select>
+                  <select name="priority" defaultValue={priority} className="input !w-auto min-w-[160px] !py-2 !text-xs" aria-label="Filtrar prioridade">
+                    <option value="">Todas as prioridades</option>
+                    {Object.entries(PRIORITY).map(([key,item])=><option key={key} value={key}>{item.label}</option>)}
+                  </select>
+                </div>
+              </details>
+              <p className="text-[11px] tabular-nums text-muted">
+                {tasks.length} {tasks.length===1?'tarefa':'tarefas'}
+                {late>0&&<span className="ml-2 font-semibold text-danger">· {late} em atraso</span>}
+                {tasks.length===1000&&<span className="ml-2 text-warn">· Limite de 1.000; refine os filtros</span>}
+              </p>
+            </div>
+          </form>
+          {!tasks.length ? <Empty title={hasFilters?'Nenhuma tarefa encontrada':'Nenhuma tarefa'} text={hasFilters?'Experimente limpar os filtros ou pesquisar outro termo.':'Crie um projeto para o cliente e adicione tarefas. Ao assinar um contrato, o projeto de onboarding é criado automaticamente.'} action={canWrite ? <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton> : undefined} />
             : view === 'kanban' ? <TaskBoard tasks={tasks} /> : view === 'timeline' ? <TimelineView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : view === 'calendario' ? <CalendarView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : (
               <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Tarefa</th><th className="th">Cliente / projeto</th><th className="th">Responsável</th><th className="th">Prazo</th><th className="th">Prioridade</th><th className="th">Status</th></tr></thead>
-                <tbody>{tasks.map((t) => (<tr key={t.id} className="border-b border-line last:border-0 hover:bg-subtle/60"><td className="td"><Link className="font-medium hover:underline" href={`/projetos/tarefas/${t.id}`}>{t.title}</Link>{t.out_of_scope && <span className="ml-2 badge border-amber-500/40 text-warn">fora do escopo</span>}</td>
+                <tbody>{tasks.map((t) => (<tr key={t.id} className="border-b border-line last:border-0 hover:bg-subtle/60"><td className="td"><Link className="font-medium hover:underline" href={`/projetos/tarefas/${t.id}`}>{taskCode(t.task_number)&&<span className="mr-2 font-mono text-[11px] font-medium text-muted">{taskCode(t.task_number)}</span>}{t.title}</Link>{t.out_of_scope && <span className="ml-2 badge border-amber-500/40 text-warn">fora do escopo</span>}</td>
                   <td className="td text-muted">{t.client}<div className="text-xs">{t.project}</div></td><td className="td">{[...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].join(', ') || '—'}</td><td className={`td whitespace-nowrap ${t.late ? 'font-medium text-danger' : ''}`}>{dateBR(t.due_on)}</td>
                   <td className={`td ${PRIORITY[t.priority].tone}`}>{PRIORITY[t.priority].label}</td><td className="td"><span className={`badge ${TASK_STATUS[t.status].tone}`}>{TASK_STATUS[t.status].label}</span></td></tr>))}</tbody></table></div>)}
         </>)}
