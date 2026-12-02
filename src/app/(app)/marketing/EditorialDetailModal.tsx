@@ -10,6 +10,7 @@ import {EDITORIAL_STATES,editorialStatus} from '@/lib/editorial';
 import {EditorialBriefingTabs,EditorialProgress} from './EditorialBriefingTabs';
 import {listEditorialComments,postEditorialComment,type EditorialComment} from './editorial-comment-actions';
 import type {EditorialBoardCard} from './EditorialKanban';
+import {EditorialProductionLink, type ProductionData} from './EditorialProductionLink';
 
 type View='descricao'|'etapas'|'comentarios';
 const NAV=[
@@ -99,9 +100,10 @@ function Comments({activityId,enabled}:{activityId:string;enabled:boolean}){
 }
 
 export function EditorialDetailModal({
-  card,canEdit,saving,onMove,onClose,fullHref,
+  card,production,canEdit,saving,onMove,onClose,fullHref,
 }:{
   card:EditorialBoardCard;
+  production:ProductionData|null;
   canEdit:boolean;
   saving:boolean;
   onMove:(id:string,to:string)=>void;
@@ -220,6 +222,7 @@ export function EditorialDetailModal({
                 </a>
               </div>}
             </div>
+            <EditorialProductionLink key={card.id} activityId={card.id} linkedId={card.task_id} production={production} canEdit={canEdit}/>
             <Link href={fullHref} className="btn btn-primary mt-7 inline-flex w-full items-center justify-center gap-2">
               Editar briefing completo <ArrowRight className="h-4 w-4"/>
             </Link>
