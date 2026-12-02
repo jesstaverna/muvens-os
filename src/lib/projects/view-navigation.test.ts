@@ -29,7 +29,7 @@ describe('Projetos — navegação simplificada',()=>{
   });
   it('limita tamanho de busca e ignora busca vazia',()=>{
     expect(normalizeTaskSearch('  urgência  ')).toBe('urgência');
-    expect(normalizeTaskSearch('x'.repeat(200)).toHaveLength(80);
+    expect(normalizeTaskSearch('x'.repeat(200))).toHaveLength(80);
     expect(projectViewHref('lista',{q:'   '})).toBe('/projetos?view=lista');
   });
 });
