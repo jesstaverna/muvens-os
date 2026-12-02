@@ -1,19 +1,26 @@
 import { it, expect } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { Landing } from '@/app/diagnostico/[token]/Landing';
-it('renderiza a landing com mercado, Muvens e proposta', () => {
-  const h = renderToString(<Landing name="Clínica Bela" category="Clínica odontológica" website={null} score={70} service="site_institucional" site={null} observations={['Não encontramos um site da empresa']} analyzed rating={4.8} reviews={10} email="a@b.com" />);
-  for (const t of ['Panorama do segmento', 'Saúde', 'Quem é a Muvens', 'Proposta de melhorias', 'Site que passa confiança', 'mailto:a@b.com']) expect(h).toContain(t);
+it('renderiza a landing consultiva, pontos fortes e contato', () => {
+  const h = renderToString(<Landing name="Clínica Bela" category="Clínica odontológica" website={null} score={70} service="site_institucional" site={null} observations={['Não encontramos um site da empresa']} analyzed rating={4.8} reviews={236} email="a@b.com" />);
+  for (const t of ['sua reputação já é um diferencial', 'Resumo executivo', 'Pontos fortes', 'Raio-X digital', 'Evidências e oportunidades', 'Jornada do cliente', 'Plano de ação', 'Quem é a Muvens', 'mailto:a@b.com']) expect(h).toContain(t);
+  expect(h).not.toContain('Pontuação de oportunidade');
 });
-
-it('sem site: mensagem direta, preços de referência e botão de contato', () => {
+it('sem site: não confunde não localizado com inexistente e oculta preços', () => {
   const h = renderToString(<Landing name="Loja X" category="Loja" website={null} score={80} service="site_institucional" site={null} observations={['Não encontramos um site da empresa']} analyzed whatsapp="5541999998888" prices={{ redes_sociais: { from: 990, unit: 'mensal' }, site_institucional: { from: 3000, unit: 'unico' } }} />);
-  for (const t of ['Não encontramos um site cadastrado para Loja X', 'Vale confirmar se a empresa possui um site próprio', 'A partir de', 'wa.me/5541999998888', 'Valores de referência', 'Como a Muvens pode ajudar', 'Tenho interesse']) expect(h).toContain(t);
-  expect(h).not.toContain('Sem dados');
+  for (const t of ['Não localizado','Isso não confirma sua inexistência','Não avaliado','wa.me/5541999998888','Confirmar se já existe um site']) expect(h).toContain(t);
+  for (const t of ['A partir de','Valores de referência','Tenho interesse','Pontuação de oportunidade']) expect(h).not.toContain(t);
 });
-it('sem preços cadastrados: não mostra valores', () => {
-  const h = renderToString(<Landing name="Loja X" category="Loja" website={null} score={80} service="site_institucional" site={null} observations={[]} analyzed />);
-  expect(h).not.toContain('A partir de'); expect(h).not.toContain('Sob consulta');
+it('dados parciais: não atribui reputação, oportunidades ou pontuação sem base', () => {
+  const h = renderToString(<Landing name="Loja X" category="Loja" website={null} site={null} observations={[]} analyzed={false} />);
+  expect(h).toContain('Os dados disponíveis ainda não sustentam recomendações específicas');
+  expect(h).not.toContain('sua reputação já é um diferencial');
+  expect(h).not.toContain('A partir de');
+});
+it('site registrado mas inacessível: distingue falha de ausência de endereço', () => {
+  const h = renderToString(<Landing name="Empresa B2B" category="Indústria" website="https://example.com" site={null} observations={[]} analyzed />);
+  expect(h).toContain('O endereço registrado não abriu durante a análise');
+  expect(h).not.toContain('Confirmar se já existe um site');
 });
 
 import { Audit } from '@/app/auditoria-google/[token]/Audit';
