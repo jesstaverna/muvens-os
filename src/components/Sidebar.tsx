@@ -1,84 +1,266 @@
 'use client';
+
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { GROUP_ORDER } from '@/lib/permissions';
-import { Icon } from './Icon';
+import {usePathname, useSearchParams} from 'next/navigation';
+import {Suspense, useEffect, useRef, useState} from 'react';
+import {
+  BarChart3, BriefcaseBusiness, ChevronDown, ChevronRight, House,
+  LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search,
+  Settings, UsersRound, X, Megaphone,
+} from 'lucide-react';
+import {GROUP_ORDER} from '@/lib/permissions';
+import {Icon} from './Icon';
 
-export interface NavItem { key: string; label: string; href: string; icon: string; phase: number; group: string }
+export interface NavItem {
+  key:string;label:string;href:string;icon:string;phase:number;group:string;
+}
+interface Props {
+  items:NavItem[];
+  userName:string;
+  roleLabel:string;
+  signOut:()=>Promise<void>;
+  collapsed:boolean;
+  onToggle:()=>void;
+}
+const GROUP_ICONS={
+  'Meu trabalho':BriefcaseBusiness,
+  'Clientes e comercial':UsersRound,
+  'Marketing':Megaphone,
+  'Gestão':BarChart3,
+  'Mais ferramentas':LayoutGrid,
+};
+const MARKETING_PAGES=[
+  {key:'overview',label:'Visão geral'},
+  {key:'calendar',label:'Conteúdos'},
+  {key:'schedule',label:'Agendamento'},
+  {key:'analytics',label:'Redes sociais'},
+  {key:'inbox',label:'Mensagens'},
+  {key:'automation',label:'Automações de marketing'},
+];
 
-interface Props { items: NavItem[]; userName: string; roleLabel: string; signOut: () => Promise<void>; collapsed: boolean; onToggle: () => void }
+function MarketingLinks({onNavigate}:{onNavigate:()=>void}){
+  const search=useSearchParams();
+  const brand=search.get('brand')==='guria'?'guria':'muvens';
+  const current=search.get('tab')||'overview';
+  const pathname=usePathname();
+  return <nav aria-label="Áreas da Central de Marketing" className="my-1 ml-7 space-y-0.5 border-l border-line pl-2.5">
+    {MARKETING_PAGES.map(page=>{
+      const active=pathname.startsWith('/marketing')&&current===page.key;
+      return <Link key={page.key}
+        href={'/marketing?brand='+brand+'&tab='+page.key}
+        onClick={onNavigate}
+        aria-current={active?'page':undefined}
+        className={'block rounded-lg px-2.5 py-1.5 text-[12px] transition '+
+          (active?'bg-lime/15 font-semibold text-fg':'text-muted hover:bg-subtle hover:text-fg')}>
+        {page.label}
+      </Link>;
+    })}
+  </nav>;
+}
 
-export function Sidebar({ items, userName, roleLabel, signOut, collapsed, onToggle }: Props) {
-  const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  useEffect(() => { setOpen(false); }, [pathname]);
-  useEffect(() => {
-    const openMenu = () => setOpen(true);
-    window.addEventListener('muvens:open-menu', openMenu);
-    return () => window.removeEventListener('muvens:open-menu', openMenu);
-  }, []);
-  const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
-  useEffect(() => { try { setClosedGroups(JSON.parse(localStorage.getItem('muvens-nav') ?? '{}')); } catch { /* sem armazenamento */ } }, []);
-  const toggleGroup = (g: string) => setClosedGroups((c) => { const n = { ...c, [g]: !(c[g] ?? !groups.find(x => x.g === g)?.list.some(isActive)) }; try { localStorage.setItem('muvens-nav', JSON.stringify(n)); } catch { /* ignora */ } return n; });
-  const groups = GROUP_ORDER.map((g) => ({ g, list: items.filter((i) => i.group === g) })).filter((x) => x.list.length);
-  const isActive = (m: NavItem) => pathname === m.href || pathname.startsWith(m.href + '/');
+/** Navegação consistente em desktop e mobile; nunca exibe links sem permissão. */
+export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Props){
+  const pathname=usePathname();
+  const [mobileOpen,setMobileOpen]=useState(false);
+  const [expanded,setExpanded]=useState<string|null>(null);
+  const [showMarketingLinks,setShowMarketingLinks]=useState(false);
+  const [showPlanned,setShowPlanned]=useState(false);
+  const mobileTrigger=useRef<HTMLButtonElement|null>(null);
+  const closeButton=useRef<HTMLButtonElement|null>(null);
+  const home=items.find(item=>item.key==='dashboard');
+  const settings=items.find(item=>item.key==='configuracoes'&&item.phase===1);
+  const planned=items.filter(item=>item.phase>1);
+  const primary=items.filter(item=>item.phase===1&&item.key!=='dashboard'&&item.key!=='configuracoes');
+  const groups=GROUP_ORDER.map(g=>({name:g,items:primary.filter(item=>item.group===g)}))
+    .filter(group=>group.items.length);
+  const isActive=(item:NavItem)=>
+    pathname===item.href||pathname.startsWith(item.href+'/');
+  const isHome=!!home&&isActive(home);
 
-  /** compact = barra recolhida (só ícones) no desktop. */
-  const nav = (compact: boolean) => (
-    <nav aria-label="Menu principal" className={`flex-1 min-h-0 overflow-y-auto overscroll-contain py-1 [scrollbar-width:thin] [scrollbar-color:rgb(var(--line))_transparent] ${compact ? 'space-y-1 px-2' : 'space-y-2 px-2.5'}`}>
-      {groups.map(({ g, list }) => {
-        const single = list.length === 1 && g === 'Visão geral';
-        const isOpen = compact || single || !(closedGroups[g] ?? !list.some(isActive));
-        return (
-          <div key={g} className={compact ? 'border-b border-line/60 pb-1 last:border-0' : ''}>
-            {!compact && !single && <button type="button" onClick={() => toggleGroup(g)} aria-expanded={isOpen} className="flex w-full items-center justify-between px-2.5 pb-1 pt-1 text-[10px] font-medium uppercase tracking-wider text-muted hover:text-fg">{g}<ChevronDown className={`h-3.5 w-3.5 transition ${isOpen ? '' : '-rotate-90'}`} /></button>}
-            {isOpen && <div className="space-y-0.5">{list.map((m) => {
-              const active = isActive(m);
-              return (
-                <Link key={m.key} href={m.href} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined} title={m.label} aria-label={compact ? m.label : undefined}
-                  className={`flex items-center rounded-lg text-[13px] transition ${compact ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'} ${active ? 'bg-lime font-semibold text-black' : 'text-fg/80 hover:bg-subtle'}`}>
-                  <Icon name={m.icon} />{!compact && <><span className="min-w-0 flex-1 truncate">{m.label}</span></>}
-                </Link>);
-            })}</div>}
-          </div>);
-      })}
-    </nav>
-  );
+  useEffect(()=>{
+    const current=groups.find(group=>group.items.some(item=>isActive(item)));
+    setExpanded(current?.name??'Meu trabalho');
+    setShowMarketingLinks(pathname.startsWith('/marketing'));
+    setMobileOpen(false);
+  },[pathname]);
 
-  const brand = (compact: boolean) => (
-    <div className={`flex items-center gap-2.5 pb-3 pt-4 ${compact ? 'justify-center px-2' : 'px-4'}`}>
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-black p-1.5"><img src="/logo-muvens.svg" alt="Muvens" className="h-full w-full object-contain" /></span>
-      {!compact && <div className="leading-tight"><div className="text-sm font-semibold tracking-wide">MUVENS OS</div><div className="text-[11px] text-muted">Muvens Agência</div></div>}
-    </div>
-  );
+  useEffect(()=>{
+    const open=()=>setMobileOpen(true);
+    window.addEventListener('muvens:open-menu',open);
+    return ()=>window.removeEventListener('muvens:open-menu',open);
+  },[]);
+  useEffect(()=>{
+    if(!mobileOpen)return;
+    const previous=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    const handleKey=(event:KeyboardEvent)=>{
+      if(event.key==='Escape')setMobileOpen(false);
+    };
+    window.addEventListener('keydown',handleKey);
+    const frame=requestAnimationFrame(()=>closeButton.current?.focus());
+    return ()=>{
+      document.body.style.overflow=previous;
+      window.removeEventListener('keydown',handleKey);
+      cancelAnimationFrame(frame);
+      mobileTrigger.current?.focus();
+    };
+  },[mobileOpen]);
 
-  const footer = (compact: boolean) => (
-    <div className={`shrink-0 border-t border-line ${compact ? 'p-2' : 'p-3'}`}>
-      {!compact && <><div className="truncate text-sm font-medium">{userName}</div><div className="mb-2 text-xs text-muted">{roleLabel}</div></>}
-      <form action={signOut}><button className={`btn btn-sm w-full gap-2 ${compact ? '!px-0' : ''}`} title="Sair" aria-label="Sair"><LogOut className="h-4 w-4" strokeWidth={1.7} />{!compact && 'Sair'}</button></form>
-      <button type="button" onClick={onToggle} className={`btn btn-sm mt-2 hidden w-full gap-2 lg:flex ${compact ? '!px-0' : ''}`} aria-label={compact ? 'Expandir menu' : 'Recolher menu'} title={compact ? 'Expandir menu' : 'Recolher menu'}>
-        {compact ? <PanelLeftOpen className="h-4 w-4" strokeWidth={1.7} /> : <><PanelLeftClose className="h-4 w-4" strokeWidth={1.7} />Recolher menu</>}</button>
-    </div>
-  );
+  const close=()=>setMobileOpen(false);
+  const openSearch=()=>{
+    close();
+    window.dispatchEvent(new Event('muvens:open-search'));
+  };
+  const linkStyle=(active:boolean,compact=false)=>
+    'relative flex items-center rounded-xl text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime '+
+    (compact?'mx-auto h-10 w-10 justify-center ':'gap-2.5 px-3 py-2.5 ')+
+    (active?'bg-lime font-semibold text-black':'text-fg/80 hover:bg-subtle hover:text-fg');
 
-  return (
-    <>
-      <div className="fixed inset-x-0 top-0 z-30 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur lg:hidden">
-        <span className="text-sm font-semibold tracking-wide">MUVENS OS</span>
-        <button onClick={() => setOpen(true)} aria-label="Abrir menu" className="btn btn-sm"><Menu className="h-4 w-4" /></button>
+  const brand=(compact:boolean)=><div className={'flex items-center gap-2.5 border-b border-line/60 pb-4 pt-5 '+
+    (compact?'justify-center px-2':'px-4')}>
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-lime/20 bg-black p-1.5">
+      <img src="/logo-muvens.svg" alt="" className="h-full w-full object-contain"/>
+    </span>
+    {!compact&&<span className="min-w-0 leading-tight">
+      <span className="block text-[13px] font-bold tracking-[.06em]">MUVENS OS</span>
+      <span className="block text-[11px] text-muted">Central da agência</span>
+    </span>}
+  </div>;
+
+  const nav=(compact:boolean)=><nav aria-label="Navegação principal"
+    className={'min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 [scrollbar-width:thin] '+
+      (compact?'space-y-2 px-2':'space-y-2 px-2.5')}>
+    {home&&<Link href={home.href} onClick={close} aria-current={isHome?'page':undefined}
+      title="Início" aria-label={compact?'Início':undefined}
+      className={linkStyle(isHome,compact)}>
+      <House aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8}/>
+      {!compact&&<span>Início</span>}
+    </Link>}
+    <div className={'my-3 border-t border-line/70 '+(compact?'mx-2':'mx-2.5')}/>
+
+    {groups.map(group=>{
+      const menuId='muvens-menu-'+group.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'-');
+      const IconComponent=GROUP_ICONS[group.name as keyof typeof GROUP_ICONS];
+      const active=group.items.some(isActive);
+      const open=expanded===group.name;
+      return <section key={group.name} aria-label={group.name} className="min-w-0">
+        {compact?
+          <button type="button" title={'Abrir '+group.name} aria-label={'Abrir '+group.name}
+            className={'mx-auto grid h-10 w-10 place-items-center rounded-xl transition-colors '+
+              (active?'bg-lime/20 text-fg':'text-muted hover:bg-subtle hover:text-fg')}
+            onClick={()=>{setExpanded(group.name);onToggle();}}>
+            <IconComponent className="h-[19px] w-[19px]" aria-hidden/>
+          </button>
+        :<>
+          <button type="button" aria-expanded={open} aria-controls={menuId}
+            onClick={()=>setExpanded(open?null:group.name)}
+            className={'flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors '+
+              (active?'text-fg':'text-muted hover:bg-subtle hover:text-fg')}>
+            <IconComponent className="h-[17px] w-[17px] shrink-0" aria-hidden/>
+            <span className="min-w-0 flex-1 truncate">{group.name}</span>
+            <ChevronDown className={'h-4 w-4 shrink-0 transition-transform '+(open?'rotate-180':'')} aria-hidden/>
+          </button>
+          {open&&<div id={menuId} className="mt-0.5 space-y-0.5 pl-2.5">
+            {group.items.map(item=>{
+              const selected=isActive(item);
+              return <div key={item.key}>
+                <div className="flex min-w-0 items-center gap-0.5">
+                  <Link href={item.href} onClick={()=>{close();if(item.key==='marketing')setShowMarketingLinks(true);}}
+                    aria-current={selected?'page':undefined} className={linkStyle(selected)+' min-w-0 flex-1'}>
+                    <Icon name={item.icon}/>
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  </Link>
+                  {item.key==='marketing'&&<button type="button" aria-label="Mostrar áreas de Marketing"
+                    aria-expanded={showMarketingLinks}
+                    onClick={()=>setShowMarketingLinks(value=>!value)}
+                    className="grid h-9 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-subtle">
+                    <ChevronRight className={'h-3.5 w-3.5 transition-transform '+(showMarketingLinks?'rotate-90':'')} aria-hidden/>
+                  </button>}
+                </div>
+                {item.key==='marketing'&&showMarketingLinks&&<Suspense fallback={null}>
+                  <MarketingLinks onNavigate={close}/>
+                </Suspense>}
+              </div>;
+            })}
+          </div>}
+        </>}
+      </section>;
+    })}
+    {!compact&&planned.length>0&&<section className="mt-5 border-t border-line/70 px-2 pt-3">
+      <button type="button" aria-expanded={showPlanned} onClick={()=>setShowPlanned(value=>!value)}
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[11px] text-muted hover:bg-subtle">
+        <span className="flex-1 text-left">Em breve</span>
+        <span className="rounded-full bg-subtle px-2 py-0.5 tabular-nums">{planned.length}</span>
+        <ChevronDown className={'h-3.5 w-3.5 transition-transform '+(showPlanned?'rotate-180':'')}/>
+      </button>
+      {showPlanned&&<div className="space-y-0.5">
+        {planned.map(item=><Link key={item.key} href={item.href} onClick={close}
+          className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] text-muted hover:bg-subtle hover:text-fg">
+          <Icon name={item.icon}/><span className="min-w-0 flex-1 truncate">{item.label}</span>
+          <span className="rounded-md bg-subtle px-1.5 py-0.5 text-[10px]">Em breve</span>
+        </Link>)}
+      </div>}
+    </section>}
+  </nav>;
+
+  const footer=(compact:boolean)=><div className={'shrink-0 border-t border-line/70 '+
+    (compact?'space-y-1 p-2':'p-3')}>
+    {settings&&<Link href={settings.href} onClick={close} aria-label={compact?'Configurações':undefined}
+      title="Configurações" className={linkStyle(isActive(settings),compact)}>
+      <Settings aria-hidden className="h-[18px] w-[18px]"/>
+      {!compact&&'Configurações'}
+    </Link>}
+    {!compact&&<div className="mt-3 flex items-center gap-2.5 rounded-xl bg-subtle/60 px-2.5 py-2">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-lime/40 bg-lime/10 text-xs font-bold text-fg">
+        {userName.trim().split(/\s+/).map(piece=>piece[0]).slice(0,2).join('').toUpperCase()}
+      </span>
+      <div className="min-w-0">
+        <div className="truncate text-[12px] font-semibold">{userName}</div>
+        <div className="truncate text-[11px] text-muted">{roleLabel}</div>
       </div>
-      <aside className={`fixed inset-y-0 left-0 z-20 hidden flex-col border-r border-line bg-surface transition-[width] lg:flex ${collapsed ? 'w-[68px]' : 'w-60'}`}>{brand(collapsed)}{nav(collapsed)}{footer(collapsed)}</aside>
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal>
-          <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface">
-            <button onClick={() => setOpen(false)} aria-label="Fechar menu" className="btn btn-sm absolute right-3 top-3"><X className="h-4 w-4" /></button>
-            {brand(false)}{nav(false)}{footer(false)}
-          </aside>
-        </div>
-      )}
-    </>
-  );
+    </div>}
+    <div className={'flex items-center gap-1 '+(compact?'flex-col':'mt-2')}>
+      <form action={signOut} className={compact?'':'flex-1'}>
+        <button type="submit" title="Sair" aria-label="Sair" className={'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs text-muted hover:bg-subtle hover:text-fg '+
+          (compact?'h-10 w-10':'w-full')}>
+          <LogOut className="h-4 w-4"/>{!compact&&'Sair'}
+        </button>
+      </form>
+      <button type="button" onClick={onToggle}
+        title={compact?'Expandir menu':'Recolher menu'}
+        aria-label={compact?'Expandir menu':'Recolher menu'}
+        className={'hidden items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-fg lg:flex '+
+          (compact?'h-10 w-10':'h-9 w-11')}>
+        {compact?<PanelLeftOpen className="h-4 w-4"/>:<PanelLeftClose className="h-4 w-4"/>}
+      </button>
+    </div>
+  </div>;
+
+  return <>
+    <div className="fixed inset-x-0 top-0 z-30 flex h-[55px] items-center justify-between border-b border-line bg-bg/95 px-4 backdrop-blur lg:hidden">
+      <button ref={mobileTrigger} type="button" onClick={()=>setMobileOpen(true)}
+        aria-label="Abrir menu" className="flex items-center gap-2 text-xs font-semibold tracking-wide">
+        <img src="/logo-muvens.svg" alt="" className="h-6 w-6 object-contain"/>
+        <span>MUVENS OS</span><Menu className="ml-1 h-4 w-4" aria-hidden/>
+      </button>
+      <button type="button" onClick={openSearch} aria-label="Buscar no sistema"
+        className="grid h-9 w-9 place-items-center rounded-lg border border-line">
+        <Search className="h-4 w-4"/>
+      </button>
+    </div>
+    <aside className={'fixed inset-y-0 left-0 z-20 hidden flex-col border-r border-line bg-surface transition-[width] lg:flex '+
+      (collapsed?'w-[68px]':'w-64')}>
+      {brand(collapsed)}{nav(collapsed)}{footer(collapsed)}
+    </aside>
+    {mobileOpen&&<div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu do MUVENS OS">
+      <button type="button" className="absolute inset-0 bg-black/60" aria-label="Fechar menu" onClick={close}/>
+      <aside className="absolute inset-y-0 left-0 flex w-[284px] max-w-[85vw] flex-col bg-surface shadow-2xl">
+        <button ref={closeButton} type="button" onClick={close} aria-label="Fechar menu"
+          className="absolute right-3 top-5 z-10 grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-subtle">
+          <X className="h-5 w-5"/>
+        </button>
+        {brand(false)}{nav(false)}{footer(false)}
+      </aside>
+    </div>}
+  </>;
 }

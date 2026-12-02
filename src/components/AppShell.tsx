@@ -14,7 +14,7 @@ export function AppShell({ items, userName, roleLabel, signOut, topBar, children
   return (
     <div className="min-h-screen">
       <Sidebar items={items} userName={userName} roleLabel={roleLabel} signOut={signOut} collapsed={collapsed} onToggle={toggle} />
-      <div className={`transition-[padding] ${collapsed ? 'lg:pl-[68px]' : 'lg:pl-60'}`}>
+      <div className={`transition-[padding] ${collapsed ? 'lg:pl-[68px]' : 'lg:pl-64'}`}>
         <div className={`${isHome ? 'hidden lg:flex' : 'flex'} items-center justify-end gap-2 px-4 pt-[4.5rem] sm:px-6 lg:px-10 lg:pt-5`}>{topBar}</div>
         <main className={`mx-auto max-w-[1400px] px-3 pb-[calc(100px+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:pb-20 ${isHome ? 'pt-[4.75rem] lg:pt-6' : 'pt-4 lg:pt-6'}`}>
           {children}
