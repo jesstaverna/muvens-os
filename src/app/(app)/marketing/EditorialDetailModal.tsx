@@ -12,6 +12,7 @@ import {listEditorialComments,postEditorialComment,type EditorialComment} from '
 import type {EditorialBoardCard} from './EditorialKanban';
 import {EditorialCommentThread} from './EditorialCommentThread';
 import {EditorialProductionLink, type ProductionData} from './EditorialProductionLink';
+import {EditorialOwnerPicker,type EditorialStaffMember} from './EditorialOwnerPicker';
 import {editorialScheduleHref} from '@/lib/editorial-navigation';
 
 type View='descricao'|'etapas'|'comentarios';
@@ -94,10 +95,12 @@ function Comments({activityId,enabled}:{activityId:string;enabled:boolean}){
 }
 
 export function EditorialDetailModal({
-  card,production,canEdit,saving,onMove,onClose,fullHref,
+  card,production,people,assignmentReady,canEdit,saving,onMove,onClose,fullHref,
 }:{
   card:EditorialBoardCard;
   production:ProductionData|null;
+  people:EditorialStaffMember[];
+  assignmentReady:boolean;
   canEdit:boolean;
   saving:boolean;
   onMove:(id:string,to:string)=>void;
@@ -205,6 +208,9 @@ export function EditorialDetailModal({
                 </select>:<p className="mt-2 text-sm font-medium">{editorialStatus(card.status).label}</p>}
                 <p className="mt-1 text-[11px] leading-5 text-muted">Alterar a etapa não agenda nem publica o conteúdo.</p>
               </div>
+              <EditorialOwnerPicker
+                activityId={card.id} ownerId={card.editorial_owner_id}
+                people={people} canEdit={canEdit} available={assignmentReady}/>
               {card.status==='entregue'&&<div className="flex items-start gap-2 rounded-xl bg-emerald-500/10 p-3 text-xs text-muted">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500"/>
                 Finalizado e entregue. Continua disponível no histórico.
