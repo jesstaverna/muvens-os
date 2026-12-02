@@ -39,6 +39,16 @@ export default async function TarefaPage({ params }: { params: Promise<{ id: str
     supabase.from('task_contacts').select('contact_id').eq('task_id', id),
   ]);
   const proj = one(t.projects) as { id: string; name: string; client_id: string; clients: { name: string } | { name: string }[] | null } | null;
+  // A tarefa acessa o briefing editorial vivo; não criamos uma cópia desatualizada.
+  // Marketing é restrito à administração pelo módulo e pelas políticas RLS.
+  const {data:editorial}=profile.role==='admin'
+    ?await supabase.from('marketing_activities')
+      .select('id,title,description,planned_on,status,format')
+      .eq('task_id',id).eq('kind','conteudo')
+      .eq('plan_id','faa64499-52e2-44fd-9688-83a06a34b23a')
+      .maybeSingle()
+    :{data:null};
+
   const myContacts = (contactsAll ?? []).filter((c) => c.client_id === proj?.client_id).sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.name.localeCompare(b.name));
   const picked = new Set((tcRows ?? []).map((r) => r.contact_id as string));
   const nameOf = new Map((people ?? []).map((p) => [p.id, personName(p)]));
@@ -93,6 +103,31 @@ export default async function TarefaPage({ params }: { params: Promise<{ id: str
                 <LockKeyhole className="h-3 w-3"/> Interno
               </span>}
             </div>
+            {editorial&&<div className="rounded-xl border border-lime/30 bg-lime/5 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+                  <Link2 className="h-4 w-4 text-lime" aria-hidden/>
+                  Briefing editorial vinculado
+                </h3>
+                <Link href={'/marketing?brand=muvens&tab=calendar&view=month&month='+
+                    (editorial.planned_on?.slice(0,7)??'')+'&selected='+editorial.id+'#editorial-detail'}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2">
+                  Abrir na Central de Marketing <ArrowRight className="h-3 w-3"/>
+                </Link>
+              </div>
+              <p className="mt-2 text-[11px] text-muted">
+                Publicação prevista: {dateBR(editorial.planned_on)} · Prazo de produção: {dateBR(t.due_on)}.
+                O conteúdo editorial é a fonte de verdade do briefing e não altera o prazo da tarefa.
+              </p>
+              <p className="mt-3 whitespace-pre-wrap break-words text-[13px] leading-6 [overflow-wrap:anywhere]">
+                {(editorial.description??'').slice(0,700)||'Briefing editorial ainda não informado.'}
+                {(editorial.description?.length??0)>700?'…':''}
+              </p>
+              {(editorial.description?.length??0)>700&&<details className="mt-3 border-t border-line pt-3">
+                <summary className="cursor-pointer text-[12px] font-semibold">Ler briefing editorial completo</summary>
+                <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-6 [overflow-wrap:anywhere]">{editorial.description}</p>
+              </details>}
+            </div>}
             {t.briefing
               ? <div className="text-[13px] leading-6">
                   <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{t.briefing.length>850 ? t.briefing.slice(0,850)+'…' : t.briefing}</p>
