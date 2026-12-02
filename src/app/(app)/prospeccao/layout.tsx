@@ -4,7 +4,7 @@ import type {ReactNode} from 'react';
  * Slot paralelo: o painel de prospecção permanece montado atrás do detalhe.
  * A navegação direta para /prospeccao/[id] continua usando a página completa.
  */
-export default function ProspecçãoLayout({
+export default function ProspeccaoLayout({
   children,modal
 }:{
   children:ReactNode;modal:ReactNode;
