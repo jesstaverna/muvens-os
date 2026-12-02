@@ -3,11 +3,12 @@ import {useMemo,useState,useTransition} from 'react';
 import {latestComparableRows,periodOptions,type SavedBatch} from '@/lib/market-history';
 import {saveMarketResearch} from './actions';
 import {MarketOverview} from './MarketOverview';
+import type {ReviewProspect} from './MarketNextActions';
 import {NICHES,REGIONS,summarizeProspects} from '@/lib/market-intelligence';
 const fmt=new Intl.NumberFormat('pt-BR');
 const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const display=(n:number|null,currency=false)=>n===null?'—':(currency?money:fmt).format(n);
-export function MarketWorkspace({summary,canRead,initialBatches,historyError,historyTotal}:{summary:ReturnType<typeof summarizeProspects>;canRead:boolean;initialBatches:SavedBatch[];historyError:boolean;historyTotal:number|null}){
+export function MarketWorkspace({summary,canRead,initialBatches,historyError,historyTotal,prospects}:{summary:ReturnType<typeof summarizeProspects>;canRead:boolean;initialBatches:SavedBatch[];historyError:boolean;historyTotal:number|null;prospects:ReviewProspect[]}){
   const [tab,setTab]=useState('visao');
   const [niche,setNiche]=useState<string>(NICHES[0].name);
   const [region,setRegion]=useState('Brasil');
@@ -31,7 +32,8 @@ export function MarketWorkspace({summary,canRead,initialBatches,historyError,his
   const ranked=useMemo(()=>latestComparableRows(batches,from,to,filterNiche,filterRegion,filterTerm),[batches,from,to,filterNiche,filterRegion,filterTerm]);
   const terms=[...new Set(batches.filter(b=>b.startMonth===from&&b.endMonth===to&&(!filterNiche||b.niche===filterNiche)&&(!filterRegion||b.region===filterRegion)).flatMap(b=>b.rows.map(r=>r.term)))].sort();
   const savedRegions=[...new Set(batches.map(b=>b.region))].sort();
-  const items=[{id:'visao',label:'Visão geral'},{id:'nichos',label:'Nichos e ofertas'},{id:'demanda',label:'Demanda e regiões'},{id:'historico',label:'Histórico'},{id:'radar',label:'Radar semanal'},...(canRead?[{id:'interno',label:'Dados da prospecção'}]:[])];
+  const items=[{id:'visao',label:'Visão geral'},{id:'demanda',label:'Pesquisar mercado'},{id:'historico',label:'Histórico'},{id:'radar',label:'Radar semanal'}];
+  const secondary=[{id:'nichos',label:'Nichos e ofertas'},...(canRead?[{id:'interno',label:'Dados da prospecção'}]:[])];
   function addBatch(){
     const location=region==='Outra região'?custom.trim():region;
     if(!location||!startMonth||!endMonth||!observedOn){setNotice('Informe região, período e data de coleta.');return;}
@@ -42,7 +44,8 @@ export function MarketWorkspace({summary,canRead,initialBatches,historyError,his
     <nav aria-label="Inteligência de mercado" className="mb-5 flex gap-2 overflow-x-auto border-b border-line">
       {items.map(t=><button key={t.id} type="button" aria-pressed={tab===t.id} onClick={()=>setTab(t.id)} className={'whitespace-nowrap rounded-t-xl border-b-2 px-4 py-3 text-sm '+(tab===t.id?'border-lime bg-lime/10 font-semibold text-fg':'border-transparent text-muted hover:bg-subtle')}>{t.label}</button>)}
     </nav>
-    {tab==='visao'&&<MarketOverview batches={batches} summary={summary} canRead={canRead} historyError={historyError} historyTotal={historyTotal} onResearch={()=>setTab('demanda')} onInternal={()=>setTab('interno')}/>}
+    <div className="mb-4 flex flex-wrap gap-2 items-center"><span className="text-xs text-muted">Explorar:</span>{secondary.map(t=><button key={t.id} type="button" aria-pressed={tab===t.id} className={'btn btn-sm '+(tab===t.id?'bg-lime/10 font-semibold':'')} onClick={()=>setTab(t.id)}>{t.label}</button>)}</div>
+    {tab==='visao'&&<MarketOverview batches={batches} summary={summary} canRead={canRead} historyError={historyError} historyTotal={historyTotal} prospects={prospects} onResearch={()=>setTab('demanda')} onInternal={()=>setTab('interno')}/>}
     {tab==='nichos'&&<>
       <p className="mb-4 text-sm text-muted">Hipóteses comerciais para validação, não um ranking medido de demanda.</p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -55,7 +58,7 @@ export function MarketWorkspace({summary,canRead,initialBatches,historyError,his
     </>}
     {tab==='demanda'&&<>
       <div className="card mb-5 space-y-4">
-        <h2 className="font-semibold">Adicionar pesquisa regional</h2>
+        <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">Adicionar pesquisa regional</h2><a href="https://ads.google.com/aw/keywordplanner/" target="_blank" rel="noreferrer" className="btn btn-sm">Abrir Planejador ↗</a></div>
         <p className="text-sm text-muted">Exporte ou copie os dados do Planejador de Palavras-chave. Não há conexão automática nesta versão. Os dados são salvos no histórico compartilhado com data de coleta, período e fonte.</p>
         <div className="grid gap-3 md:grid-cols-3">
           <label className="block text-sm">Nicho<select className="mt-1 w-full rounded-lg border border-line bg-surface p-2" value={niche} onChange={e=>setNiche(e.target.value)}>{NICHES.map(n=><option key={n.name}>{n.name}</option>)}</select></label>
@@ -63,7 +66,7 @@ export function MarketWorkspace({summary,canRead,initialBatches,historyError,his
           <label className="block text-sm">Mês inicial<input type="month" className="mt-1 w-full rounded-lg border border-line bg-surface p-2" value={startMonth} onChange={e=>setStartMonth(e.target.value)}/></label><label className="block text-sm">Mês final<input type="month" className="mt-1 w-full rounded-lg border border-line bg-surface p-2" value={endMonth} onChange={e=>setEndMonth(e.target.value)}/></label><label className="block text-sm">Data de coleta<input type="date" className="mt-1 w-full rounded-lg border border-line bg-surface p-2" value={observedOn} onChange={e=>setObservedOn(e.target.value)}/></label>
         </div>
         {region==='Outra região'&&<label className="block text-sm">Cidade/estado<input className="mt-1 w-full rounded-lg border border-line bg-surface p-2" value={custom} onChange={e=>setCustom(e.target.value)}/></label>}
-        <div className="rounded-lg bg-subtle p-3 text-sm"><p className="font-medium">Termos sugeridos</p><p className="mt-1 text-muted">{selected.terms.join(' · ')}</p>{canRead&&<a className="mt-2 inline-flex text-sm underline" href={'/prospeccao?tab=campanhas&'+new URLSearchParams({niche:niche==='Geral'?'':niche,city:region==='Outra região'?custom:region.includes('/')?region:'' ,service:selected.offer}).toString()}>Preparar busca de empresas →</a>}</div>
+        <div className="rounded-lg bg-subtle p-3 text-sm"><p className="font-medium">Termos sugeridos</p><p className="mt-1 text-muted">{selected.terms.join(' · ')}</p><button type="button" className="btn btn-sm mt-2" onClick={async()=>{try{await navigator.clipboard.writeText(selected.terms.join('\n'));setNotice('Palavras-chave copiadas. Cole no Planejador.');}catch{setNotice('Não foi possível copiar automaticamente. Selecione os termos e copie.');}}}>Copiar palavras-chave</button>{canRead&&<a className="mt-2 inline-flex text-sm underline" href={'/prospeccao?tab=campanhas&'+new URLSearchParams({niche:niche==='Geral'?'':niche,city:region==='Outra região'?custom:region.includes('/')?region:'' ,service:selected.offer}).toString()}>Preparar busca de empresas →</a>}</div>
         <label className="block text-sm">Cole os dados em cinco colunas (separadas por ponto e vírgula ou tabulação)<textarea className="mt-1 min-h-28 w-full rounded-lg border border-line bg-surface p-3 font-mono text-xs" value={raw} onChange={e=>setRaw(e.target.value)} placeholder="Palavra-chave;buscas mensais;concorrência;lance inferior;lance superior"/></label>
         <p className="text-xs text-muted">Lances de topo de página em BRL, não CPC realizado. Campos indisponíveis podem ficar vazios.</p>
         <button type="button" disabled={pending||historyError} className="btn btn-sm" onClick={addBatch}>{pending?'Salvando…':'Salvar pesquisa'}</button>{historyError&&<p className="text-sm text-warn">Histórico indisponível; verifique a migração e os acessos.</p>}
