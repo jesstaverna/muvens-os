@@ -12,7 +12,7 @@ describe('Projetos — navegação simplificada',()=>{
   });
   it('não perde cliente, projeto, período ou filtros ao mudar de aba',()=>{
     const href=projectViewHref('calendario',{
-      client:'aaa-111',project:'bbb-222',me:'1',
+      client:'aaa-111',project:'bbb-222',me:'1',assignee:'ccc-333',
       priority:'alta',status:'em_andamento',q:' Carrossel 2027 ',
       by:'pessoa',d:'30',
     });
@@ -21,6 +21,7 @@ describe('Projetos — navegação simplificada',()=>{
     expect(url.searchParams.get('client')).toBe('aaa-111');
     expect(url.searchParams.get('project')).toBe('bbb-222');
     expect(url.searchParams.get('me')).toBe('1');
+    expect(url.searchParams.get('assignee')).toBe('ccc-333');
     expect(url.searchParams.get('q')).toBe('Carrossel 2027');
     expect(url.searchParams.get('priority')).toBe('alta');
     expect(url.searchParams.get('status')).toBe('em_andamento');
