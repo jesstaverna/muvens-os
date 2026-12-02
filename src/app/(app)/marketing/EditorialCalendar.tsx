@@ -35,7 +35,8 @@ export async function EditorialCalendar({ supabase, brand, month, view, selected
     supabase.from('marketing_activities').select('id,editorial_owner_id')
       .eq('plan_id',planId).eq('kind','conteudo').not('planned_on','is',null),
     supabase.from('profiles').select('id,full_name')
-      .eq('active',true).in('role',['admin','comercial','designer','trafego']).order('full_name'),
+      .eq('active',true).is('client_id',null)
+      .in('role',['admin','comercial','designer','trafego']).order('full_name'),
   ]);
   const assignmentReady=!assignmentError;
   const assignedById=new Map((assignedRows??[]).map(item=>[item.id,item.editorial_owner_id]));
