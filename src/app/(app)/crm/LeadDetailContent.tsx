@@ -5,7 +5,13 @@ import { requireModule } from '@/lib/session';
 import { PageHeader, Field, Empty } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { LeadForm } from './LeadForm';
-import { addInteraction, addReminder, completeReminder, updateLead, deleteLead } from './actions';
+import {
+  addInteraction,addInteractionInline,addReminder,addReminderInline,
+  completeReminder,completeReminderInline,updateLead,updateLeadInline,deleteLead,
+  type InlineLeadActionResult
+} from './actions';
+import {ModalActionForm} from './ModalActionForm';
+import type {ReactNode} from 'react';
 import { dateTimeBR, money } from '@/lib/format';
 import { PROPOSAL_STATUS } from '@/lib/domain';
 import { AREAS, CONTATO, DECISOR, INVEST, PRAZO } from '@/lib/leads/qualify';
@@ -14,6 +20,20 @@ import { SERVICE_LABEL } from '@/lib/proposal-templates';
 import { FormOriginTag, formOrigin } from '@/components/FormOriginTag';
 import { creativeLabel } from '@/lib/leads/attribution';
 import { LinkButton } from '@/components/LinkButton';
+
+/** Server-side wrapper: traditional page redirects, modal stays in place. */
+function CRMForm({
+  embedded,action,inlineAction,children,className
+}:{
+  embedded:boolean;
+  action:(fd:FormData)=>Promise<void>;
+  inlineAction:(fd:FormData)=>Promise<InlineLeadActionResult>;
+  children:ReactNode;className?:string;
+}){
+  return embedded
+    ?<ModalActionForm action={inlineAction} className={className}>{children}</ModalActionForm>
+    :<form action={action} className={className}>{children}</form>;
+}
 
 const KIND: Record<string, string> = { nota: 'Nota', ligacao: 'Ligação', whatsapp: 'WhatsApp', email: 'E-mail', reuniao: 'Reunião', sistema: 'Sistema' };
 
@@ -52,7 +72,9 @@ export async function LeadDetailContent({
         </>} />}
       <div className="grid gap-6 xl:grid-cols-3">
         <div id="lead-details" className="card scroll-mt-4 xl:col-span-2"><h2 className="mb-5 text-base font-semibold">Dados do lead</h2>
-          <LeadForm action={updateLead.bind(null, id)} stages={stages ?? []} owners={owners ?? []} lead={lead} currentStage={st} submitLabel="Salvar alterações" /></div>
+          <LeadForm action={updateLead.bind(null, id)}
+            inlineAction={embedded?updateLeadInline.bind(null,id):undefined}
+            stages={stages ?? []} owners={owners ?? []} lead={lead} currentStage={st} submitLabel="Salvar alterações" /></div>
 
         <div className="space-y-6">
           <section id="lead-attribution" className="card scroll-mt-4"><h2 className="mb-3 text-base font-semibold">Origem e rastreamento</h2>
@@ -92,17 +114,24 @@ export async function LeadDetailContent({
           <section id="lead-reminders" className="card scroll-mt-4"><h2 className="mb-4 text-base font-semibold">Lembretes</h2>
             <ul className="mb-4 space-y-2">{rem?.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-2 text-sm"><span className={r.done_at ? 'text-muted line-through' : ''}>{r.title}<span className="block text-xs text-muted">{dateTimeBR(r.due_at)}</span></span>
-                {!r.done_at && <form action={completeReminder.bind(null, id, r.id)}><button className="btn btn-sm">Concluir</button></form>}</li>))}
+                {!r.done_at && <CRMForm embedded={embedded}
+                  action={completeReminder.bind(null,id,r.id)}
+                  inlineAction={completeReminderInline.bind(null,id,r.id)}>
+                  <button type="submit" className="btn btn-sm">Concluir</button>
+                </CRMForm>}</li>))}
               {!rem?.length && <li className="text-sm text-muted">Sem lembretes.</li>}</ul>
-            <form action={addReminder.bind(null, id)} className="space-y-3"><Field label="Título"><input name="title" required className="input" /></Field><Field label="Quando"><input type="datetime-local" name="due_at" required className="input" /></Field>
-              <SubmitButton className="btn btn-sm" pendingText="…">Criar lembrete</SubmitButton></form></section>
+            <CRMForm embedded={embedded} action={addReminder.bind(null,id)}
+              inlineAction={addReminderInline.bind(null,id)} className="space-y-3"><Field label="Título"><input name="title" required className="input" /></Field><Field label="Quando"><input type="datetime-local" name="due_at" required className="input" /></Field>
+              <SubmitButton className="btn btn-sm" pendingText="…">Criar lembrete</SubmitButton></CRMForm></section>
         </div>
 
         <section id="lead-history" className="card scroll-mt-4 xl:col-span-3"><h2 className="mb-5 text-base font-semibold">Histórico de contato</h2>
-          <form action={addInteraction.bind(null, id)} className="mb-6 grid gap-3 sm:grid-cols-[10rem_1fr_auto]">
+          <CRMForm embedded={embedded} action={addInteraction.bind(null,id)}
+            inlineAction={addInteractionInline.bind(null,id)}
+            className="mb-6 grid gap-3 sm:grid-cols-[10rem_1fr_auto]">
             <select name="kind" className="input" aria-label="Tipo">{Object.entries(KIND).filter(([k]) => k !== 'sistema').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             <input name="content" required placeholder="O que aconteceu neste contato?" className="input" aria-label="Conteúdo" />
-            <SubmitButton pendingText="…">Registrar</SubmitButton></form>
+            <SubmitButton pendingText="…">Registrar</SubmitButton></CRMForm>
           {inter?.length ? <ol className="space-y-4 border-l border-line pl-5">{inter.map((i) => {
             const p = Array.isArray(i.profiles) ? i.profiles[0] : i.profiles;
             return <li key={i.id} className="relative text-sm"><span className="absolute -left-[25px] top-1.5 h-2 w-2 rounded-full bg-lime ring-2 ring-bg" />
