@@ -2,12 +2,13 @@
 import {useMemo,useState,useTransition} from 'react';
 import {latestComparableRows,periodOptions,type SavedBatch} from '@/lib/market-history';
 import {saveMarketResearch} from './actions';
+import {MarketOverview} from './MarketOverview';
 import {NICHES,REGIONS,summarizeProspects} from '@/lib/market-intelligence';
 const fmt=new Intl.NumberFormat('pt-BR');
 const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const display=(n:number|null,currency=false)=>n===null?'—':(currency?money:fmt).format(n);
 export function MarketWorkspace({summary,canRead,initialBatches,historyError,historyTotal}:{summary:ReturnType<typeof summarizeProspects>;canRead:boolean;initialBatches:SavedBatch[];historyError:boolean;historyTotal:number|null}){
-  const [tab,setTab]=useState('nichos');
+  const [tab,setTab]=useState('visao');
   const [niche,setNiche]=useState<string>(NICHES[0].name);
   const [region,setRegion]=useState('Brasil');
   const [custom,setCustom]=useState('');
@@ -30,7 +31,7 @@ export function MarketWorkspace({summary,canRead,initialBatches,historyError,his
   const ranked=useMemo(()=>latestComparableRows(batches,from,to,filterNiche,filterRegion,filterTerm),[batches,from,to,filterNiche,filterRegion,filterTerm]);
   const terms=[...new Set(batches.filter(b=>b.startMonth===from&&b.endMonth===to&&(!filterNiche||b.niche===filterNiche)&&(!filterRegion||b.region===filterRegion)).flatMap(b=>b.rows.map(r=>r.term)))].sort();
   const savedRegions=[...new Set(batches.map(b=>b.region))].sort();
-  const items=[{id:'nichos',label:'Nichos e ofertas'},{id:'demanda',label:'Demanda e regiões'},{id:'historico',label:'Histórico'},{id:'radar',label:'Radar semanal'},...(canRead?[{id:'interno',label:'Dados da prospecção'}]:[])];
+  const items=[{id:'visao',label:'Visão geral'},{id:'nichos',label:'Nichos e ofertas'},{id:'demanda',label:'Demanda e regiões'},{id:'historico',label:'Histórico'},{id:'radar',label:'Radar semanal'},...(canRead?[{id:'interno',label:'Dados da prospecção'}]:[])];
   function addBatch(){
     const location=region==='Outra região'?custom.trim():region;
     if(!location||!startMonth||!endMonth||!observedOn){setNotice('Informe região, período e data de coleta.');return;}
@@ -39,8 +40,9 @@ export function MarketWorkspace({summary,canRead,initialBatches,historyError,his
   }
   return <>
     <nav aria-label="Inteligência de mercado" className="mb-5 flex gap-2 overflow-x-auto border-b border-line">
-      {items.map(t=><button key={t.id} type="button" aria-pressed={tab===t.id} onClick={()=>setTab(t.id)} className={'whitespace-nowrap border-b-2 px-4 py-3 text-sm '+(tab===t.id?'border-lime font-semibold text-fg':'border-transparent text-muted')}>{t.label}</button>)}
+      {items.map(t=><button key={t.id} type="button" aria-pressed={tab===t.id} onClick={()=>setTab(t.id)} className={'whitespace-nowrap rounded-t-xl border-b-2 px-4 py-3 text-sm '+(tab===t.id?'border-lime bg-lime/10 font-semibold text-fg':'border-transparent text-muted hover:bg-subtle')}>{t.label}</button>)}
     </nav>
+    {tab==='visao'&&<MarketOverview batches={batches} summary={summary} canRead={canRead} historyError={historyError} historyTotal={historyTotal} onResearch={()=>setTab('demanda')} onInternal={()=>setTab('interno')}/>}
     {tab==='nichos'&&<>
       <p className="mb-4 text-sm text-muted">Hipóteses comerciais para validação, não um ranking medido de demanda.</p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
