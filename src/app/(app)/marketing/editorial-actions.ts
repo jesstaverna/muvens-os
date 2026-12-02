@@ -74,3 +74,30 @@ export async function toggleEditorialCheck(id:string,index:number,label:string,c
   revalidatePath('/marketing');
   return {ok:true};
 }
+
+
+/**
+ * Atualiza uma etapa por arrastar/soltar ou seletor acessível do Kanban.
+ * Não dispara agendamento, publicação ou mudanças em mídia/briefing.
+ */
+export async function moveEditorialCard(id:string,from:string,to:string):
+  Promise<{ok:boolean;message?:string}> {
+  const {supabase,profile}=await requireModule('marketing');
+  if(profile.role!=='admin')return {ok:false,message:'Somente a administração pode mover conteúdos.'};
+  if(!z.string().uuid().safeParse(id).success)return {ok:false,message:'Conteúdo inválido.'};
+  const valid=(s:string)=>EDITORIAL_STATES.some(stage=>stage.value===s);
+  if(!valid(from)||!valid(to))return {ok:false,message:'Etapa inválida.'};
+  if(from===to)return {ok:true};
+  const {data,error}=await supabase.from('marketing_activities')
+    .update({status:to})
+    .eq('id',id)
+    .eq('plan_id',EDITORIAL_PLAN_IDS.muvens)
+    .eq('kind','conteudo')
+    .eq('status',from)
+    .select('id')
+    .maybeSingle();
+  if(error)return {ok:false,message:'Não foi possível salvar a mudança. Tente novamente.'};
+  if(!data)return {ok:false,message:'Esse conteúdo foi alterado em outra sessão. Atualize o quadro.'};
+  revalidatePath('/marketing');
+  return {ok:true};
+}
