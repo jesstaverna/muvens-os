@@ -35,7 +35,9 @@ export async function updateTaskFromCard(
   if(!hasQuickTaskChanges(old.data,changed.data))
     return {ok:true,message:'Nenhuma alteração necessária.'};
 
-  if(changed.data.assignee_id){
+  // Ao alterar apenas prazo/prioridade, preserve o responsável histórico mesmo se inativo.
+  // Valide integrante ativo somente ao ATRIBUIR uma nova pessoa.
+  if(changed.data.assignee_id&&changed.data.assignee_id!==old.data.assignee_id){
     const {data:person,error}=await supabase.from('profiles').select('id')
       .eq('id',changed.data.assignee_id)
       .eq('active',true).is('client_id',null).in('role',staffRoles)
