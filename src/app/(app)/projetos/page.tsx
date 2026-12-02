@@ -18,7 +18,7 @@ import { dateBR, money } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
 
 export const metadata = { title: 'Projetos e Tarefas' };
-type SP = { by?: string; d?: string; view?: string; client?: string; project?: string; me?: string; m?: string; q?: string; status?: string; priority?: string };
+type SP = { by?: string; d?: string; view?: string; client?: string; project?: string; me?: string; m?: string; q?: string; status?: string; priority?: string; assignee?: string };
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
 
 export default async function Projetos({ searchParams }: { searchParams: Promise<SP> }) {
@@ -30,16 +30,17 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
   const q = normalizeTaskSearch(sp.q);
   const status = sp.status && sp.status !== 'cancelada' && Object.hasOwn(TASK_STATUS,sp.status) ? sp.status : '';
   const priority = sp.priority && Object.hasOwn(PRIORITY,sp.priority) ? sp.priority : '';
-  const hasFilters = Boolean(q || sp.client || sp.project || sp.me || status || priority);
+  const hasFilters = Boolean(q || sp.client || sp.project || sp.me || sp.assignee || status || priority);
   const advanced = ADVANCED_PROJECT_VIEWS.filter(item=>views.includes(item.key));
   const advancedActive = advanced.find(item=>item.key===view);
   const today = todayBR();
   const canWrite = ['admin', 'comercial', 'designer', 'trafego'].includes(profile.role);
   const canPlan = profile.role === 'admin' || profile.role === 'comercial';
 
-  const [{ data: clients }, { data: projects }] = await Promise.all([
+  const [{ data: clients }, { data: projects }, { data: staff }] = await Promise.all([
     supabase.from('clients').select('id, name').order('name'),
     supabase.from('projects').select('id, name, status, due_on, client_id, clients(name), owner:profiles!projects_owner_id_fkey(full_name, email)').order('created_at', { ascending: false }),
+    supabase.from('profiles').select('id, full_name, email').eq('active',true).in('role',['admin','comercial','designer','trafego']).order('full_name'),
   ]);
 
   let tq = supabase.from('tasks').select('id, title, status, priority, due_on, starts_on, review_due_on, changes_due_on, area, origin, out_of_scope, task_number, project_id, assignee_id, assignee:profiles!tasks_assignee_id_fkey(full_name, email), co:task_assignees(who:profiles(full_name, email)), tc:task_contacts(c:client_contacts(name, role_title)), projects!inner(name, client_id, clients(name))').neq('status', 'cancelada').order('due_on', { ascending: true, nullsFirst: false }).limit(1000);
@@ -48,7 +49,12 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
   if(priority) tq=tq.eq('priority',priority);
   if(q) tq=tq.ilike('title','%'+q.replace(/[%_\\]/g,'')+'%');
   if (sp.client && /^[0-9a-f-]{36}$/.test(sp.client)) tq = tq.eq('projects.client_id', sp.client);
-  if (sp.me) { const { data: co } = await supabase.from('task_assignees').select('task_id').eq('user_id', profile.id); const ids = (co ?? []).map((c) => c.task_id); tq = ids.length ? tq.or(`assignee_id.eq.${profile.id},id.in.(${ids.join(',')})`) : tq.eq('assignee_id', profile.id); }
+  const assigneeFilter = sp.me ? profile.id : (sp.assignee??'');
+  if (assigneeFilter && /^[0-9a-f-]{36}$/.test(assigneeFilter)) {
+    const {data:co}=await supabase.from('task_assignees').select('task_id').eq('user_id',assigneeFilter);
+    const ids=(co??[]).map(row=>row.task_id);
+    tq=ids.length?tq.or(`assignee_id.eq.${assigneeFilter},id.in.(${ids.join(',')})`):tq.eq('assignee_id',assigneeFilter);
+  }
   const { data: tasksRaw } = view === 'projetos' || view === 'entregaveis' || view === 'rentabilidade' || view === 'avisos' || view === 'metricas' || view === 'pessoas' ? { data: [] as never[] } : await tq;
 
   const { data: waits } = (tasksRaw ?? []).length ? await supabase.from('task_client_wait').select('task_id, client_wait_days').in('task_id', (tasksRaw ?? []).map((t: any) => t.id)) : { data: [] as { task_id: string; client_wait_days: number }[] };
@@ -76,7 +82,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
             {item.label}
           </Link>)}
         </nav>
-        <details className="group relative" open={advancedActive?true:undefined}>
+        <details className="group relative">
           <summary className={'flex min-w-0 cursor-pointer list-none items-center gap-2 rounded-xl border px-3 py-2.5 text-[12px] font-semibold transition-colors '+
             (advancedActive?'border-lime/50 bg-lime/10 text-fg':'border-line text-muted hover:bg-subtle hover:text-fg')}>
             {advancedActive?advancedActive.label:'Mais visualizações'}
@@ -113,6 +119,10 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
                 <option value="">Todos os projetos</option>
                 {projects?.filter(p=>!sp.client||p.client_id===sp.client).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
+              <select name="assignee" defaultValue={sp.assignee??''} className="input min-w-[150px] flex-[1_1_170px] !py-2.5 !text-[13px]" aria-label="Filtrar responsável">
+                <option value="">Qualquer responsável</option>
+                {staff?.map(p=><option key={p.id} value={p.id}>{personName(p)}</option>)}
+              </select>
               <button className="btn btn-primary !py-2.5 !text-xs">Aplicar</button>
               {hasFilters&&<Link href={projectViewHref(view,{})} className="inline-flex items-center px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">
                 Limpar filtros
@@ -120,7 +130,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
               <label className="flex items-center gap-2 text-xs text-muted">
-                <input type="checkbox" name="me" value="1" defaultChecked={!!sp.me}/> Só minhas tarefas
+                <input type="checkbox" name="me" value="1" defaultChecked={!!sp.me}/> Só minhas tarefas <span className="sr-only">(substitui o filtro de responsável)</span>
               </label>
               <details className="group w-full sm:w-auto" open={(status||priority)?true:undefined}>
                 <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-muted hover:bg-subtle hover:text-fg">
