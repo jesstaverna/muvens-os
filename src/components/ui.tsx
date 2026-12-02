@@ -63,7 +63,7 @@ export function Tabs({ items, current }: { items: { key: string; label: string; 
         return <Link key={t.key} href={t.href} aria-current={active?'page':undefined}
           className={'inline-flex shrink-0 items-center gap-2 rounded-t-xl border-b-2 px-3.5 py-2.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime sm:px-4 '+
             (active?'border-lime bg-lime/10 font-semibold text-fg':'border-transparent text-muted hover:bg-subtle hover:text-fg')}>
-          {I&&<I aria-hidden className="h-4 w-4" {...ICON_PROPS}/>}
+          {I&&<I className="h-4 w-4" {...ICON_PROPS}/>}
           {t.label}
         </Link>;
       })}
