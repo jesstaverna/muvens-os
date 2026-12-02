@@ -1,0 +1,13 @@
+import Link from 'next/link';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {batchSchema,type SavedBatch} from '@/lib/market-history';
+import {demandPeriods,demandRadar} from '@/lib/market-demand-radar';
+export async function MarketDemandCards({supabase}:{supabase:SupabaseClient}){
+ const h=await supabase.from('market_research_batches').select('id,niche,region,start_month,end_month,observed_on,keywords,created_at').order('observed_on',{ascending:false}).order('created_at',{ascending:false}).limit(100);
+ const batches:SavedBatch[]=[];
+ for(const r of h.data??[]){const p=batchSchema.safeParse({niche:r.niche,region:r.region,startMonth:r.start_month.slice(0,7),endMonth:r.end_month.slice(0,7),observedOn:r.observed_on,rows:r.keywords});if(p.success)batches.push({...p.data,id:r.id,createdAt:r.created_at});}
+ const period=demandPeriods(batches)[0]??'', [start,end]=period.split('|');
+ const seen=new Set<string>();const rows=demandRadar(batches,start,end,'city').filter(r=>{const k=JSON.stringify([r.niche,r.region]);if(seen.has(k)||!r.volume||r.niche==='Geral')return false;seen.add(k);return true;}).slice(0,6);
+ return <section className="border-t border-line pt-4 space-y-3"><div className="flex items-center justify-between gap-2"><div><h3 className="font-semibold">Sinais de demanda pesquisados</h3><p className="text-xs text-muted">Maior volume por termo individual em cada nicho e município no período {period?period.replace('|',' – '):'disponível'}; não representa a procura total do segmento.</p></div><Link href="/inteligencia-mercado" className="btn btn-sm">Ver ranking</Link></div>
+ {h.error?<p className="text-sm text-warn">Histórico indisponível.</p>:!rows.length?<p className="text-sm text-muted">Nenhuma pesquisa municipal com volume registrado. Importe dados reais na Inteligência de Mercado para liberar recomendações por demanda.</p>:<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{rows.map(r=><article key={JSON.stringify([r.niche,r.region])} className="rounded-xl border border-line p-3 space-y-2"><div className="flex justify-between gap-2"><div><h4 className="font-medium">{r.niche}</h4><p className="text-xs text-muted">{r.region}</p></div><span className="text-sm font-semibold">{r.volume?.toLocaleString('pt-BR')}/mês</span></div><p className="text-xs text-muted">{r.term} · {r.competition} · coleta {r.observedOn}</p><p className="text-sm">{r.offer}</p><Link href={'/prospeccao?tab=campanhas&'+new URLSearchParams({niche:r.niche,city:r.region,service:r.offer})} className="btn btn-sm">Preparar busca →</Link></article>)}</div>}</section>;
+}
