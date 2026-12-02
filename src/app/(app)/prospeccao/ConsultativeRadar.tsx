@@ -7,6 +7,7 @@ import {highScore,MIN_VISIBLE_PROSPECT_SCORE} from '@/lib/prospecting/high-score
 import { dateTimeBR } from '@/lib/format';
 import { ACTION, type Qualification } from '@/lib/prospecting/qualification';
 import {todayBR,PROSPECT_STATUS} from '@/lib/domain';
+import {PriorityNiches} from './PriorityNiches';
 export type RadarFilters={city:string;niche:string;status:string};
 const campaign=(p:RadarRow)=>Array.isArray(p.prospect_campaigns)?p.prospect_campaigns[0]:p.prospect_campaigns;
 export async function ConsultativeRadar({supabase,sendingEnabled,filters={city:'',niche:'',status:''}}:{
@@ -129,6 +130,7 @@ export async function ConsultativeRadar({supabase,sendingEnabled,filters={city:'
        </div>
      </Link>)}</div>}
  </section>
+ <PriorityNiches city={city||undefined}/>
  <section className="card"><h3 className="font-semibold mb-1">Próximas ações para revisar</h3><p className="text-xs text-muted mb-3">Datas registradas manualmente; nenhum contato é enviado.</p>{unsafe?<p className="text-sm text-warn">Não foi possível confirmar as qualificações e bloqueios.</p>:!due.length?<p className="text-sm text-muted">Nenhuma ação vencida ou para hoje nos registros consultados.</p>:<ul className="divide-y divide-line">{due.slice(0,20).map(p=><li key={p.id} className="flex justify-between gap-3 py-2 text-sm"><Link className="underline" href={prospectModalHref(p.id,'radar')} scroll={false}>{p.name}</Link><span>{ACTION[qmap.get(p.id)!.next_action]} · {qmap.get(p.id)!.next_date?.split("-").reverse().join("/")}{qmap.get(p.id)!.interest==='not_now'?' · Confirmar se é oportuno retomar':''}</span></li>)}</ul>}</section>
  <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
    <span>O Kanban reúne todas as empresas com nota acima de 60, inclusive as já contatadas.</span>
