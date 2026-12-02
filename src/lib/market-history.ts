@@ -7,7 +7,7 @@ export const batchSchema=z.object({niche:z.string().refine(v=>NICHES.some(n=>n.n
  if(new Set(v.rows.map(r=>normalize(r.term))).size!==v.rows.length)ctx.addIssue({code:'custom',path:['rows'],message:'Palavras-chave duplicadas.'});
 });
 export type BatchInput=z.output<typeof batchSchema>;
-export type SavedBatch=BatchInput&{id:string;createdAt:string};
+export type SavedBatch=BatchInput&{id:string;createdAt:string;source?:'manual'|'google_ads_api'};
 const normalize=(s:string)=>s.trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
 export function canonicalBatch(b:BatchInput){return JSON.stringify({niche:b.niche,region:normalize(b.region),startMonth:b.startMonth,endMonth:b.endMonth,observedOn:b.observedOn,rows:b.rows.map(r=>({...r,term:normalize(r.term),competition:normalize(r.competition)})).sort((a,b)=>a.term.localeCompare(b.term,'pt-BR'))});}
 export function latestComparableRows(batches:SavedBatch[],startMonth:string,endMonth:string,niche:string,region:string,term:string){
