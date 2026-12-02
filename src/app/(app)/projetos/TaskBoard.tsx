@@ -171,10 +171,14 @@ export function TaskBoard({tasks,people,canWrite,grouping,links,metrics}:{
   const scrollArea=useRef<HTMLDivElement|null>(null);
   const byPerson=grouping==='person';
 
+  const taskById=new Map(tasks.map(task=>[task.id,task]));
   const columns:Column[]=byPerson
     ?personColumns(tasks,people).map(group=>({
       key:group.key,label:group.label,person:group.personId,
-      items:tasks.filter(task=>group.taskIds.includes(task.id))
+      items:group.taskIds.flatMap(id=>{
+        const task=taskById.get(id);
+        return task?[task]:[];
+      })
     }))
     :STAGES.map(([key,label])=>({
       key,label,isDelivered:key==='entregue',items:tasks.filter(task=>task.status===key)
