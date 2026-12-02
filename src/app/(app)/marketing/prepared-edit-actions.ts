@@ -43,6 +43,9 @@ export async function updatePreparedPublication(id:string,formData:FormData){
     .eq('state','prepared').eq('updated_at',row.updated_at)
     .is('armed_at',null).is('claimed_at',null)
     .is('container_id',null).is('published_media_id',null)
+    // Carrosséis podem receber contêineres individuais antes da transição de estado.
+    // A condição no UPDATE impede edição em corrida com esse processamento.
+    .eq('child_container_ids','{}')
     .select('id').maybeSingle();
   if(writeError)flash(back,'err','Não foi possível salvar a edição. Confira a modalidade e a data.');
   if(!updated)flash(back,'err','A preparação mudou em outra sessão. Recarregue a fila antes de editar.');
