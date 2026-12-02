@@ -86,7 +86,7 @@ function TaskCard({
       event.dataTransfer.effectAllowed='move';
     }}
     className={'group relative overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition-[border-color,box-shadow] hover:border-lime/40 hover:shadow-md '+
-      (canWrite&&grouping==='status'&&!isDelivered?'cursor-grab active:cursor-grabbing':'')}>
+      (canWrite&&!pending&&!editing&&grouping==='status'&&!isDelivered?'cursor-grab active:cursor-grabbing':'')}>
     <div className={'absolute inset-x-0 top-0 h-[3px] '+(priorityColors[task.priority]??'bg-line')}/>
     <div className="space-y-2.5 px-3.5 pb-3 pt-4">
       <div className="flex flex-wrap items-start justify-between gap-1.5">
@@ -169,7 +169,7 @@ function TaskCard({
         aria-label={'Editar rapidamente '+task.title}>
         <Pencil className="h-3 w-3" aria-hidden/> Editar responsável, prazo e prioridade
       </button>}
-      {canWrite&&grouping==='status'&&!isDelivered&&<details className="border-t border-line/50 pt-2">
+      {canWrite&&!pending&&!editing&&grouping==='status'&&!isDelivered&&<details className="border-t border-line/50 pt-2">
         <summary className="flex cursor-pointer list-none items-center justify-between rounded-md text-[10px] font-medium text-muted hover:text-fg">
           Mover para outra etapa <ArrowRight className="h-3 w-3" aria-hidden/>
         </summary>
