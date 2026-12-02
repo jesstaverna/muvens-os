@@ -16,6 +16,21 @@ const safeUrl = (v: unknown, originOnly = false) => {
     return originOnly ? u.origin : u.origin + u.pathname;
   } catch { return ''; }
 };
+// Preserve only explicit public profile identifiers in Google Maps links.
+function safeProfileUrl(raw: string) {
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+    if (!/^https?:$/.test(u.protocol) || u.username || u.password) return '';
+    const result = new URL(u.origin + u.pathname);
+    if (/(^|\.)google\.(com|com\.br)$/i.test(u.hostname)) {
+      for (const key of ['cid','ludocid','place_id','query_place_id','ftid']) {
+        const value = u.searchParams.get(key);
+        if (value && /^[A-Za-z0-9_:.\-]{1,160}$/.test(value)) result.searchParams.set(key, value);
+      }
+    }
+    return result.toString().slice(0,500);
+  } catch { return ''; }
+}
 export function isGmnRequest(b: Record<string, unknown>) {
   return b.form_name === GMN_FORM || b.origem === GMN_FORM;
 }
@@ -28,7 +43,7 @@ export function parseGmnRequest(b: Record<string, unknown>, origin: string):
     return {ok:false,error:'Confira empresa, segmento, cidade e situação do perfil.'};
   }
   const site = clean(b.site,200);
-  const profile = site ? safeUrl(/^https?:\/\//i.test(site) ? site : 'https://' + site) : '';
+  const profile = site ? safeProfileUrl(site) : '';
   if (site && !profile) return {ok:false,error:'Informe um link válido do perfil.'};
   const advertising = b.consent_advertising === true;
   const a: Record<string,string> = {};
