@@ -19,14 +19,14 @@ export const ADVANCED_PROJECT_VIEWS: ReadonlyArray<{key: ProjectView; label: str
 ];
 
 export type ProjectFilters = {
-  client?:string; project?:string; me?:string; priority?:string;
+  client?:string; project?:string; me?:string; assignee?:string; priority?:string;
   status?:string; q?:string; by?:string; d?:string;
 };
 
 /** Mantém filtros aplicados ao trocar de visualização. */
 export function projectViewHref(view: ProjectView, filters: ProjectFilters) {
   const params = new URLSearchParams({view});
-  for(const key of ['client','project','me','priority','status','q','by','d'] as const) {
+  for(const key of ['client','project','me','assignee','priority','status','q','by','d'] as const) {
     const value = filters[key];
     if(value && (key!=='q'||value.trim())) params.set(key,key==='q'?value.trim():value);
   }
