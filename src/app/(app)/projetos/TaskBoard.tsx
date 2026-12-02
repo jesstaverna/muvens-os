@@ -5,7 +5,7 @@ import {useRouter} from 'next/navigation';
 import {useEffect,useRef,useState,useTransition} from 'react';
 import type {DragEvent} from 'react';
 import {
-  CalendarDays,ChevronLeft,ChevronRight,Columns3,Flag,GripVertical,
+  CalendarDays,ChevronLeft,ChevronRight,Columns3,Flag,
   Layers3,UserRound,UsersRound,AlertCircle,ArrowRight
 } from 'lucide-react';
 import {taskCode} from '@/lib/projects/task-label';
@@ -152,7 +152,6 @@ export function TaskBoard({tasks,people,canWrite,grouping,links}:{
     (byPerson?column.key==='unassigned':['a_fazer','em_andamento'].includes(column.key)));
   const overdue=tasks.filter(task=>task.late&&task.status!=='entregue').length;
   const unassigned=tasks.filter(task=>!task.assignee_id).length;
-  const viewport=scrollArea.current;
 
   function syncScroll(){
     const el=scrollArea.current;
@@ -224,12 +223,12 @@ export function TaskBoard({tasks,people,canWrite,grouping,links}:{
           {showEmpty?'Ocultar vazias':'Mostrar todas'}
         </button>
         <button type="button" aria-label="Colunas anteriores" disabled={!left}
-          onClick={()=>viewport?.scrollBy({left:-310,behavior:'smooth'})}
+          onClick={()=>scrollArea.current?.scrollBy({left:-310,behavior:'smooth'})}
           className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:opacity-30">
           <ChevronLeft className="h-4 w-4" aria-hidden/>
         </button>
         <button type="button" aria-label="Próximas colunas" disabled={!right}
-          onClick={()=>viewport?.scrollBy({left:310,behavior:'smooth'})}
+          onClick={()=>scrollArea.current?.scrollBy({left:310,behavior:'smooth'})}
           className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:opacity-30">
           <ChevronRight className="h-4 w-4" aria-hidden/>
         </button>
