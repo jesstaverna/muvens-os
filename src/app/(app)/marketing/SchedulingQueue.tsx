@@ -79,7 +79,7 @@ export async function SchedulingQueue({brand}:{brand:InstagramBrand}) {
           <p className="mt-3 text-sm text-muted">Anexe as mídias exigidas pelo formato antes de preparar. <Link className="underline" href={'/marketing/midias/'+a.id}>Abrir mídias</Link></p>
           :<form action={preparePublication.bind(null,a.id)} className="mt-4 space-y-3">
             <PublicationMediaSelection kind={a.kind} files={a.images}/>
-            <PublicationMode date={a.planned_on??''} time={a.description?.match(/Horário Brasília:\\s*(\\d{2}:\\d{2})/)?.[1]??''}/>
+            <PublicationMode date={a.planned_on??''} time={a.description?.match(/Horário Brasília:\s*(\d{2}:\d{2})/)?.[1]??''}/>
             <Field label="Legenda final">
               <textarea name="caption" required maxLength={2200} rows={5} className="input"
                 defaultValue={caption} placeholder="Revise a legenda final que será publicada no Instagram."/>
