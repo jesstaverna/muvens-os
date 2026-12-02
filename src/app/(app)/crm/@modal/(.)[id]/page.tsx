@@ -1,6 +1,6 @@
 import {notFound} from 'next/navigation';
 import {requireModule} from '@/lib/session';
-import {LeadDetailContent} from '../../[id]/page';
+import {LeadDetailContent} from '../../LeadDetailContent';
 import {LeadDetailOverlay} from '../../LeadDetailOverlay';
 import {leadNeighbors,leadView,type LeadModalFilters} from '@/lib/leads/modal-navigation';
 
