@@ -6,6 +6,7 @@ import type { InstagramBrand } from '@/lib/instagram/connection';
 import { EDITORIAL_PLAN_IDS, EDITORIAL_STATES, editorialStatus } from '@/lib/editorial';
 import { saveEditorial } from './editorial-actions';
 import { EditorialKanban } from './EditorialKanban';
+import type { ProductionData } from './EditorialProductionLink';
 import { Field } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { EditorialBriefingTabs, EditorialProgress } from './EditorialBriefingTabs';
@@ -13,7 +14,7 @@ import { EditorialBriefingTabs, EditorialProgress } from './EditorialBriefingTab
 // Explicit existing plan mapping prevents internal plans from leaking between brands.
 // Future multi-plan support should use a persisted brand_id relation and RLS.
 const plans: Partial<Record<InstagramBrand, string>> = EDITORIAL_PLAN_IDS;
-type Activity = { id: string; title: string; channel: string | null; format: string | null; status: string; planned_on: string | null; description: string | null; cta: string | null; destination_url: string | null };
+type Activity = { id: string; title: string; channel: string | null; format: string | null; status: string; planned_on: string | null; description: string | null; cta: string | null; destination_url: string | null; task_id: string | null };
 
 function monthLabel(key: string) {
   return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(key + '-01T12:00:00Z'));
@@ -26,7 +27,7 @@ export async function EditorialCalendar({ supabase, brand, month, view, selected
   if (!planId) return <section className="card"><h3 className="font-semibold">Nenhum planejamento vinculado</h3><p className="mt-2 text-sm text-muted">A Guria do Design ainda não possui um plano vinculado a este calendário. Os conteúdos da Muvens não serão exibidos aqui.</p></section>;
   const { data: plan, error: planError } = await supabase.from('marketing_plans').select('id,title').eq('id', planId).eq('scope', 'interno').is('client_id', null).maybeSingle();
   if (planError || !plan) return <section className="card text-sm text-muted">Não foi possível acessar o planejamento vinculado neste ambiente.</section>;
-  const { data, error } = await supabase.from('marketing_activities').select('id,title,channel,format,status,planned_on,description,cta,destination_url').eq('plan_id', planId).eq('kind', 'conteudo').not('planned_on', 'is', null).order('planned_on').order('id');
+  const { data, error } = await supabase.from('marketing_activities').select('id,title,channel,format,status,planned_on,description,cta,destination_url,task_id').eq('plan_id', planId).eq('kind', 'conteudo').not('planned_on', 'is', null).order('planned_on').order('id');
   if (error) return <section className="card text-sm text-muted">Não foi possível carregar os conteúdos.</section>;
   const activities = (data ?? []) as Activity[];
   const today=brasiliaMonth();
@@ -39,6 +40,37 @@ export async function EditorialCalendar({ supabase, brand, month, view, selected
   // No quadro todos os status precisam estar visíveis para receber os cartões arrastados.
   // O filtro de situação permanece somente nas visões Mês e Lista.
   const filtered=monthItems.filter(a=>(!format||a.format===format)&&(kanbanView||!status||a.status===status));
+  // O calendário é a fonte de verdade do briefing e da publicação.
+  // Produção mantém seu próprio prazo, responsável e fluxo de aprovação.
+  let production:ProductionData|null=null;
+  if(canEdit&&brand==='muvens'&&kanbanView){
+    const MUVENS_CLIENT='7f12f038-a259-4287-b549-5e5e8c7f6ee9';
+    const [{data:projectRows},{data:staffRows},{data:relations}]=await Promise.all([
+      supabase.from('projects').select('id,name').eq('client_id',MUVENS_CLIENT)
+        .in('status',['planejamento','em_andamento','pausado']).order('name'),
+      supabase.from('profiles').select('id,full_name').eq('active',true)
+        .in('role',['admin','comercial','designer','trafego']).order('full_name'),
+      supabase.from('marketing_activities').select('task_id')
+        .eq('plan_id',EDITORIAL_PLAN_IDS.muvens).eq('kind','conteudo')
+        .not('task_id','is',null),
+    ]);
+    const projectIds=(projectRows??[]).map(p=>p.id);
+    const {data:taskRows}=projectIds.length
+      ?await supabase.from('tasks')
+        .select('id,project_id,title,task_number,status,due_on,assignee_id')
+        .in('project_id',projectIds).order('created_at',{ascending:false}).limit(400)
+      :{data:[]};
+    production={
+      projects:(projectRows??[]).map(p=>({id:p.id,name:p.name})),
+      people:(staffRows??[]).map(p=>({id:p.id,name:p.full_name??'Equipe'})),
+      tasks:(taskRows??[]).map(t=>({
+        id:t.id,project_id:t.project_id,title:t.title,task_number:t.task_number,
+        status:t.status,due_on:t.due_on,assignee_id:t.assignee_id
+      })),
+      linkedTaskIds:(relations??[]).flatMap(row=>row.task_id?[row.task_id]:[]),
+    };
+  }
+
   const currentView=kanbanView?'kanban':listView?'list':'month';
   const href=(m:string,v:string=currentView,id?:string)=>{
     const params=new URLSearchParams({brand,tab:'calendar',month:m,view:v});
@@ -63,6 +95,7 @@ export async function EditorialCalendar({ supabase, brand, month, view, selected
       month={current}
       format={format}
       canEdit={canEdit}
+      production={production}
     />}
     {!listView&&!active&&filtered.length>0&&<p className="mb-4 text-sm text-muted">Selecione um conteúdo para abrir o briefing, editar ou anexar mídias.</p>}
     <div id="editorial-detail" className="scroll-mt-6 space-y-3">{detailItems.map(a => {
