@@ -24,12 +24,14 @@ export async function listEditorialComments(activityId:string):Promise<CommentRe
   if(activityError||!activity)return {ok:false,message:'Conteúdo não encontrado.'};
   const {data:rows,error}=await supabase.from('editorial_comments')
     .select('id,author_id,body,created_at')
-    .eq('activity_id',activityId).order('created_at',{ascending:true}).limit(150);
+    // Buscar as mais recentes, e depois exibir cronologicamente como conversa.
+    .eq('activity_id',activityId).order('created_at',{ascending:false}).limit(150);
   if(error)return {ok:false,message:'Não foi possível carregar os comentários.'};
-  const ids=[...new Set((rows??[]).map(row=>row.author_id))];
+  const recent=[...(rows??[])].reverse();
+  const ids=[...new Set(recent.map(row=>row.author_id))];
   const {data:authors}=ids.length?await supabase.from('profiles').select('id,full_name').in('id',ids):{data:[] as {id:string;full_name:string|null}[]};
   const byId=new Map((authors??[]).map(p=>[p.id,p.full_name||'Equipe']));
-  return {ok:true,viewer_id:profile.id,comments:(rows??[]).map(row=>({
+  return {ok:true,viewer_id:profile.id,comments:recent.map(row=>({
     id:row.id,author_id:row.author_id,body:row.body,created_at:row.created_at,
     author_name:byId.get(row.author_id)??'Equipe'
   }))};
