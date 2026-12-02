@@ -8,6 +8,7 @@ import { taskCode } from '@/lib/projects/task-label';
 import { PRIMARY_PROJECT_VIEWS, ADVANCED_PROJECT_VIEWS, availableProjectViews, projectViewHref, normalizeTaskSearch, PROJECT_LIST_PAGE_SIZE, projectListPage, projectListPageHref, type ProjectView } from '@/lib/projects/view-navigation';
 import { SubmitButton } from '@/components/SubmitButton';
 import { TaskBoard, type KTask } from './TaskBoard';
+import { loadTaskCardMetrics } from '@/lib/projects/task-card-metrics-data';
 import { CalendarView, TimelineView } from '@/components/BoardViews';
 import { AREAS, lateness, type BoardTask } from '@/lib/projects/board';
 import { ProjectPeopleCard } from '@/components/ProjectPeopleCard';
@@ -69,6 +70,8 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
     client: one(one(t.projects)?.clients)?.name ?? null, project: one(t.projects)?.name ?? null, out_of_scope: t.out_of_scope,
     late: lateness({ status: t.status, due_on: t.due_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, client_wait_days: waitOf.get(t.id) ?? 0 }, today).late,
   }));
+
+  const cardMetrics=view==='kanban'?await loadTaskCardMetrics(supabase,tasks.map(task=>task.id)):null;
 
   const boardTasks: BoardTask[] = tasks.map((t) => ({ id: t.id, title: t.title, status: t.status, area: t.area, starts_on: t.starts_on, due_on: t.due_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, project_id: t.project_id, project: `${t.client ?? ''} · ${t.project ?? ''}`, assignee: t.assignee, assignees: t.assignees, contacts: t.contacts, links: 0, comments: 0, client_wait_days: t.client_wait_days }));
   const href = (target:ProjectView)=>projectViewHref(target,{...sp,q,status,priority});
@@ -163,7 +166,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
             </div>
           </FilterPanel>
           {!tasks.length ? <Empty title={hasFilters?'Nenhuma tarefa encontrada':'Nenhuma tarefa'} text={hasFilters?'Experimente limpar os filtros ou pesquisar outro termo.':'Crie um projeto para o cliente e adicione tarefas. Ao assinar um contrato, o projeto de onboarding é criado automaticamente.'} action={canWrite ? <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton> : undefined} />
-            : view === 'kanban' ? <TaskBoard tasks={tasks}
+            : view === 'kanban' ? <TaskBoard tasks={tasks} metrics={cardMetrics}
               people={(staff??[]).map(p=>({id:p.id,name:personName(p)}))}
               canWrite={canWrite} grouping={sp.board==='person'?'person':'status'}
               links={{
