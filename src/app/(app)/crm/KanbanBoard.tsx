@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { moveLead } from './actions';
 import { StageTag } from './StageTag';
+import {leadModalHref,type LeadModalFilters} from '@/lib/leads/modal-navigation';
 
 export interface KLead { id: string; name: string; company: string | null; potential_value: number; owner: string | null; stage_id: string; daysSinceContact: number; stale: boolean; origin?: FormOrigin | null }
 export interface KStage { id: string; name: string; kind: 'open' | 'won' | 'lost' }
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
-export function KanbanBoard({ stages, leads }: { stages: KStage[]; leads: KLead[] }) {
+export function KanbanBoard({ stages, leads, modalFilters }: { stages: KStage[]; leads: KLead[]; modalFilters:LeadModalFilters }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -52,16 +53,32 @@ export function KanbanBoard({ stages, leads }: { stages: KStage[]; leads: KLead[
               </header>
               <div className="space-y-2.5">
                 {items.map((l) => (
-                  <article key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)}
-                    className="cursor-grab rounded-xl border border-line bg-surface p-3.5 active:cursor-grabbing">
-                    <Link href={`/crm/${l.id}`} className="text-sm font-medium hover:underline">{l.name}</Link>{l.origin && <div className="mt-1"><FormOriginTag origin={l.origin} /></div>}
-                    {l.company && <div className="text-xs text-muted">{l.company}</div>}
-                    <div className="mt-2 flex items-center justify-between text-xs">
-                      <span className="font-medium">{brl(Number(l.potential_value))}</span>
-                      <span className="text-muted">{l.owner ?? 'Sem resp.'}</span>
+                  <article key={l.id} draggable={!pending}
+                    onDragStart={(e) => {if(pending){e.preventDefault();return;}e.dataTransfer.setData('text/plain',l.id);e.dataTransfer.effectAllowed='move';}}
+                    className="group rounded-xl border border-line bg-surface p-3.5 transition-colors hover:border-lime/50 focus-within:border-lime/50">
+                    <Link href={leadModalHref(l.id,modalFilters)} scroll={false} draggable={false}
+                      aria-label={'Abrir detalhes do lead '+l.name}
+                      className="block rounded-md outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
+                      <span className="block text-sm font-semibold group-hover:text-lime">{l.name}</span>
+                      {l.origin&&<span className="mt-1 block"><FormOriginTag origin={l.origin}/></span>}
+                      {l.company&&<span className="mt-1 block text-xs text-muted">{l.company}</span>}
+                      <span className="mt-2 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-medium">{brl(Number(l.potential_value))}</span>
+                        <span className="truncate text-muted">{l.owner??'Sem responsável'}</span>
+                      </span>
+                      {l.stale&&s.kind==='open'&&<span className="mt-2 block rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Sem contato há {l.daysSinceContact} dias</span>}
+                    </Link>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <StageTag name={s.name} kind={s.kind}/>
+                      <details className="text-xs">
+                        <summary className="cursor-pointer text-muted hover:text-fg">Mover</summary>
+                        <div className="mt-2 grid gap-1">
+                          {stages.filter(x=>x.id!==s.id).map(x=><button key={x.id} type="button" disabled={pending}
+                            onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');move(l.id,x);}}
+                            className="rounded-md border border-line px-2 py-1 text-left hover:bg-subtle">{x.name}</button>)}
+                        </div>
+                      </details>
                     </div>
-                    {l.stale && s.kind === 'open' && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Sem contato há {l.daysSinceContact} dias</div>}
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><StageTag name={s.name} kind={s.kind} /><details className="text-xs"><summary className="cursor-pointer text-muted">Mover</summary><div className="mt-2 grid gap-1">{stages.filter(x => x.id !== s.id).map(x => <button key={x.id} type="button" disabled={pending} onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); move(l.id, x); }} className="rounded-md border border-line px-2 py-1 text-left hover:bg-subtle">{x.name}</button>)}</div></details></div>
                   </article>
                 ))}
                 {!items.length && <p className="px-1.5 py-6 text-center text-xs text-muted">Arraste um lead para cá</p>}

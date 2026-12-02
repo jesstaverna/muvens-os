@@ -52,22 +52,41 @@ export async function createLead(fd: FormData) {
   flash(`/crm/${data!.id}`, 'ok', 'Lead criado.');
 }
 
-export async function updateLead(id: string, fd: FormData) {
-  const { supabase } = await requireModule('crm');
-  const { data: current, error: currentError } = await supabase.from('leads').select('stage_id').eq('id', id).maybeSingle();
-  if (currentError || !current) flash('/crm', 'err', 'Lead não encontrado.');
-  fd.set('stage_id', current.stage_id);
-  const r = parseLead(fd);
-  if (!r.success) flash(`/crm/${id}`, 'err', r.error.issues[0].message);
-  const { stage_id: _stage, ...patch } = r.data; // edição de dados não altera a etapa do Kanban
-  const { error } = await supabase.from('leads').update(patch).eq('id', id);
-  if (error) {
-    if (error.code === '23505') flash(`/crm/${id}`, 'err', 'Outro lead já usa este e-mail ou telefone.');
-    if (error.code === '23514') flash(`/crm/${id}`, 'err', error.message);
-    flash(`/crm/${id}`, 'err', 'Não foi possível salvar.');
+export type InlineLeadActionResult={ok:boolean;message:string};
+
+/** Mesma validação e escrita para página tradicional e janela do CRM. */
+async function persistLeadEdit(id:string,fd:FormData):Promise<InlineLeadActionResult>{
+  const {supabase}=await requireModule('crm');
+  if(!z.string().uuid().safeParse(id).success)
+    return {ok:false,message:'Lead inválido.'};
+  const {data:current,error:currentError}=await supabase.from('leads')
+    .select('stage_id').eq('id',id).maybeSingle();
+  if(currentError||!current)return {ok:false,message:'Lead não encontrado.'};
+  fd.set('stage_id',current.stage_id);
+  const r=parseLead(fd);
+  if(!r.success)return {ok:false,message:r.error.issues[0].message};
+  const {stage_id:_stage,...patch}=r.data;
+  const {error}=await supabase.from('leads').update(patch).eq('id',id);
+  if(error){
+    return {ok:false,message:error.code==='23505'
+      ?'Outro lead já usa este e-mail ou telefone.'
+      :error.code==='23514'
+        ?'Confira os dados e as regras do funil antes de salvar.'
+        :'Não foi possível salvar.'};
   }
   revalidatePath('/crm');
-  flash(`/crm/${id}`, 'ok', 'Lead atualizado.');
+  revalidatePath('/crm/'+id);
+  return {ok:true,message:'Lead atualizado.'};
+}
+
+export async function updateLead(id:string,fd:FormData){
+  const result=await persistLeadEdit(id,fd);
+  flash(result.ok?'/crm/'+id:'/crm/'+id,result.ok?'ok':'err',result.message);
+}
+
+/** No modal, retorna feedback sem redirecionar para fora do Kanban. */
+export async function updateLeadInline(id:string,fd:FormData):Promise<InlineLeadActionResult>{
+  return persistLeadEdit(id,fd);
 }
 
 /** Usado pelo Kanban (arrastar) e pelo seletor de etapa. Retorna mensagem de erro ou null. */
@@ -82,32 +101,80 @@ export async function moveLead(id: string, stageId: string, lostReason?: string)
   return null;
 }
 
-export async function addInteraction(leadId: string, fd: FormData) {
-  const { supabase, profile } = await requireModule('crm');
-  const content = String(fd.get('content') ?? '').trim();
-  const kind = String(fd.get('kind') ?? 'nota');
-  if (!content) flash(`/crm/${leadId}`, 'err', 'Escreva o conteúdo do registro.');
-  const { error } = await supabase.from('lead_interactions').insert({ lead_id: leadId, kind, content, created_by: profile.id });
-  if (error) flash(`/crm/${leadId}`, 'err', 'Não foi possível registrar.');
-  revalidatePath(`/crm/${leadId}`);
-  flash(`/crm/${leadId}`, 'ok', 'Registro adicionado ao histórico.');
+async function persistInteraction(leadId:string,fd:FormData):Promise<InlineLeadActionResult>{
+  const {supabase,profile}=await requireModule('crm');
+  if(!z.string().uuid().safeParse(leadId).success)
+    return {ok:false,message:'Lead inválido.'};
+  const content=String(fd.get('content')??'').trim();
+  const kind=String(fd.get('kind')??'nota');
+  if(!content||content.length>2000)return {ok:false,message:'Escreva um registro com até 2.000 caracteres.'};
+  if(!['nota','ligacao','whatsapp','email','reuniao'].includes(kind))
+    return {ok:false,message:'Tipo de interação inválido.'};
+  const {error}=await supabase.from('lead_interactions')
+    .insert({lead_id:leadId,kind,content,created_by:profile.id});
+  if(error)return {ok:false,message:'Não foi possível registrar.'};
+  revalidatePath('/crm');
+  revalidatePath('/crm/'+leadId);
+  return {ok:true,message:'Registro adicionado ao histórico.'};
 }
 
-export async function addReminder(leadId: string, fd: FormData) {
-  const { supabase, profile } = await requireModule('crm');
-  const title = String(fd.get('title') ?? '').trim(), due = String(fd.get('due_at') ?? '');
-  if (!title || !due) flash(`/crm/${leadId}`, 'err', 'Informe título e data do lembrete.');
-  const { error } = await supabase.from('lead_reminders').insert({ lead_id: leadId, title, due_at: new Date(due).toISOString(), assigned_to: profile.id, created_by: profile.id });
-  if (error) flash(`/crm/${leadId}`, 'err', 'Não foi possível criar o lembrete.');
-  revalidatePath(`/crm/${leadId}`);
-  flash(`/crm/${leadId}`, 'ok', 'Lembrete criado.');
+export async function addInteraction(leadId:string,fd:FormData){
+  const result=await persistInteraction(leadId,fd);
+  flash('/crm/'+leadId,result.ok?'ok':'err',result.message);
 }
 
-export async function completeReminder(leadId: string, reminderId: string) {
-  const { supabase } = await requireModule('crm');
-  await supabase.from('lead_reminders').update({ done_at: new Date().toISOString() }).eq('id', reminderId);
-  revalidatePath(`/crm/${leadId}`);
-  redirect(`/crm/${leadId}`);
+export async function addInteractionInline(leadId:string,fd:FormData):Promise<InlineLeadActionResult>{
+  return persistInteraction(leadId,fd);
+}
+
+async function persistReminder(leadId:string,fd:FormData):Promise<InlineLeadActionResult>{
+  const {supabase,profile}=await requireModule('crm');
+  if(!z.string().uuid().safeParse(leadId).success)
+    return {ok:false,message:'Lead inválido.'};
+  const title=String(fd.get('title')??'').trim();
+  const due=String(fd.get('due_at')??'');
+  const dueDate=new Date(due);
+  if(!title||title.length>200||!due||!Number.isFinite(dueDate.valueOf()))
+    return {ok:false,message:'Informe título válido e data do lembrete.'};
+  const {error}=await supabase.from('lead_reminders')
+    .insert({lead_id:leadId,title,due_at:dueDate.toISOString(),assigned_to:profile.id,created_by:profile.id});
+  if(error)return {ok:false,message:'Não foi possível criar o lembrete.'};
+  revalidatePath('/crm');
+  revalidatePath('/crm/'+leadId);
+  return {ok:true,message:'Lembrete criado.'};
+}
+
+export async function addReminder(leadId:string,fd:FormData){
+  const result=await persistReminder(leadId,fd);
+  flash('/crm/'+leadId,result.ok?'ok':'err',result.message);
+}
+
+export async function addReminderInline(leadId:string,fd:FormData):Promise<InlineLeadActionResult>{
+  return persistReminder(leadId,fd);
+}
+
+async function persistReminderCompletion(leadId:string,reminderId:string):Promise<InlineLeadActionResult>{
+  const {supabase}=await requireModule('crm');
+  if(!z.string().uuid().safeParse(leadId).success||
+     !z.string().uuid().safeParse(reminderId).success)
+    return {ok:false,message:'Lembrete inválido.'};
+  const {data,error}=await supabase.from('lead_reminders')
+    .update({done_at:new Date().toISOString()})
+    .eq('id',reminderId).eq('lead_id',leadId).is('done_at',null)
+    .select('id').maybeSingle();
+  if(error||!data)return {ok:false,message:'O lembrete já foi concluído ou não está disponível.'};
+  revalidatePath('/crm');
+  revalidatePath('/crm/'+leadId);
+  return {ok:true,message:'Lembrete concluído.'};
+}
+
+export async function completeReminder(leadId:string,reminderId:string){
+  await persistReminderCompletion(leadId,reminderId);
+  redirect('/crm/'+leadId);
+}
+
+export async function completeReminderInline(leadId:string,reminderId:string):Promise<InlineLeadActionResult>{
+  return persistReminderCompletion(leadId,reminderId);
 }
 
 /** Admin-only deletion of an unconverted lead. Proposals and client records are protected. */
