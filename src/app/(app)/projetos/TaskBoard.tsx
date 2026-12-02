@@ -6,7 +6,7 @@ import {useEffect,useRef,useState,useTransition} from 'react';
 import type {DragEvent} from 'react';
 import {
   CalendarDays,ChevronLeft,ChevronRight,Columns3,Flag,Clock3,ListChecks,
-  Layers3,UserRound,UsersRound,AlertCircle,ArrowRight
+  Layers3,UserRound,UsersRound,AlertCircle,ArrowRight,Pencil
 } from 'lucide-react';
 import {taskCode} from '@/lib/projects/task-label';
 import {personColumns,initials,type TaskBoardPerson} from '@/lib/projects/task-board-people';
@@ -14,9 +14,11 @@ import {TASK_STATUS,PRIORITY,fmtMinutes} from '@/lib/domain';
 import {checklistPercent,type TaskCardMetricMap} from '@/lib/projects/task-card-metrics';
 import {AREAS} from '@/lib/projects/board';
 import {moveTask} from './actions';
+import {TaskQuickEditor} from './TaskQuickEditor';
+import type {QuickTaskChange} from '@/lib/projects/task-quick-edit';
 
 export interface KTask{
-  id:string;title:string;task_number:number|null;status:string;priority:string;
+  id:string;title:string;task_number:number|null;status:string;priority:QuickTaskChange['priority'];
   due_on:string|null;assignee_id:string|null;assignee:string|null;assignees:string[];
   contacts:{name:string;role:string|null}[];client:string|null;project:string|null;
   out_of_scope:boolean;late:boolean;starts_on:string|null;review_due_on:string|null;
@@ -59,10 +61,10 @@ function TaskAvatars({task}:{task:KTask}){
   </div>;
 }
 function TaskCard({
-  task,grouping,pending,canWrite,onMove,metrics
+  task,grouping,pending,canWrite,onMove,metrics,people
 }:{
   task:KTask;grouping:'status'|'person';pending:boolean;canWrite:boolean;
-  metrics:TaskCardMetricMap|null;
+  metrics:TaskCardMetricMap|null;people:TaskBoardPerson[];
   onMove:(id:string,status:string)=>void;
 }){
   const detail='/projetos/tarefas/'+task.id;
@@ -71,8 +73,15 @@ function TaskCard({
   const priority=PRIORITY[task.priority]?.label??'Normal';
   const metric=metrics?.[task.id];
   const progress=metric?checklistPercent(metric):null;
-  return <article draggable={canWrite&&!pending&&grouping==='status'&&!isDelivered}
+  const [editing,setEditing]=useState(false);
+  const [notice,setNotice]=useState('');
+  const canQuickEdit=canWrite&&!pending&&!isDelivered&&task.status!=='cancelada';
+  function showEditor(){if(canQuickEdit){setEditing(true);setNotice('');}}
+  return <article draggable={canWrite&&!pending&&!editing&&grouping==='status'&&!isDelivered}
     onDragStart={(event:DragEvent<HTMLElement>)=>{
+      if(editing||(event.target instanceof Element&&event.target.closest('button,input,select,textarea,summary,form'))){
+        event.preventDefault();return;
+      }
       event.dataTransfer.setData('text/plain',task.id);
       event.dataTransfer.effectAllowed='move';
     }}
@@ -84,10 +93,14 @@ function TaskCard({
         <span className="max-w-[190px] truncate rounded-md border border-line bg-subtle/70 px-1.5 py-0.5 text-[10px] font-semibold text-muted" title={task.client??'Interno'}>
           {task.client??'Interno'}
         </span>
-        <span className={'inline-flex items-center gap-1 text-[10px] font-semibold '+(priorityDot[task.priority]??'text-muted')}
+        {canQuickEdit?<button type="button" onClick={showEditor}
+          title="Editar prioridade" aria-label={'Editar prioridade de '+task.title}
+          className={'inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] font-semibold hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime '+(priorityDot[task.priority]??'text-muted')}>
+          <Flag className="h-3 w-3" aria-hidden/> {priority}
+        </button>:<span className={'inline-flex items-center gap-1 text-[10px] font-semibold '+(priorityDot[task.priority]??'text-muted')}
           title={'Prioridade: '+priority}>
           <Flag className="h-3 w-3" aria-hidden/> {priority}
-        </span>
+        </span>}
       </div>
       <Link href={detail} draggable={false}
         className="block break-words text-[13px] font-semibold leading-[1.45] text-fg hover:text-lime focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
@@ -132,12 +145,30 @@ function TaskCard({
         </span>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-t border-line/60 pt-2.5">
-        <TaskAvatars task={task}/>
-        <span className={'inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums '+(task.late&&!isDelivered?'text-danger':'text-muted')}>
+        {canQuickEdit?<button type="button" onClick={showEditor}
+          aria-label={'Editar responsável de '+task.title}
+          title="Editar responsável principal" className="min-w-0 rounded-md text-left hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
+          <TaskAvatars task={task}/>
+        </button>:<TaskAvatars task={task}/>}
+        {canQuickEdit?<button type="button" onClick={showEditor}
+          aria-label={'Editar prazo de '+task.title} title="Editar prazo"
+          className={'inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tabular-nums hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime '+(task.late?'text-danger':'text-muted')}>
+          {task.late?<AlertCircle className="h-3.5 w-3.5" aria-hidden/>:<CalendarDays className="h-3.5 w-3.5" aria-hidden/>}
+          {dueLabel(task.due_on)}
+        </button>:<span className={'inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums '+(task.late&&!isDelivered?'text-danger':'text-muted')}>
           {task.late&&!isDelivered?<AlertCircle className="h-3.5 w-3.5" aria-hidden/>:<CalendarDays className="h-3.5 w-3.5" aria-hidden/>}
           {dueLabel(task.due_on)}
-        </span>
+        </span>}
       </div>
+      {notice&&<p role="status" className="rounded-lg bg-lime/10 px-2 py-1.5 text-[10px] font-medium">{notice}</p>}
+      {editing&&canWrite&&<TaskQuickEditor key={task.id} task={task} people={people}
+        onClose={()=>setEditing(false)}
+        onSaved={message=>{setEditing(false);setNotice(message);}}/>}
+      {canQuickEdit&&!editing&&<button type="button" onClick={showEditor}
+        className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[10px] font-semibold text-muted hover:text-fg"
+        aria-label={'Editar rapidamente '+task.title}>
+        <Pencil className="h-3 w-3" aria-hidden/> Editar responsável, prazo e prioridade
+      </button>}
       {canWrite&&grouping==='status'&&!isDelivered&&<details className="border-t border-line/50 pt-2">
         <summary className="flex cursor-pointer list-none items-center justify-between rounded-md text-[10px] font-medium text-muted hover:text-fg">
           Mover para outra etapa <ArrowRight className="h-3 w-3" aria-hidden/>
@@ -302,7 +333,7 @@ export function TaskBoard({tasks,people,canWrite,grouping,links,metrics}:{
           </header>
           <div className="max-h-[min(70vh,760px)] min-h-[108px] space-y-2 overflow-y-auto overscroll-contain p-2.5 [scrollbar-width:thin]">
             {column.items.map(task=><TaskCard key={task.id} task={task} grouping={grouping}
-              pending={pending} canWrite={canWrite} onMove={move} metrics={metrics}/>)}
+              pending={pending} canWrite={canWrite} onMove={move} metrics={metrics} people={people}/>)}
             {!column.items.length&&<p className="grid min-h-[100px] place-items-center rounded-xl border border-dashed border-line p-3 text-center text-[11px] text-muted">
               {byPerson?'Nenhuma tarefa para este responsável':'Nenhuma tarefa nesta etapa'}
             </p>}
