@@ -23,6 +23,8 @@ describe('MUVENS OS navigation IA',()=>{
     expect(module('projetos')?.group).toBe('Meu trabalho');
     expect(module('calendario')?.group).toBe('Meu trabalho');
     expect(module('clientes')?.group).toBe('Clientes e comercial');
+    expect(module('inteligencia-mercado')?.group).toBe('Clientes e comercial');
+    expect(module('prospeccao')?.group).toBe('Clientes e comercial');
     expect(module('marketing')?.group).toBe('Marketing');
     expect(module('marketing')?.done).toBe(true);
     expect(module('trafego')?.group).toBe('Marketing');

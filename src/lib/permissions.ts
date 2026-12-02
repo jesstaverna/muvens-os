@@ -13,7 +13,7 @@ export const STAFF: Role[] = ['admin', 'comercial', 'financeiro', 'designer', 't
 
 export type ModuleKey =
   | 'dashboard' | 'crm' | 'prospeccao' | 'atendimento-ia' | 'propostas' | 'contratos' | 'clientes' | 'brand' | 'projetos'
-  | 'calendario' | 'marketing' | 'trafego' | 'financeiro' | 'metas' | 'relatorios' | 'ia' | 'portal' | 'automacoes' | 'configuracoes';
+  | 'calendario' | 'marketing' | 'trafego' | 'inteligencia-mercado' | 'financeiro' | 'metas' | 'relatorios' | 'ia' | 'portal' | 'automacoes' | 'configuracoes';
 
 export interface ModuleDef {
   key: ModuleKey;
@@ -32,9 +32,10 @@ export interface ModuleDef {
 
 export const MODULES: ModuleDef[] = [
   { key: 'dashboard', group: 'Visão geral', label: 'Início', href: '/dashboard', roles: STAFF, phase: 1, icon: 'layout-dashboard', summary: 'Visão executiva com dados reais.' },
+  { key: 'inteligencia-mercado', group: 'Clientes e comercial', label: 'Inteligência de Mercado', href: '/inteligencia-mercado', roles: ['admin', 'comercial', 'trafego'], phase: 1, icon: 'radar', summary: 'Demanda por nicho e região e oportunidades comerciais.' },
+  { key: 'prospeccao', group: 'Clientes e comercial', label: 'Prospecção', href: '/prospeccao', roles: ['admin', 'comercial'], phase: 3, done: true, icon: 'radar', summary: 'Descoberta, análise e abordagem de novos clientes.' },
   { key: 'crm', group: 'Clientes e comercial', label: 'CRM e Leads', href: '/crm', roles: ['admin', 'comercial'], phase: 1, icon: 'kanban', summary: 'Funil, leads e follow-ups.' },
-  { key: 'prospeccao', group: 'Mais ferramentas', label: 'Prospecção', href: '/prospeccao', roles: ['admin', 'comercial'], phase: 3, done: true, icon: 'radar', summary: 'Descoberta, análise e abordagem de novos clientes.' },
-  { key: 'atendimento-ia', group: 'Mais ferramentas', label: 'Atendimento com IA', href: '/atendimento-ia', roles: ['admin', 'comercial'], phase: 3, icon: 'message-circle', summary: 'MUVENS AI — Atendimento Comercial via RD Conversas.',
+  { key: 'atendimento-ia', group: 'Clientes e comercial', label: 'Atendimento com IA', href: '/atendimento-ia', roles: ['admin', 'comercial'], phase: 3, icon: 'message-circle', summary: 'MUVENS AI — Atendimento Comercial via RD Conversas.',
     planned: ['Indicadores: leads atendidos pela IA, qualificados, transferidos, propostas originadas, conversões, faturamento atribuído', 'Regras de transferência para humano', 'Respeito à janela de 24h e templates do WhatsApp', 'Registro automático no CRM'] },
   { key: 'propostas', group: 'Clientes e comercial', label: 'Propostas', href: '/propostas', roles: ['admin', 'comercial', 'financeiro'], phase: 1, icon: 'file-text', summary: 'Propostas online com link exclusivo e aceite.' },
   { key: 'contratos', group: 'Clientes e comercial', label: 'Contratos', href: '/contratos', roles: ['admin', 'comercial', 'financeiro'], phase: 2, done: true, icon: 'file-signature', summary: 'Contratos gerados a partir das propostas aceitas.' },

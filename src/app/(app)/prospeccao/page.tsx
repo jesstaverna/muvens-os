@@ -23,13 +23,14 @@ import { ChannelBadges } from './ChannelBadges';
 import { NicheField } from './NicheField';
 import { groupCampaigns, slug } from '@/lib/prospecting/groups';
 import { ConsultativeRadar } from './ConsultativeRadar';
+import { MarketRecommendations } from './MarketRecommendations';
 import { ProspectKanban } from './ProspectKanban';
 import { CommercialResults } from './CommercialResults';
 
 export const metadata = { title: 'Prospecção' };
 export const maxDuration = 60;
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
-type SP = { tab?: string; status?: string; grp?: string; min?: string; q?: string; f?: string | string[]; ord?: string; foco?: string; d?: string; o?: string; per?: string; direct?:string };
+type SP = { tab?: string; status?: string; grp?: string; min?: string; q?: string; f?: string | string[]; ord?: string; foco?: string; d?: string; o?: string; per?: string; direct?:string; niche?:string; city?:string; service?:string };
 
 export default async function Prospeccao({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireModule('prospeccao');
@@ -55,7 +56,8 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
   if (sp.direct === '1') pq = pq.neq('source','inbound');
   if (sp.status && sp.status in PROSPECT_STATUS) pq = pq.eq('status', sp.status);
   if (grp === 'manual') pq = pq.is('campaign_id', null); else if (groups.get(grp)) pq = pq.in('campaign_id', groups.get(grp)!.ids);
-  if (sp.min && Number(sp.min) > 0) pq = pq.gte('score', Number(sp.min));
+  const minScore=sp.min===undefined&&!sp.status?61:Math.max(0,Math.min(100,Number(sp.min)||0));
+  if (minScore>0) pq=pq.gte('score',minScore);
   const qText = (sp.q ?? '').trim().replace(/[%,()]/g, ' ').slice(0, 60);
   if (qText) pq = pq.or(`name.ilike.%${qText}%,category.ilike.%${qText}%`);
   const [{ data: prospects }, { data: counts, error: countsError }, { data: queue }, { data: priceRows }, { data: supp }] = await Promise.all([
@@ -108,11 +110,13 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." />
+      <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." actions={<Link href="/inteligencia-mercado" className="btn btn-sm">Inteligência de Mercado →</Link>} />
+      {tab==='radar'&&<MarketRecommendations supabase={supabase}/>}
 
-      {['radar','prospectos','campanhas'].includes(tab)&&<details className="card mb-4 !p-4" open={tab==='campanhas'}><summary className="cursor-pointer font-medium text-sm">Buscar novas empresas</summary><form action={quickSearch} className="mt-4" role="search" aria-label="Buscar prospectos">
-        <NicheField>
-          <label className="block"><span className="label">Cidade</span><input name="city" required minLength={2} maxLength={80} className="input" placeholder="ex.: Curitiba" /></label>
+      {['radar','prospectos','campanhas'].includes(tab)&&<details className="card mb-4 !p-4" open={tab==='campanhas'||!!sp.niche||!!sp.city}><summary className="cursor-pointer font-medium text-sm">Buscar novas empresas</summary><form action={quickSearch} className="mt-4" role="search" aria-label="Buscar prospectos">
+        {sp.service&&<p className="mb-3 text-sm text-muted">Serviço para avaliar na busca: {sp.service.slice(0,120)}. O diagnóstico de cada empresa definirá a oferta final.</p>}
+        <NicheField key={sp.niche??''} initialNiche={(sp.niche??'').slice(0,80)}>
+          <label className="block"><span className="label">Cidade</span><input name="city" required minLength={2} maxLength={80} defaultValue={(sp.city??'').slice(0,80)} className="input" placeholder="ex.: Curitiba" /></label>
           <SubmitButton className="btn btn-primary w-full md:w-auto" pendingText="Buscando…">Buscar prospectos</SubmitButton>
         </NicheField>
         <p className="mt-2 text-xs text-muted">Busca empresas no Google Maps, analisa o site de cada uma e mostra os resultados abaixo, agrupados por nicho e cidade. {!placesOk && <><Pending>Google Maps pendente</Pending> — configure a chave na Vercel; até lá, use <Link href={nav('novo')} className="underline">Cadastrar manualmente</Link>.</>}</p>
@@ -182,7 +186,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
             <div className="flex flex-wrap items-end gap-2">
               <label className="min-w-[14rem] flex-1"><span className="label">Buscar</span><input name="q" defaultValue={sp.q ?? ''} placeholder="Nome ou segmento da empresa" className="input" /></label>
               <label><span className="label">Status</span><select name="status" defaultValue={sp.status ?? ''} className="input w-44"><option value="">Todos</option>{Object.entries(PROSPECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
-              <label><span className="label">Pontuação mín.</span><input name="min" type="number" min={0} max={100} defaultValue={sp.min} placeholder="0" className="input w-28" /></label>
+              <label><span className="label">Score técnico mín.</span><input name="min" type="number" min={0} max={100} defaultValue={minScore} placeholder="0" className="input w-28" /></label>
               <label><span className="label">Foco de oportunidade</span><select name="foco" defaultValue={sp.foco ?? ''} className="input w-56"><option value="">Todas</option>{(Object.keys(FOCUS_LABEL) as (keyof typeof FOCUS_LABEL)[]).map((k) => <option key={k} value={k}>{FOCUS_LABEL[k]}</option>)}</select></label>
               <label><span className="label">Ordenar por</span><select name="ord" defaultValue={sp.ord ?? ''} className="input w-48"><option value="">Maior pontuação</option><option value="contato">Mais fácil de contatar</option><option value="nome">Nome (A–Z)</option></select></label>
             </div>
@@ -194,7 +198,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
             <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Empresa</th><th className="th">Oportunidade</th><th className="th">Serviço sugerido</th><th className="th">Contato</th><th className="th">Status</th></tr></thead>
               <tbody>{shown.map((p: any) => (<tr key={p.id} className="border-b border-line last:border-0 hover:bg-subtle/60">
                 <td className="td"><Link href={`/prospeccao/${p.id}`} className="font-medium hover:underline">{p.name}</Link><div className="text-xs text-muted">{p.category ?? '—'}</div></td>
-                <td className="td">{p.score == null ? <span className="text-muted">—</span> : <span className={`font-semibold ${p.score >= 60 ? 'text-ok' : ''}`}>{p.score}/100</span>}</td>
+                <td className="td">{p.score == null ? <span className="text-muted">—</span> : <span className={`font-semibold ${p.score > 60 ? 'text-ok' : ''}`}>{p.score}/100</span>}</td>
                 <td className="td">{SERVICE_LABEL[p.recommended_service ?? ''] ?? '—'}<div className="mt-1 flex flex-wrap gap-1">{matchesFocus(p, 'sites') && <span className="badge text-[10px]">Site</span>}{matchesFocus(p, 'recorrentes') && <span className="badge text-[10px]">Recorrente</span>}{matchesFocus(p, 'local') && <span className="badge text-[10px]">Google</span>}</div></td><td className="td"><div className="mb-1.5 text-xs text-muted">{[p.phone, p.email].filter(Boolean).join(' · ') || 'sem contato'}</div><ChannelBadges email={p.email} emailFromSite={p.email_src === 'site'} phone={p.phone} siteNumbers={p.site_numbers} linkedin={p.linkedin} people={p.people} analyzed={!!p.analyzed_at} /></td>
                 <td className="td"><span className={`badge ${PROSPECT_STATUS[p.status].tone}`}>{PROSPECT_STATUS[p.status].label}</span></td></tr>))}</tbody></table></div>)}
         </>)}
