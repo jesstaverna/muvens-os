@@ -5,12 +5,13 @@ import {useRouter} from 'next/navigation';
 import {useEffect,useRef,useState,useTransition} from 'react';
 import type {DragEvent} from 'react';
 import {
-  CalendarDays,ChevronLeft,ChevronRight,Columns3,Flag,
+  CalendarDays,ChevronLeft,ChevronRight,Columns3,Flag,Clock3,ListChecks,
   Layers3,UserRound,UsersRound,AlertCircle,ArrowRight
 } from 'lucide-react';
 import {taskCode} from '@/lib/projects/task-label';
 import {personColumns,initials,type TaskBoardPerson} from '@/lib/projects/task-board-people';
-import {TASK_STATUS,PRIORITY} from '@/lib/domain';
+import {TASK_STATUS,PRIORITY,fmtMinutes} from '@/lib/domain';
+import {checklistPercent,type TaskCardMetricMap} from '@/lib/projects/task-card-metrics';
 import {AREAS} from '@/lib/projects/board';
 import {moveTask} from './actions';
 
@@ -58,15 +59,18 @@ function TaskAvatars({task}:{task:KTask}){
   </div>;
 }
 function TaskCard({
-  task,grouping,pending,canWrite,onMove
+  task,grouping,pending,canWrite,onMove,metrics
 }:{
   task:KTask;grouping:'status'|'person';pending:boolean;canWrite:boolean;
+  metrics:TaskCardMetricMap|null;
   onMove:(id:string,status:string)=>void;
 }){
   const detail='/projetos/tarefas/'+task.id;
   const isDelivered=task.status==='entregue';
   const label=TASK_STATUS[task.status]?.label??task.status;
   const priority=PRIORITY[task.priority]?.label??'Normal';
+  const metric=metrics?.[task.id];
+  const progress=metric?checklistPercent(metric):null;
   return <article draggable={canWrite&&!pending&&grouping==='status'&&!isDelivered}
     onDragStart={(event:DragEvent<HTMLElement>)=>{
       event.dataTransfer.setData('text/plain',task.id);
@@ -101,6 +105,32 @@ function TaskCard({
         {task.origin==='cliente'&&<span className="rounded-md border border-lime/30 bg-lime/10 px-1.5 py-0.5 text-[10px] text-fg">Pedido do cliente</span>}
         {task.out_of_scope&&<span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-warn">Fora do escopo</span>}
       </div>
+      <div className="space-y-1.5 rounded-lg bg-subtle/45 px-2.5 py-2">
+        {metric ? <>
+          <div className="flex items-center justify-between gap-2 text-[10px] text-muted">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden/>
+              {metric.checklistTotal>0
+                ?`Checklist ${metric.checklistDone}/${metric.checklistTotal}`
+                :'Sem checklist'}
+            </span>
+            {progress!==null&&<span className="font-semibold tabular-nums text-fg">{progress}%</span>}
+          </div>
+          {progress!==null&&<div role="progressbar" aria-label={'Progresso do checklist de '+task.title}
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}
+            className="h-1.5 overflow-hidden rounded-full bg-line">
+            <div className="h-full rounded-full bg-lime" style={{width:progress+'%'}}/>
+          </div>}
+          <span className="inline-flex items-center gap-1.5 text-[10px] text-muted">
+            <Clock3 className="h-3.5 w-3.5" aria-hidden/>
+            {metric.timeEntries>0
+              ?'Horas registradas: '+fmtMinutes(metric.recordedMinutes)
+              :'Sem horas registradas'}
+          </span>
+        </> : <span className="inline-flex items-center gap-1.5 text-[10px] text-muted">
+          <AlertCircle className="h-3.5 w-3.5" aria-hidden/> Indicadores indisponíveis
+        </span>}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-t border-line/60 pt-2.5">
         <TaskAvatars task={task}/>
         <span className={'inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums '+(task.late&&!isDelivered?'text-danger':'text-muted')}>
@@ -127,8 +157,9 @@ function TaskCard({
 }
 type Column={key:string;label:string;items:KTask[];isDelivered?:boolean;person?:string|null};
 
-export function TaskBoard({tasks,people,canWrite,grouping,links}:{
+export function TaskBoard({tasks,people,canWrite,grouping,links,metrics}:{
   tasks:KTask[];people:TaskBoardPerson[];canWrite:boolean;
+  metrics:TaskCardMetricMap|null;
   grouping:'status'|'person';links:{status:string;person:string};
 }){
   const router=useRouter();
@@ -267,7 +298,7 @@ export function TaskBoard({tasks,people,canWrite,grouping,links}:{
           </header>
           <div className="max-h-[min(70vh,760px)] min-h-[108px] space-y-2 overflow-y-auto overscroll-contain p-2.5 [scrollbar-width:thin]">
             {column.items.map(task=><TaskCard key={task.id} task={task} grouping={grouping}
-              pending={pending} canWrite={canWrite} onMove={move}/>)}
+              pending={pending} canWrite={canWrite} onMove={move} metrics={metrics}/>)}
             {!column.items.length&&<p className="grid min-h-[100px] place-items-center rounded-xl border border-dashed border-line p-3 text-center text-[11px] text-muted">
               {byPerson?'Nenhuma tarefa para este responsável':'Nenhuma tarefa nesta etapa'}
             </p>}
