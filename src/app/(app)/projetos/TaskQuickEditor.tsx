@@ -53,6 +53,7 @@ export function TaskQuickEditor({
   }
 
   return <form aria-label="Edição rápida da tarefa" onSubmit={event=>void submit(event)}
+    onKeyDown={event=>{if(event.key==='Escape'&&!busy){event.preventDefault();event.stopPropagation();onClose();}}}
     onDragStart={event=>event.stopPropagation()}
     className="space-y-3 rounded-xl border border-lime/30 bg-lime/5 p-3">
     <div className="flex items-center justify-between gap-2">
@@ -64,7 +65,7 @@ export function TaskQuickEditor({
     </div>
     <label className="block text-[11px] font-semibold text-muted">
       Responsável principal
-      <select value={assignee} onChange={event=>setAssignee(event.target.value)}
+      <select value={assignee} autoFocus onChange={event=>setAssignee(event.target.value)}
         disabled={busy} className="input mt-1 !w-full !py-2 !text-xs">
         <option value="">Sem responsável</option>
         {missing&&<option value={task.assignee_id!} disabled>{task.assignee??'Integrante indisponível'} (indisponível)</option>}
