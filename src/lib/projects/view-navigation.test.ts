@@ -1,0 +1,36 @@
+import {describe,expect,it} from 'vitest';
+import {ADVANCED_PROJECT_VIEWS,PRIMARY_PROJECT_VIEWS,availableProjectViews,normalizeTaskSearch,projectViewHref} from './view-navigation';
+
+describe('Projetos — navegação simplificada',()=>{
+  it('mantém três visões principais e demais visões acessíveis',()=>{
+    expect(PRIMARY_PROJECT_VIEWS.map(x=>x.key)).toEqual(['kanban','lista','calendario']);
+    expect(ADVANCED_PROJECT_VIEWS.some(x=>x.key==='timeline')).toBe(true);
+    expect(availableProjectViews('admin')).toContain('rentabilidade');
+    expect(availableProjectViews('admin')).toContain('avisos');
+    expect(availableProjectViews('designer')).not.toContain('rentabilidade');
+    expect(availableProjectViews('designer')).not.toContain('avisos');
+  });
+  it('não perde cliente, projeto, período ou filtros ao mudar de aba',()=>{
+    const href=projectViewHref('calendario',{
+      client:'aaa-111',project:'bbb-222',me:'1',assignee:'ccc-333',
+      priority:'alta',status:'em_andamento',q:' Carrossel 2027 ',
+      by:'pessoa',d:'30',
+    });
+    const url=new URL('https://example.com'+href);
+    expect(url.searchParams.get('view')).toBe('calendario');
+    expect(url.searchParams.get('client')).toBe('aaa-111');
+    expect(url.searchParams.get('project')).toBe('bbb-222');
+    expect(url.searchParams.get('me')).toBe('1');
+    expect(url.searchParams.get('assignee')).toBe('ccc-333');
+    expect(url.searchParams.get('q')).toBe('Carrossel 2027');
+    expect(url.searchParams.get('priority')).toBe('alta');
+    expect(url.searchParams.get('status')).toBe('em_andamento');
+    expect(url.searchParams.get('by')).toBe('pessoa');
+    expect(url.searchParams.get('d')).toBe('30');
+  });
+  it('limita tamanho de busca e ignora busca vazia',()=>{
+    expect(normalizeTaskSearch('  urgência  ')).toBe('urgência');
+    expect(normalizeTaskSearch('x'.repeat(200))).toHaveLength(80);
+    expect(projectViewHref('lista',{q:'   '})).toBe('/projetos?view=lista');
+  });
+});

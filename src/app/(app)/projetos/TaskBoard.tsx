@@ -1,11 +1,13 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
+import { taskCode } from '@/lib/projects/task-label';
 import { moveTask } from './actions';
 import { AREAS } from '@/lib/projects/board';
 
-export interface KTask { id: string; title: string; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number }
+export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number }
 const COLS = [['solicitada', 'Solicitadas'], ['aguardando_cliente', 'Aguardando cliente'], ['a_fazer', 'A fazer'], ['em_andamento', 'Em andamento'], ['produzido', 'Produzido'], ['enviado', 'Enviado ao cliente'], ['ajustes', 'Ajustes'], ['aprovado', 'Aprovado'], ['entregue', 'Entregue']] as const;
 const PRI: Record<string, string> = { urgente: 'bg-danger', alta: 'bg-amber-500', media: 'bg-blue-500', baixa: 'bg-muted' };
 
@@ -14,6 +16,29 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [showEmpty, setShowEmpty] = useState(false);
+  const [left, setLeft] = useState(false);
+  const [right, setRight] = useState(false);
+  const scrollArea = useRef<HTMLDivElement>(null);
+
+  // Oculta etapas vazias sem retirar do fluxo: o seletor de cada card oferece todas.
+  const visibleColumns = COLS.filter(([key])=>
+    showEmpty || tasks.some(task=>task.status===key) || key==='a_fazer' || key==='em_andamento'
+  );
+  function syncScroll(){
+    const el=scrollArea.current;
+    if(!el)return;
+    setLeft(el.scrollLeft>5);
+    setRight(el.scrollLeft+el.clientWidth<el.scrollWidth-5);
+  }
+  useEffect(()=>{
+    syncScroll();
+    const el=scrollArea.current;
+    if(!el)return;
+    const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(syncScroll):null;
+    observer?.observe(el);
+    return ()=>observer?.disconnect();
+  },[showEmpty,tasks.length]);
 
   function move(id: string, status: string) {
     const t = tasks.find((x) => x.id === id);
@@ -24,18 +49,43 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
   return (
     <div>
       {error && <p role="alert" className="mb-3 rounded-xl bg-danger/10 p-3 text-sm text-danger">{error}</p>}
-      <div className={`flex gap-4 overflow-x-auto pb-4 ${pending ? 'opacity-70' : ''}`}>
-        {COLS.map(([key, label]) => {
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-xs text-muted">
+          <Columns3 className="h-4 w-4" aria-hidden/>
+          {visibleColumns.length} etapas visíveis · {tasks.length} tarefas
+        </p>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={()=>setShowEmpty(value=>!value)}
+            aria-pressed={showEmpty} className="rounded-lg border border-line px-3 py-2 text-[11px] font-semibold text-muted hover:bg-subtle hover:text-fg">
+            {showEmpty?'Ocultar etapas vazias':'Mostrar todas as etapas'}
+          </button>
+          <button type="button" onClick={()=>scrollArea.current?.scrollBy({left:-285,behavior:'smooth'})}
+            disabled={!left} aria-label="Colunas anteriores"
+            className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:opacity-30">
+            <ChevronLeft className="h-4 w-4"/>
+          </button>
+          <button type="button" onClick={()=>scrollArea.current?.scrollBy({left:285,behavior:'smooth'})}
+            disabled={!right} aria-label="Próximas colunas"
+            className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:opacity-30">
+            <ChevronRight className="h-4 w-4"/>
+          </button>
+        </div>
+      </div>
+      <div ref={scrollArea} onScroll={syncScroll}
+        aria-label="Quadro de tarefas por etapa"
+        className={`flex gap-3 overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:thin] ${pending ? 'opacity-70' : ''}`}>
+
+        {visibleColumns.map(([key, label]) => {
           const items = tasks.filter((t) => t.status === key);
           return (
             <section key={key} aria-label={label} onDragOver={(e) => { e.preventDefault(); setOver(key); }} onDragLeave={() => setOver(null)}
               onDrop={(e) => { e.preventDefault(); setOver(null); move(e.dataTransfer.getData('text/plain'), key); }}
-              className={`w-72 shrink-0 rounded-2xl border bg-subtle/50 p-3 ${over === key ? 'border-fg' : 'border-line'}`}>
+              className={`w-[255px] shrink-0 rounded-2xl border p-3 transition-opacity sm:w-[270px] ${over === key ? 'border-lime bg-lime/10 ring-2 ring-lime/20' : key==='entregue' ? 'border-line/60 bg-subtle/25 opacity-60 hover:opacity-100 focus-within:opacity-100' : 'border-line bg-subtle/50'}`}>
               <header className="mb-3 flex items-baseline justify-between px-1.5"><h3 className="text-sm font-semibold">{label}</h3><span className="text-xs text-muted">{items.length}</span></header>
-              <div className="space-y-2.5">
+              <div className="max-h-[min(67vh,680px)] min-h-[90px] space-y-2.5 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]">
                 {items.map((t) => (
-                  <article key={t.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="cursor-grab rounded-xl border border-line bg-surface p-3.5 active:cursor-grabbing">
-                    <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} /><Link href={`/projetos/tarefas/${t.id}`} className="text-sm font-medium hover:underline">{t.title}</Link></div>
+                  <article key={t.id} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="cursor-grab rounded-xl border border-line bg-surface p-3.5 transition-shadow hover:shadow-sm active:cursor-grabbing">
+                    <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} /><Link href={`/projetos/tarefas/${t.id}`} className="text-sm font-medium hover:underline">{taskCode(t.task_number)&&<span className="mr-1.5 font-mono text-[11px] text-muted">{taskCode(t.task_number)}</span>}{t.title}</Link></div>
                     <div className="mt-1 text-xs text-muted">{t.client}{t.project ? ` · ${t.project}` : ''}</div>
                     <div className="mt-2 flex items-center justify-between text-xs"><span className={t.late ? 'font-medium text-danger' : 'text-muted'}>{t.due_on ? t.due_on.split('-').reverse().slice(0, 2).join('/') : 'Sem prazo'}{t.late ? ' · atrasada' : ''}</span><span className="text-muted">{[...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].map((n) => n.split(' ')[0]).join(', ') || 'Sem resp.'}</span></div>
                     {(t.area || t.origin === 'cliente') && <div className="mt-2 flex flex-wrap gap-1">{t.area && <span className="badge">{AREAS[t.area]}</span>}{t.origin === 'cliente' && <span className="badge bg-lime/40">Pedido do cliente</span>}</div>}
