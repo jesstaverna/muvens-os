@@ -42,7 +42,7 @@ export function EditorialProductionLink({activityId,linkedId,production,canEdit}
     !production.linkedTaskIds.includes(task.id)
     &&(!projectId||task.project_id===projectId)
     &&(!search.trim()||[task.title,taskCode(task.task_number)]
-      .some(text=>text.toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')))
+      .some(text=>text.toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'))))
   )??[],[production,projectId,search]);
   if(!production)return null;
 
