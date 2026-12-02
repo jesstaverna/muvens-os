@@ -3,7 +3,8 @@
 import {useEffect,useRef,useState} from 'react';
 import type {DragEvent,MouseEvent} from 'react';
 import {useRouter} from 'next/navigation';
-import {CalendarDays,ChevronLeft,ChevronRight,Clapperboard,Columns3,Copy,GripVertical,Image as ImageIcon,MoveRight,Pause,Search} from 'lucide-react';
+import Link from 'next/link';
+import {CalendarClock,CalendarDays,ChevronLeft,ChevronRight,Clapperboard,Columns3,Copy,GripVertical,Image as ImageIcon,MoveRight,Pause,Search} from 'lucide-react';
 import {EDITORIAL_STATES,editorialStatus} from '@/lib/editorial';
 import {EditorialProgress} from './EditorialBriefingTabs';
 import {moveEditorialCard} from './editorial-actions';
@@ -219,6 +220,12 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit,product
                 </div>
                 {c.task_id&&<span className="mt-2 inline-flex items-center gap-1 rounded-full border border-lime/30 bg-lime/10 px-2 py-1 text-[10px] text-fg">Tarefa vinculada</span>}
                 <EditorialProgress description={c.description}/>
+                {c.status==='aprovado'&&c.channel?.toLowerCase()==='instagram'&&
+                  <Link href={'/marketing?brand='+brand+'&tab=schedule'}
+                    onDragStart={event=>event.stopPropagation()}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-lime/30 bg-lime/10 px-2 py-1.5 text-[11px] font-semibold text-fg hover:bg-lime/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
+                    <CalendarClock className="h-3.5 w-3.5" aria-hidden/> Ver agendamento
+                  </Link>}
                 {canEdit&&isStage(c.status)&&<details className="mt-3 border-t border-line pt-2">
                   <summary className="flex cursor-pointer list-none items-center gap-1 text-[11px] text-muted hover:text-fg">
                     <MoveRight className="h-3.5 w-3.5"/> Mover para...
