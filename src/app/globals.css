@@ -50,7 +50,6 @@ body { @apply bg-bg text-fg font-sans antialiased; }
   outline-offset: 3px;
 }
 :where(button,input,select,textarea):disabled { cursor: not-allowed; }
-:where(table) { border-collapse: separate; border-spacing: 0; }
 :where(.th) { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
