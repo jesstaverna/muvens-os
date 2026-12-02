@@ -251,7 +251,7 @@ export function TaskBoard({tasks,people,canWrite,grouping,links}:{
           }}
           className={'w-[282px] shrink-0 overflow-hidden rounded-2xl border transition-colors sm:w-[294px] '+
             (over===column.key?'border-lime bg-lime/10 ring-2 ring-lime/15':
-             column.isDelivered?'border-line/60 bg-subtle/25 opacity-65 hover:opacity-100 focus-within:opacity-100':
+             column.isDelivered?'border-line/60 bg-subtle/25 opacity-60 hover:opacity-100 focus-within:opacity-100':
              'border-line bg-subtle/40')}>
           <header className="flex items-center justify-between gap-3 border-b border-line/60 p-3">
             <div className="flex min-w-0 items-center gap-2">
