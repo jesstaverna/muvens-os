@@ -4,7 +4,7 @@ import { getLegalCompany, LEGAL_UPDATED_AT } from '@/lib/legal';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
-  title: 'Termos de Serviço — Muvens OS',
+  title: { absolute: 'Termos de Serviço — Muvens OS' },
   description: 'Condições de acesso e uso do Muvens OS, sistema de gestão interna da Muvens Agência.',
   robots: { index: true, follow: true },
   alternates: { canonical: '/termos-de-servico' },

@@ -3,7 +3,7 @@ import { getLegalCompany, LEGAL_UPDATED_AT } from '@/lib/legal';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
-  title: 'Política de Privacidade — Muvens OS',
+  title: { absolute: 'Política de Privacidade — Muvens OS' },
   description: 'Como o Muvens OS, sistema de gestão da Muvens Agência, coleta, usa, armazena e protege dados pessoais e dados obtidos por APIs de terceiros (LGPD e Google API Services User Data Policy).',
   robots: { index: true, follow: true },
   alternates: { canonical: '/privacidade' },
