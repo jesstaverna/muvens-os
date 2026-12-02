@@ -10,7 +10,7 @@ import { requireModule } from '@/lib/session';
 import { MODULES } from '@/lib/permissions';
 import { dateBR, money } from '@/lib/format';
 import { monthRange, TASK_STATUS, todayBR } from '@/lib/domain';
-import { taskDisplayTitle } from '@/lib/projects/task-label';
+import { taskDisplayTitle, taskProjectClientName, type TaskProjectRelation } from '@/lib/projects/task-label';
 import { HomeSearchButton } from '@/components/HomeSearchButton';
 
 export const metadata = { title: 'Início | MUVENS OS' };
@@ -20,7 +20,7 @@ const number=(v:unknown)=>Number(v??0).toLocaleString('pt-BR');
 const MONTHS=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const NETWORKS:Record<string,string>={instagram:'Instagram',facebook:'Facebook',linkedin:'LinkedIn'};
 
-type Task={id:string;task_number:number|null;title:string;status:string;priority:string;due_on:string|null;project_id:string;assignee_id:string|null};
+type Task={id:string;task_number:number|null;title:string;status:string;priority:string;due_on:string|null;project_id:string;assignee_id:string|null;projects:TaskProjectRelation|TaskProjectRelation[]|null};
 type QuickAction={label:string;href:string;Icon:LucideIcon;tint:string;module:string};
 type SocialPeriod={platform:string;reach:number;engagements:number;source:string;metric_flags:Record<string,unknown>|null};
 type SocialPost={id:string;post_title:string;platform:string;published_on:string;post_url:string|null;interactions:number;reach:number};
@@ -73,21 +73,19 @@ export default async function Inicio() {
   const shortcuts=actionItems.filter(action=>can(action.module));
 
   const [
-    mine,recent,pending,late,projectsActive,projectRows,clientRows,
+    mine,recent,pending,late,projectsActive,
     lastLeads,calendar,unread,financial,goal,internalClient,
   ]=await Promise.all([
-    supabase.from('tasks').select('id,task_number,title,status,priority,due_on,project_id,assignee_id')
+    supabase.from('tasks').select('id,task_number,title,status,priority,due_on,project_id,assignee_id,projects(name,clients(name))')
       .eq('assignee_id',profile.id).not('status','in','(entregue,cancelada)')
       .order('created_at',{ascending:false}).limit(4),
-    supabase.from('tasks').select('id,task_number,title,status,priority,due_on,project_id,assignee_id')
+    supabase.from('tasks').select('id,task_number,title,status,priority,due_on,project_id,assignee_id,projects(name,clients(name))')
       .not('status','in','(entregue,cancelada)')
       .order('created_at',{ascending:false}).limit(4),
     supabase.from('tasks').select('id',{count:'exact',head:true}).eq('status','solicitada').eq('origin','cliente'),
     supabase.from('tasks').select('id',{count:'exact',head:true})
       .lt('due_on',today).in('status',['solicitada','aguardando_cliente','a_fazer','em_andamento','produzido','enviado','ajustes','aprovado']),
     supabase.from('projects').select('id',{count:'exact',head:true}).eq('status','em_andamento'),
-    supabase.from('projects').select('id,name,client_id').order('created_at',{ascending:false}).limit(250),
-    supabase.from('clients').select('id,name').order('name').limit(250),
     crm?supabase.from('leads').select('id,name,company,created_at')
       .order('created_at',{ascending:false}).limit(2):Promise.resolve({data:null,error:null}),
     supabase.from('marketing_activities').select('id,title,channel,status,planned_on')
@@ -102,12 +100,8 @@ export default async function Inicio() {
       :Promise.resolve({data:null,error:null}),
   ]);
 
-  const projectMap=new Map((projectRows.data??[]).map(p=>[p.id,p]));
-  const clientMap=new Map((clientRows.data??[]).map(c=>[c.id,c.name]));
-  const titleFor=(t:Task)=>{
-    const p=projectMap.get(t.project_id);
-    return taskDisplayTitle(t.task_number,p?clientMap.get(p.client_id)??p.name:null,t.title);
-  };
+  const titleFor=(task:Task)=>
+    taskDisplayTitle(task.task_number,taskProjectClientName(task.projects),task.title);
   const tasks=((mine.data?.length?mine.data:recent.data)??[]) as Task[];
   const taskError=Boolean(mine.error||recent.error);
   const pendingNumber=pending.error?null:(pending.count??0);
