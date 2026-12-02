@@ -12,7 +12,7 @@ export type EditorialComment = {
   body: string;
   created_at: string;
 };
-type CommentResult = {ok:boolean;message?:string;comments?:EditorialComment[]};
+type CommentResult = {ok:boolean;message?:string;comments?:EditorialComment[];viewer_id?:string};
 
 export async function listEditorialComments(activityId:string):Promise<CommentResult> {
   const {supabase,profile}=await requireModule('marketing');
@@ -29,7 +29,7 @@ export async function listEditorialComments(activityId:string):Promise<CommentRe
   const ids=[...new Set((rows??[]).map(row=>row.author_id))];
   const {data:authors}=ids.length?await supabase.from('profiles').select('id,full_name').in('id',ids):{data:[] as {id:string;full_name:string|null}[]};
   const byId=new Map((authors??[]).map(p=>[p.id,p.full_name||'Equipe']));
-  return {ok:true,comments:(rows??[]).map(row=>({
+  return {ok:true,viewer_id:profile.id,comments:(rows??[]).map(row=>({
     id:row.id,author_id:row.author_id,body:row.body,created_at:row.created_at,
     author_name:byId.get(row.author_id)??'Equipe'
   }))};
