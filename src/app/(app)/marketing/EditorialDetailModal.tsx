@@ -10,6 +10,7 @@ import {EDITORIAL_STATES,editorialStatus} from '@/lib/editorial';
 import {EditorialBriefingTabs,EditorialProgress} from './EditorialBriefingTabs';
 import {listEditorialComments,postEditorialComment,type EditorialComment} from './editorial-comment-actions';
 import type {EditorialBoardCard} from './EditorialKanban';
+import {EditorialCommentThread} from './EditorialCommentThread';
 import {EditorialProductionLink, type ProductionData} from './EditorialProductionLink';
 
 type View='descricao'|'etapas'|'comentarios';
@@ -26,6 +27,7 @@ function date(iso:string|null){
 
 function Comments({activityId,enabled}:{activityId:string;enabled:boolean}){
   const [items,setItems]=useState<EditorialComment[]>([]);
+  const [viewerId,setViewerId]=useState('');
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
   const [draft,setDraft]=useState('');
@@ -39,7 +41,7 @@ function Comments({activityId,enabled}:{activityId:string;enabled:boolean}){
     setError('');
     try {
       const result=await listEditorialComments(activityId);
-      if(result.ok){setItems(result.comments??[]);setLoaded(true);}
+      if(result.ok){setItems(result.comments??[]);setViewerId(result.viewer_id??'');setLoaded(true);}
       else setError(result.message??'Não foi possível carregar os comentários.');
     }catch{setError('Não foi possível carregar os comentários agora.');}
     finally{setLoading(false);}
@@ -67,19 +69,10 @@ function Comments({activityId,enabled}:{activityId:string;enabled:boolean}){
       <h3 className="text-[15px] font-semibold">Conversa sobre este conteúdo</h3>
       <p className="mt-1 text-xs leading-5 text-muted">Use os comentários para registrar ajustes, decisões e aprovações internas.</p>
     </div>
-    <div className="min-h-[160px] space-y-3 rounded-2xl bg-subtle/45 p-3 sm:p-4">
+    <div className="min-h-[160px]">
       {loading&&!loaded&&<p className="py-8 text-center text-sm text-muted">Carregando comentários...</p>}
       {error&&!loaded&&!loading&&<button type="button" className="btn btn-sm mx-auto block" onClick={()=>void load()}>Tentar novamente</button>}
-      {!loading&&loaded&&items.length===0&&<p className="py-8 text-center text-sm text-muted">Ainda não há comentários. Comece a conversa abaixo.</p>}
-      {items.map(item=><div key={item.id} className="rounded-xl border border-line bg-surface px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <span className="font-semibold">{item.author_name}</span>
-          <time className="text-muted" dateTime={item.created_at}>
-            {new Date(item.created_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})}
-          </time>
-        </div>
-        <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-6">{item.body}</p>
-      </div>)}
+      {loaded&&<EditorialCommentThread comments={items} viewerId={viewerId}/>}
       <div ref={end}/>
     </div>
     <form onSubmit={e=>void submit(e)} className="space-y-2">
@@ -113,7 +106,28 @@ export function EditorialDetailModal({
   const [tab,setTab]=useState<View>('descricao');
   const dialog=useRef<HTMLDivElement|null>(null);
   const tabs=useRef<Array<HTMLButtonElement|null>>([]);
-  useEffect(()=>{dialog.current?.focus();},[]);
+  useEffect(()=>{
+    const element=dialog.current;
+    if(!element)return;
+    element.focus();
+    // Impede que Tab navegue para o Kanban atrás da janela de detalhes.
+    const trapFocus=(event:KeyboardEvent)=>{
+      if(event.key!=='Tab')return;
+      const focusable=Array.from(element.querySelectorAll<HTMLElement>(
+        'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+      )).filter(node=>node.getClientRects().length>0&&node.getAttribute('aria-hidden')!=='true');
+      if(!focusable.length){event.preventDefault();element.focus();return;}
+      const first=focusable[0],last=focusable[focusable.length-1];
+      const active=document.activeElement;
+      if(event.shiftKey&&(active===first||!element.contains(active))){
+        event.preventDefault();last.focus();
+      }else if(!event.shiftKey&&(active===last||!element.contains(active))){
+        event.preventDefault();first.focus();
+      }
+    };
+    document.addEventListener('keydown',trapFocus);
+    return ()=>document.removeEventListener('keydown',trapFocus);
+  },[]);
   return <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#080B08]/65 p-0 backdrop-blur-[3px] sm:p-3 lg:p-6"
     onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="editorial-full-title" tabIndex={-1}
