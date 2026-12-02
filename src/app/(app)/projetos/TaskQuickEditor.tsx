@@ -27,7 +27,7 @@ export function TaskQuickEditor({
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const next:QuickTaskChange={
-    assignee_id:assignee||null,due_on:deadline||null,priority:priority as QuickTaskChange['priority']
+    assignee_id:assignee||null,due_on:deadline||null,priority
   };
   const changed=hasQuickTaskChanges(original,next);
   const missing=!!task.assignee_id&&!people.some(person=>person.id===task.assignee_id);
@@ -79,7 +79,7 @@ export function TaskQuickEditor({
     </label>
     <label className="block text-[11px] font-semibold text-muted">
       Prioridade
-      <select value={priority} onChange={event=>setPriority(event.target.value)}
+      <select value={priority} onChange={event=>setPriority(event.target.value as QuickTaskChange['priority'])}
         disabled={busy} className="input mt-1 !w-full !py-2 !text-xs">
         {Object.entries(PRIORITY).map(([key,value])=><option key={key} value={key}>{value.label}</option>)}
       </select>
