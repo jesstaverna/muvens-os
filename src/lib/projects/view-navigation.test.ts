@@ -28,6 +28,15 @@ describe('Projetos — navegação simplificada',()=>{
     expect(url.searchParams.get('by')).toBe('pessoa');
     expect(url.searchParams.get('d')).toBe('30');
   });
+  it('preserva agrupamento por responsável ao aplicar filtros e permite voltar por etapa',()=>{
+    const p=new URL('https://example.com'+projectViewHref('kanban',{board:'person',client:'client-a',priority:'alta'}));
+    expect(p.searchParams.get('board')).toBe('person');
+    expect(p.searchParams.get('client')).toBe('client-a');
+    expect(p.searchParams.get('priority')).toBe('alta');
+    const s=new URL('https://example.com'+projectViewHref('kanban',{board:'status',client:'client-a'}));
+    expect(s.searchParams.get('board')).toBe('status');
+    expect(s.searchParams.get('client')).toBe('client-a');
+  });
   it('pagina a lista sem perder os filtros',()=>{
     expect(PROJECT_LIST_PAGE_SIZE).toBe(80);
     expect(projectListPage('2')).toBe(2);
