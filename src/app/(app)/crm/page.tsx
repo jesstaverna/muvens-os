@@ -10,7 +10,7 @@ import { monthRange, todayBR } from '@/lib/domain';
 import { LinkButton } from '@/components/LinkButton';
 
 export const metadata = { title: 'CRM e Leads' };
-type SP = { view?: string; q?: string; owner?: string; origin?: string };
+type SP = { view?: string; q?: string; owner?: string; origin?: string; channel?: string };
 
 export default async function CRM({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase } = await requireModule('crm');
@@ -23,7 +23,10 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   let query = supabase.from('leads').select('id, name, company, whatsapp, phone, email, source, service_interest, notes, form_origin, potential_value, stage_id, owner:profiles!leads_owner_id_fkey(full_name), owner_id, last_contact_at, created_at, next_action, next_action_at, pipeline_stages(name, kind)').order('created_at', { ascending: false }).limit(500);
   if (q) query = query.or(`name.ilike.%${q}%,company.ilike.%${q}%,email.ilike.%${q}%`);
   if (sp.owner) query = query.eq('owner_id', sp.owner);
-  const origin = sp.origin === 'sites' || sp.origin === 'diagnostico' ? sp.origin : '';
+  const origin = sp.origin === 'sites' || sp.origin === 'diagnostico' || sp.origin === 'gmn' ? sp.origin : '';
+  const channels = ['Google Ads', 'Meta Ads', 'Google Orgânico', 'Social Orgânico', 'Tráfego Direto', 'Outros', 'Facebook Ads', 'Instagram Ads'];
+  const channel = channels.includes(sp.channel ?? '') ? sp.channel! : '';
+  if (channel) query = query.eq('source', channel);
   if (origin) query = query.eq('form_origin', origin);
 
   const [{ data: stages }, { data: leads }, { data: conv }, { data: owners }, { data: reminders }] = await Promise.all([
@@ -38,11 +41,11 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   const k: KLead[] = (leads ?? []).map((l) => {
     const d = relativeDays(l.last_contact_at ?? l.created_at, now) ?? 0;
     const owner = Array.isArray(l.owner) ? l.owner[0] : l.owner;
-    return { id: l.id, name: l.name, company: l.company, potential_value: Number(l.potential_value), owner: owner?.full_name ?? null, stage_id: l.stage_id, daysSinceContact: d, stale: d >= 3, origin: formOrigin(l.service_interest, l.notes, l.form_origin) };
+    return { id: l.id, name: l.name, company: l.company, potential_value: Number(l.potential_value), owner: owner?.full_name ?? null, stage_id: l.stage_id, daysSinceContact: d, stale: d >= 3, channel: l.form_origin === 'gmn' ? l.source : null, origin: formOrigin(l.service_interest, l.notes, l.form_origin) };
   });
   const c = (conv ?? {}) as Record<string, number>;
   const stale = k.filter((l) => l.stale && stages?.find((s) => s.id === l.stage_id)?.kind === 'open').length;
-  const href = (v: string) => `/crm?view=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}${sp.owner ? `&owner=${encodeURIComponent(sp.owner)}` : ''}${origin ? `&origin=${origin}` : ''}`;
+  const href = (v: string) => `/crm?view=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}${sp.owner ? `&owner=${encodeURIComponent(sp.owner)}` : ''}${origin ? `&origin=${origin}` : ''}${channel ? `&channel=${encodeURIComponent(channel)}` : ''}`;
 
   // agenda: próximas ações + lembretes agrupados por dia
   const agenda = new Map<string, { when: string; label: string; lead: string; id: string }[]>();
@@ -50,7 +53,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
     const day = l.next_action_at.slice(0, 10); (agenda.get(day) ?? agenda.set(day, []).get(day)!).push({ when: l.next_action_at, label: l.next_action, lead: l.name, id: l.id });
   }
   for (const r of reminders ?? []) {
-    if (origin && !(leads ?? []).some(l => l.id === r.lead_id)) continue;
+    if ((origin || channel) && !(leads ?? []).some(l => l.id === r.lead_id)) continue;
     const day = r.due_at.slice(0, 10); const lead = Array.isArray(r.leads) ? r.leads[0] : r.leads;
     (agenda.get(day) ?? agenda.set(day, []).get(day)!).push({ when: r.due_at, label: `Lembrete: ${r.title}`, lead: lead?.name ?? '', id: r.lead_id });
   }
@@ -71,13 +74,14 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
       <FilterPanel ariaLabel="Filtrar leads" className="flex flex-wrap items-center gap-2"><input type="hidden" name="view" value={view} />
           <input name="q" defaultValue={q} maxLength={80} placeholder="Buscar nome, empresa, e-mail" className="input min-w-0 flex-[2_1_190px] !py-2.5" aria-label="Buscar leads" />
           <select name="owner" defaultValue={sp.owner ?? ''} className="input min-w-0 flex-[1_1_145px] !py-2.5" aria-label="Responsável"><option value="">Todos</option>{owners?.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</select>
-          <select name="origin" defaultValue={origin} className="input min-w-0 flex-[1_1_160px] !py-2.5" aria-label="Origem do formulário"><option value="">Todas as origens</option><option value="sites">LP SITE CONTABILIDADE</option><option value="diagnostico">DIAGNÓSTICO SITE</option></select>
+          <select name="origin" defaultValue={origin} className="input min-w-0 flex-[1_1_160px] !py-2.5" aria-label="Origem do formulário"><option value="">Todas as origens</option><option value="sites">LP SITE CONTABILIDADE</option><option value="diagnostico">DIAGNÓSTICO SITE</option><option value="gmn">LP GOOGLE MEU NEGÓCIO</option></select>
+          <select name="channel" defaultValue={channel} className="input min-w-0 flex-[1_1_145px] !py-2.5" aria-label="Canal de aquisição"><option value="">Todos os canais</option>{channels.map(c => <option key={c} value={c}>{c}</option>)}</select>
           <button className="btn btn-primary">Aplicar</button>
-          {(q||sp.owner||origin)&&<Link href={'/crm?view='+view} className="px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">Limpar filtros</Link>}
+          {(q||sp.owner||origin||channel)&&<Link href={'/crm?view='+view} className="px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">Limpar filtros</Link>}
       </FilterPanel>
 
       {!k.length ? (
-        <Empty title={q || sp.owner || origin ? 'Nenhum lead encontrado' : 'Nenhum lead ainda'} text="Cadastre o primeiro lead manualmente. Quando o RD Station/RD Conversas for conectado (Fase 3), os leads chegam automaticamente." action={<LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton>} />
+        <Empty title={q || sp.owner || origin || channel ? 'Nenhum lead encontrado' : 'Nenhum lead ainda'} text="Cadastre o primeiro lead manualmente. Quando o RD Station/RD Conversas for conectado (Fase 3), os leads chegam automaticamente." action={<LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton>} />
       ) : view === 'kanban' ? (
         <KanbanBoard stages={(stages ?? []) as { id: string; name: string; kind: 'open' | 'won' | 'lost' }[]} leads={k} />
       ) : view === 'lista' ? (
