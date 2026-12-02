@@ -13,7 +13,7 @@ describe('nichos estratégicos no Radar',()=>{
     expect(html).toContain('Foco Muvens');
     expect((html.match(/Preparar busca/g)??[])).toHaveLength(6);
     expect(html).toContain('Buscar prospectos');
-    expect(html).toContain('não');
+    expect(html).toContain('Não é ranking de demanda comprovada');
     expect(html).toContain('#buscar-empresas');
   });
 
