@@ -22,6 +22,7 @@ describe('Editorial content editing', () => {
   });
   it('does not confuse approved content with a published post', () => {
     expect(editorialStatus('aprovado').label).toBe('Aprovado');
+    expect(editorialStatus('entregue').label).toBe('Entregue');
     expect(editorialStatus('concluido').label).toBe('Concluído');
   });
 });
