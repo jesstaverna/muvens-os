@@ -13,6 +13,8 @@ import { ManualPublicationReview } from './ManualPublicationReview';
 import { AutomaticPublicationReview } from './AutomaticPublicationReview';
 import { publicationKind } from '@/lib/instagram/publication-formats';
 import { PublicationMediaSelection } from './PublicationMediaSelection';
+import { PreparedPublicationEditor } from './PreparedPublicationEditor';
+import { canEditPreparedPublication,publicationStatusAdvice } from '@/lib/publication-queue-edit';
 import { editorialCaption } from '@/lib/editorial-caption';
 const stateLabels:Record<string,string>={prepared:'Preparado',cancelled:'Cancelado',creating:'Processando mídia',container_ready:'Contêiner criado',publishing:'Publicando',published:'Publicado',failed:'Falha',uncertain:'Requer verificação'};
 
@@ -23,7 +25,7 @@ export async function SchedulingQueue({brand}:{brand:InstagramBrand}) {
   const admin=createAdminClient();
   const [{data:activities,error},{data:queue,error:queueError}]=await Promise.all([
     supabase.from('marketing_activities').select('id,title,format,planned_on,description').eq('plan_id',EDITORIAL_PLAN_IDS.muvens).eq('kind','conteudo').eq('status','aprovado').eq('channel','instagram').order('planned_on').limit(50),
-    admin.from('editorial_publish_queue').select('id,activity_id,publication_mode,scheduled_at,state,caption,media_path,published_media_id,last_error,armed_at,media_kind,media_paths,child_container_ids').eq('brand','muvens').order('scheduled_at').limit(100)
+    admin.from('editorial_publish_queue').select('id,activity_id,publication_mode,scheduled_at,state,caption,media_path,published_media_id,last_error,armed_at,claimed_at,container_id,media_kind,media_paths,child_container_ids').eq('brand','muvens').order('scheduled_at').limit(100)
   ]);
   if(error||queueError) return <section className="card text-sm text-muted">Fila de preparação ainda indisponível. A publicação automática permanece desativada.</section>;
   // A fila também contém itens já publicados, cancelados ou em processamento.
@@ -60,7 +62,16 @@ export async function SchedulingQueue({brand}:{brand:InstagramBrand}) {
       ?<Link className="hover:underline focus-visible:underline" href={calendarHref(q.activity_id,activityById.get(q.activity_id)?.planned_on)}>
         {activityById.get(q.activity_id)?.title}
       </Link>
-      :'Conteúdo '+q.activity_id.slice(0,8)}</p><p className="text-xs text-muted">{q.publication_mode==='manual'?'Manual':q.scheduled_at?'Automática · '+new Date(q.scheduled_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Automática · horário indisponível'} · {stateLabels[q.state]??q.state}{q.media_kind==='carousel'&&q.state==='prepared'?' · '+(q.child_container_ids?.length??0)+' de '+(q.media_paths?.length??0)+' cards preparados':''}</p></div>{q.state==='prepared'&&<form action={cancelPrepared.bind(null,q.id)}><SubmitButton className="btn btn-sm" confirm="Cancelar este registro de preparação?">Cancelar</SubmitButton></form>}{q.last_error&&<p className="w-full text-xs text-muted">{q.last_error}</p>}{q.published_media_id&&<p className="w-full text-xs text-muted">ID Meta: {q.published_media_id}</p>}{q.publication_mode==='manual'?<ManualPublicationReview id={q.id} activityId={q.activity_id} mediaPath={q.media_path} mediaPaths={q.media_paths} caption={q.caption} state={q.state}/>:<AutomaticPublicationReview id={q.id} activityId={q.activity_id} mediaPath={q.media_path} mediaPaths={q.media_paths} caption={q.caption} state={q.state} armedAt={q.armed_at} scheduledAt={q.scheduled_at} enabled={automaticEnabled}/>}</div>)}</div>:<p className="text-sm text-muted">Nenhum conteúdo preparado.</p>}
+      :'Conteúdo '+q.activity_id.slice(0,8)}</p><p className="text-xs text-muted">{q.publication_mode==='manual'?'Manual':q.scheduled_at?'Automática · '+new Date(q.scheduled_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Automática · horário indisponível'} · {stateLabels[q.state]??q.state}{q.media_kind==='carousel'&&q.state==='prepared'?' · '+(q.child_container_ids?.length??0)+' de '+(q.media_paths?.length??0)+' cards preparados':''}</p></div>{q.state==='prepared'&&<form action={cancelPrepared.bind(null,q.id)}><SubmitButton className="btn btn-sm" confirm="Cancelar este registro de preparação?">Cancelar</SubmitButton></form>}{q.last_error&&<p className="w-full text-xs text-muted">{q.last_error}</p>}{q.published_media_id&&<p className="w-full text-xs text-muted">ID Meta: {q.published_media_id}</p>}
+        {canEditPreparedPublication(q)&&<PreparedPublicationEditor id={q.id}
+          mode={q.publication_mode==='automatic'?'automatic':'manual'}
+          scheduledAt={q.scheduled_at} caption={q.caption}/>}
+        {publicationStatusAdvice(q.state)&&<p role={['failed','uncertain'].includes(q.state)?'alert':'status'}
+          className={'w-full rounded-lg border px-3 py-2 text-xs leading-5 '+
+            (['failed','uncertain'].includes(q.state)?'border-amber-500/25 bg-amber-500/10 text-warn':'border-line bg-subtle text-muted')}>
+          {publicationStatusAdvice(q.state)}
+        </p>}
+        {q.publication_mode==='manual'?<ManualPublicationReview id={q.id} activityId={q.activity_id} mediaPath={q.media_path} mediaPaths={q.media_paths} caption={q.caption} state={q.state}/>:<AutomaticPublicationReview id={q.id} activityId={q.activity_id} mediaPath={q.media_path} mediaPaths={q.media_paths} caption={q.caption} state={q.state} armedAt={q.armed_at} scheduledAt={q.scheduled_at} enabled={automaticEnabled}/>}</div>)}</div>:<p className="text-sm text-muted">Nenhum conteúdo preparado.</p>}
     </div>
     <div className="rounded-xl border border-line bg-subtle/40 px-4 py-3 text-xs leading-5 text-muted">
       <strong className="text-fg">Planejamento → aprovação → preparação → publicação.</strong> Somente conteúdos editoriais aprovados entram nesta lista. Preparar um registro não publica nem confirma o agendamento; acompanhe o estado real na fila acima.
@@ -91,6 +102,6 @@ export async function SchedulingQueue({brand}:{brand:InstagramBrand}) {
           </form>}
       </details>;
     })}
-    <p className="text-xs text-muted">Registros cancelados são preservados; reagendamento e edição da fila serão implementados antes da ativação do publicador.</p>
+    <p className="text-xs text-muted">Você pode editar legenda, modalidade e horário de preparações ainda não autorizadas. Alterações de mídia exigem nova revisão; estados com processamento, falha ou resultado incerto não são reenviados automaticamente. Registros cancelados permanecem no histórico.</p>
   </section>;
 }
