@@ -8,10 +8,12 @@ import {EDITORIAL_STATES,editorialStatus} from '@/lib/editorial';
 import {EditorialProgress} from './EditorialBriefingTabs';
 import {moveEditorialCard} from './editorial-actions';
 import {EditorialDetailModal} from './EditorialDetailModal';
+import type {ProductionData} from './EditorialProductionLink';
 
 export type EditorialBoardCard={
   id:string;title:string;channel:string|null;format:string|null;status:string;
   planned_on:string|null;description:string|null;cta:string|null;destination_url:string|null;
+  task_id:string|null;
 };
 const COLORS:Record<string,string>={
   ideia:'#93999D',planejado:'#5F93DE',em_producao:'#DDA345',
@@ -30,8 +32,9 @@ function detailsUrl(brand:string,month:string,id:string,format?:string){
   return '/marketing?'+params+'#editorial-detail';
 }
 
-export function EditorialKanban({initialCards,brand,month,format,canEdit}:{
+export function EditorialKanban({initialCards,brand,month,format,canEdit,production}:{
   initialCards:EditorialBoardCard[];brand:string;month:string;format?:string;canEdit:boolean;
+  production:ProductionData|null;
 }){
   const router=useRouter();
   const [cards,setCards]=useState(initialCards);
@@ -214,6 +217,7 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit}:{
                     <FormatIcon format={c.format}/>{c.format||'Post'}</span>
                   <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3"/>{formatDate(c.planned_on)}</span>
                 </div>
+                {c.task_id&&<span className="mt-2 inline-flex items-center gap-1 rounded-full border border-lime/30 bg-lime/10 px-2 py-1 text-[10px] text-fg">Tarefa vinculada</span>}
                 <EditorialProgress description={c.description}/>
                 {canEdit&&isStage(c.status)&&<details className="mt-3 border-t border-line pt-2">
                   <summary className="flex cursor-pointer list-none items-center gap-1 text-[11px] text-muted hover:text-fg">
@@ -242,6 +246,7 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit}:{
     {selected&&<EditorialDetailModal
       key={selected.id}
       card={selected}
+      production={production}
       canEdit={canEdit}
       saving={!!saving}
       onMove={(id,to)=>void move(id,to)}
