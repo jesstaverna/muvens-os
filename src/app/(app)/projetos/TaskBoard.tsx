@@ -1,30 +1,159 @@
 'use client';
+
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
-import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
-import { taskCode } from '@/lib/projects/task-label';
-import { moveTask } from './actions';
-import { AREAS } from '@/lib/projects/board';
+import {useRouter} from 'next/navigation';
+import {useEffect,useRef,useState,useTransition} from 'react';
+import type {DragEvent} from 'react';
+import {
+  CalendarDays,ChevronLeft,ChevronRight,Columns3,Flag,GripVertical,
+  Layers3,UserRound,UsersRound,AlertCircle,ArrowRight
+} from 'lucide-react';
+import {taskCode} from '@/lib/projects/task-label';
+import {personColumns,initials,type TaskBoardPerson} from '@/lib/projects/task-board-people';
+import {TASK_STATUS,PRIORITY} from '@/lib/domain';
+import {AREAS} from '@/lib/projects/board';
+import {moveTask} from './actions';
 
-export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number }
-const COLS = [['solicitada', 'Solicitadas'], ['aguardando_cliente', 'Aguardando cliente'], ['a_fazer', 'A fazer'], ['em_andamento', 'Em andamento'], ['produzido', 'Produzido'], ['enviado', 'Enviado ao cliente'], ['ajustes', 'Ajustes'], ['aprovado', 'Aprovado'], ['entregue', 'Entregue']] as const;
-const PRI: Record<string, string> = { urgente: 'bg-danger', alta: 'bg-amber-500', media: 'bg-blue-500', baixa: 'bg-muted' };
+export interface KTask{
+  id:string;title:string;task_number:number|null;status:string;priority:string;
+  due_on:string|null;assignee_id:string|null;assignee:string|null;assignees:string[];
+  contacts:{name:string;role:string|null}[];client:string|null;project:string|null;
+  out_of_scope:boolean;late:boolean;starts_on:string|null;review_due_on:string|null;
+  changes_due_on:string|null;area:string|null;origin:string;project_id:string;
+  client_wait_days:number;
+}
+const STAGES=[
+  ['solicitada','Solicitadas'],['aguardando_cliente','Aguardando cliente'],
+  ['a_fazer','A fazer'],['em_andamento','Em andamento'],
+  ['produzido','Produzido'],['enviado','Enviado ao cliente'],
+  ['ajustes','Ajustes'],['aprovado','Aprovado'],['entregue','Entregue']
+] as const;
 
-export function TaskBoard({ tasks }: { tasks: KTask[] }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
-  const [showEmpty, setShowEmpty] = useState(false);
-  const [left, setLeft] = useState(false);
-  const [right, setRight] = useState(false);
-  const scrollArea = useRef<HTMLDivElement>(null);
+const priorityColors:Record<string,string>={
+  urgente:'bg-red-500',alta:'bg-amber-500',media:'bg-sky-500',baixa:'bg-line'
+};
+const priorityDot:Record<string,string>={
+  urgente:'text-red-500',alta:'text-amber-500',media:'text-sky-500',baixa:'text-muted'
+};
 
-  // Oculta etapas vazias sem retirar do fluxo: o seletor de cada card oferece todas.
-  const visibleColumns = COLS.filter(([key])=>
-    showEmpty || tasks.some(task=>task.status===key) || key==='a_fazer' || key==='em_andamento'
-  );
+function dueLabel(iso:string|null):string{
+  if(!iso)return 'Sem prazo';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return 'Prazo indisponível';
+  return new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'short',timeZone:'UTC'})
+    .format(new Date(iso+'T12:00:00Z')).replace(/\.$/,'');
+}
+function TaskAvatars({task}:{task:KTask}){
+  const names=[...new Set([...(task.assignee?[task.assignee]:[]),...task.assignees])];
+  if(!names.length)return <span className="inline-flex items-center gap-1 text-[11px] text-muted"><UserRound className="h-3.5 w-3.5" aria-hidden/> Sem responsável</span>;
+  return <div className="flex min-w-0 items-center" title={names.join(', ')} aria-label={'Equipe: '+names.join(', ')}>
+    <div className="flex shrink-0 items-center -space-x-1.5">
+      {names.slice(0,3).map((name,i)=><span key={name}
+        className={'grid h-7 w-7 place-items-center rounded-full border-2 border-surface text-[9px] font-bold '+
+          (i===0?'bg-lime/25 text-fg':'bg-subtle text-muted')} aria-hidden>
+        {initials(name)}
+      </span>)}
+      {names.length>3&&<span className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-subtle text-[9px] font-bold text-muted">+{names.length-3}</span>}
+    </div>
+    <span className="ml-2 max-w-[90px] truncate text-[11px] text-muted">{names[0].split(' ')[0]}</span>
+  </div>;
+}
+function TaskCard({
+  task,grouping,pending,canWrite,onMove
+}:{
+  task:KTask;grouping:'status'|'person';pending:boolean;canWrite:boolean;
+  onMove:(id:string,status:string)=>void;
+}){
+  const detail='/projetos/tarefas/'+task.id;
+  const isDelivered=task.status==='entregue';
+  const label=TASK_STATUS[task.status]?.label??task.status;
+  const priority=PRIORITY[task.priority]?.label??'Normal';
+  return <article draggable={canWrite&&!pending&&grouping==='status'&&!isDelivered}
+    onDragStart={(event:DragEvent<HTMLElement>)=>{
+      event.dataTransfer.setData('text/plain',task.id);
+      event.dataTransfer.effectAllowed='move';
+    }}
+    className={'group relative overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition-[border-color,box-shadow] hover:border-lime/40 hover:shadow-md '+
+      (canWrite&&grouping==='status'&&!isDelivered?'cursor-grab active:cursor-grabbing':'')}>
+    <div className={'absolute inset-x-0 top-0 h-[3px] '+(priorityColors[task.priority]??'bg-line')}/>
+    <div className="space-y-2.5 px-3.5 pb-3 pt-4">
+      <div className="flex flex-wrap items-start justify-between gap-1.5">
+        <span className="max-w-[190px] truncate rounded-md border border-line bg-subtle/70 px-1.5 py-0.5 text-[10px] font-semibold text-muted" title={task.client??'Interno'}>
+          {task.client??'Interno'}
+        </span>
+        <span className={'inline-flex items-center gap-1 text-[10px] font-semibold '+(priorityDot[task.priority]??'text-muted')}
+          title={'Prioridade: '+priority}>
+          <Flag className="h-3 w-3" aria-hidden/> {priority}
+        </span>
+      </div>
+      <Link href={detail} draggable={false}
+        className="block break-words text-[13px] font-semibold leading-[1.45] text-fg hover:text-lime focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
+        {taskCode(task.task_number)&&<span className="mr-1.5 font-mono text-[10px] font-medium text-muted">{taskCode(task.task_number)}</span>}
+        {task.title}
+      </Link>
+      {task.project&&<p className="truncate text-[11px] text-muted" title={task.project}>{task.project}</p>}
+      <div className="flex flex-wrap items-center gap-1">
+        {grouping==='person'&&<span className={'rounded-md px-1.5 py-0.5 text-[10px] font-medium '+(TASK_STATUS[task.status]?.tone??'bg-subtle text-muted')}>
+          {label}
+        </span>}
+        {task.area&&<span className="rounded-md border border-line px-1.5 py-0.5 text-[10px] text-muted">
+          {AREAS[task.area]??task.area}
+        </span>}
+        {task.origin==='cliente'&&<span className="rounded-md border border-lime/30 bg-lime/10 px-1.5 py-0.5 text-[10px] text-fg">Pedido do cliente</span>}
+        {task.out_of_scope&&<span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-warn">Fora do escopo</span>}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-t border-line/60 pt-2.5">
+        <TaskAvatars task={task}/>
+        <span className={'inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums '+(task.late&&!isDelivered?'text-danger':'text-muted')}>
+          {task.late&&!isDelivered?<AlertCircle className="h-3.5 w-3.5" aria-hidden/>:<CalendarDays className="h-3.5 w-3.5" aria-hidden/>}
+          {dueLabel(task.due_on)}
+        </span>
+      </div>
+      {canWrite&&grouping==='status'&&!isDelivered&&<details className="border-t border-line/50 pt-2">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-md text-[10px] font-medium text-muted hover:text-fg">
+          Mover para outra etapa <ArrowRight className="h-3 w-3" aria-hidden/>
+        </summary>
+        <label className="mt-2 block text-[10px] text-muted" htmlFor={'move-task-'+task.id}>Nova etapa</label>
+        <select id={'move-task-'+task.id} value={task.status} disabled={pending}
+          onChange={event=>onMove(task.id,event.target.value)}
+          className="input mt-1 !w-full !py-2 !text-xs">
+          {STAGES.map(([key,text])=><option key={key} value={key}>{text}</option>)}
+        </select>
+      </details>}
+      {grouping==='person'&&<Link href={detail} className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted hover:text-fg">
+        Abrir tarefa e gerenciar responsáveis <ArrowRight className="h-3 w-3" aria-hidden/>
+      </Link>}
+    </div>
+  </article>;
+}
+type Column={key:string;label:string;items:KTask[];isDelivered?:boolean;person?:string|null};
+
+export function TaskBoard({tasks,people,canWrite,grouping,links}:{
+  tasks:KTask[];people:TaskBoardPerson[];canWrite:boolean;
+  grouping:'status'|'person';links:{status:string;person:string};
+}){
+  const router=useRouter();
+  const [pending,start]=useTransition();
+  const [error,setError]=useState<string|null>(null);
+  const [over,setOver]=useState<string|null>(null);
+  const [showEmpty,setShowEmpty]=useState(false);
+  const [left,setLeft]=useState(false),[right,setRight]=useState(false);
+  const scrollArea=useRef<HTMLDivElement|null>(null);
+  const byPerson=grouping==='person';
+
+  const columns:Column[]=byPerson
+    ?personColumns(tasks,people).map(group=>({
+      key:group.key,label:group.label,person:group.personId,
+      items:tasks.filter(task=>group.taskIds.includes(task.id))
+    }))
+    :STAGES.map(([key,label])=>({
+      key,label,isDelivered:key==='entregue',items:tasks.filter(task=>task.status===key)
+    }));
+  const visible=columns.filter(column=>showEmpty||column.items.length>0||
+    (byPerson?column.key==='unassigned':['a_fazer','em_andamento'].includes(column.key)));
+  const overdue=tasks.filter(task=>task.late&&task.status!=='entregue').length;
+  const unassigned=tasks.filter(task=>!task.assignee_id).length;
+  const viewport=scrollArea.current;
+
   function syncScroll(){
     const el=scrollArea.current;
     if(!el)return;
@@ -37,68 +166,115 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
     if(!el)return;
     const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(syncScroll):null;
     observer?.observe(el);
-    return ()=>observer?.disconnect();
-  },[showEmpty,tasks.length]);
+    return()=>observer?.disconnect();
+  },[showEmpty,tasks.length,grouping]);
 
-  function move(id: string, status: string) {
-    const t = tasks.find((x) => x.id === id);
-    if (!t || t.status === status) return;
+  function move(id:string,status:string){
+    if(!canWrite||pending)return;
+    const task=tasks.find(row=>row.id===id);
+    if(!task||task.status===status||task.status==='entregue'||!STAGES.some(([key])=>key===status))return;
     setError(null);
-    start(async () => { const err = await moveTask(id, status); if (err) setError(err); router.refresh(); });
+    start(async()=>{
+      try{
+        const err=await moveTask(id,status);
+        if(err)setError(err);
+        router.refresh();
+      }catch{
+        setError('Não foi possível atualizar esta tarefa. Confira sua conexão e tente novamente.');
+      }
+    });
   }
-  return (
-    <div>
-      {error && <p role="alert" className="mb-3 rounded-xl bg-danger/10 p-3 text-sm text-danger">{error}</p>}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-xs text-muted">
-          <Columns3 className="h-4 w-4" aria-hidden/>
-          {visibleColumns.length} etapas visíveis · {tasks.length} tarefas
-        </p>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={()=>setShowEmpty(value=>!value)}
-            aria-pressed={showEmpty} className="rounded-lg border border-line px-3 py-2 text-[11px] font-semibold text-muted hover:bg-subtle hover:text-fg">
-            {showEmpty?'Ocultar etapas vazias':'Mostrar todas as etapas'}
-          </button>
-          <button type="button" onClick={()=>scrollArea.current?.scrollBy({left:-285,behavior:'smooth'})}
-            disabled={!left} aria-label="Colunas anteriores"
-            className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:opacity-30">
-            <ChevronLeft className="h-4 w-4"/>
-          </button>
-          <button type="button" onClick={()=>scrollArea.current?.scrollBy({left:285,behavior:'smooth'})}
-            disabled={!right} aria-label="Próximas colunas"
-            className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:opacity-30">
-            <ChevronRight className="h-4 w-4"/>
-          </button>
-        </div>
-      </div>
-      <div ref={scrollArea} onScroll={syncScroll}
-        aria-label="Quadro de tarefas por etapa"
-        className={`flex gap-3 overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:thin] ${pending ? 'opacity-70' : ''}`}>
 
-        {visibleColumns.map(([key, label]) => {
-          const items = tasks.filter((t) => t.status === key);
-          return (
-            <section key={key} aria-label={label} onDragOver={(e) => { e.preventDefault(); setOver(key); }} onDragLeave={() => setOver(null)}
-              onDrop={(e) => { e.preventDefault(); setOver(null); move(e.dataTransfer.getData('text/plain'), key); }}
-              className={`w-[255px] shrink-0 rounded-2xl border p-3 transition-opacity sm:w-[270px] ${over === key ? 'border-lime bg-lime/10 ring-2 ring-lime/20' : key==='entregue' ? 'border-line/60 bg-subtle/25 opacity-60 hover:opacity-100 focus-within:opacity-100' : 'border-line bg-subtle/50'}`}>
-              <header className="mb-3 flex items-baseline justify-between px-1.5"><h3 className="text-sm font-semibold">{label}</h3><span className="text-xs text-muted">{items.length}</span></header>
-              <div className="max-h-[min(67vh,680px)] min-h-[90px] space-y-2.5 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]">
-                {items.map((t) => (
-                  <article key={t.id} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="cursor-grab rounded-xl border border-line bg-surface p-3.5 transition-shadow hover:shadow-sm active:cursor-grabbing">
-                    <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} /><Link href={`/projetos/tarefas/${t.id}`} className="text-sm font-medium hover:underline">{taskCode(t.task_number)&&<span className="mr-1.5 font-mono text-[11px] text-muted">{taskCode(t.task_number)}</span>}{t.title}</Link></div>
-                    <div className="mt-1 text-xs text-muted">{t.client}{t.project ? ` · ${t.project}` : ''}</div>
-                    <div className="mt-2 flex items-center justify-between text-xs"><span className={t.late ? 'font-medium text-danger' : 'text-muted'}>{t.due_on ? t.due_on.split('-').reverse().slice(0, 2).join('/') : 'Sem prazo'}{t.late ? ' · atrasada' : ''}</span><span className="text-muted">{[...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].map((n) => n.split(' ')[0]).join(', ') || 'Sem resp.'}</span></div>
-                    {(t.area || t.origin === 'cliente') && <div className="mt-2 flex flex-wrap gap-1">{t.area && <span className="badge">{AREAS[t.area]}</span>}{t.origin === 'cliente' && <span className="badge bg-lime/40">Pedido do cliente</span>}</div>}
-                    {t.contacts.length > 0 && <div className="mt-2 text-xs text-muted" title="Contatos do cliente">Cliente: {t.contacts.map((c) => c.name.split(' ')[0]).join(', ')}</div>}
-                    {t.out_of_scope && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Fora do escopo contratado</div>}
-                    <label className="sr-only" htmlFor={`mv-${t.id}`}>Mover {t.title}</label>
-                    <select id={`mv-${t.id}`} value={t.status} onChange={(e) => move(t.id, e.target.value)} className="mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs">{COLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                  </article>))}
-                {!items.length && <p className="px-1.5 py-6 text-center text-xs text-muted">—</p>}
-              </div>
-            </section>);
-        })}
+  return <section aria-label="Quadro de tarefas" className="min-w-0 space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+          {byPerson?<UsersRound className="h-4 w-4 text-muted" aria-hidden/>:<Columns3 className="h-4 w-4 text-muted" aria-hidden/>}
+          {tasks.length} tarefas
+        </span>
+        {overdue>0&&<span className="inline-flex items-center gap-1 text-[11px] font-medium text-danger">
+          <AlertCircle className="h-3.5 w-3.5" aria-hidden/>{overdue} em atraso
+        </span>}
+        <span className="inline-flex items-center gap-1 text-[11px] text-muted">
+          <UserRound className="h-3.5 w-3.5" aria-hidden/>{unassigned} sem responsável
+        </span>
+      </div>
+      <div className="flex items-center gap-1 rounded-lg border border-line bg-subtle/50 p-1"
+        role="group" aria-label="Agrupar tarefas por">
+        <Link href={links.status} aria-current={!byPerson?'page':undefined}
+          className={'inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-[11px] font-semibold '+(!byPerson?'bg-lime text-black shadow-sm':'text-muted hover:bg-surface hover:text-fg')}>
+          <Layers3 className="h-3.5 w-3.5" aria-hidden/> Por etapa
+        </Link>
+        <Link href={links.person} aria-current={byPerson?'page':undefined}
+          className={'inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-[11px] font-semibold '+(byPerson?'bg-lime text-black shadow-sm':'text-muted hover:bg-surface hover:text-fg')}>
+          <UsersRound className="h-3.5 w-3.5" aria-hidden/> Por responsável
+        </Link>
       </div>
     </div>
-  );
+    {error&&<p role="alert" className="rounded-xl border border-danger/20 bg-danger/10 px-4 py-3 text-xs text-danger">{error}</p>}
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-[11px] text-muted">
+        {visible.length} colunas · {byPerson
+          ?'Agrupado pelo responsável principal; outros participantes aparecem nos cards.'
+          :'Arraste entre etapas ou use “Mover para outra etapa” em cada card.'}
+      </p>
+      <div className="flex items-center gap-1.5">
+        <button type="button" aria-pressed={showEmpty} onClick={()=>setShowEmpty(value=>!value)}
+          className="rounded-lg border border-line px-2.5 py-2 text-[11px] text-muted hover:bg-subtle hover:text-fg">
+          {showEmpty?'Ocultar vazias':'Mostrar todas'}
+        </button>
+        <button type="button" aria-label="Colunas anteriores" disabled={!left}
+          onClick={()=>viewport?.scrollBy({left:-310,behavior:'smooth'})}
+          className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:opacity-30">
+          <ChevronLeft className="h-4 w-4" aria-hidden/>
+        </button>
+        <button type="button" aria-label="Próximas colunas" disabled={!right}
+          onClick={()=>viewport?.scrollBy({left:310,behavior:'smooth'})}
+          className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:opacity-30">
+          <ChevronRight className="h-4 w-4" aria-hidden/>
+        </button>
+      </div>
+    </div>
+    <div ref={scrollArea} onScroll={syncScroll} aria-label={byPerson?'Quadro por responsável':'Quadro por etapa'}
+      className={'flex max-w-full gap-3 overflow-x-auto overscroll-x-contain pb-4 [scrollbar-width:thin] '+(pending?'opacity-65':'')}>
+      {visible.map(column=>{
+        const lateCount=column.items.filter(task=>task.late&&task.status!=='entregue').length;
+        const droppable=canWrite&&!byPerson&&!pending&&column.key!=='entregue';
+        return <section key={column.key} aria-label={column.label}
+          onDragOver={event=>{if(droppable){event.preventDefault();event.dataTransfer.dropEffect='move';setOver(column.key);}}}
+          onDragLeave={()=>setOver(current=>current===column.key?null:current)}
+          onDrop={event=>{
+            if(!droppable)return;
+            event.preventDefault();
+            const id=event.dataTransfer.getData('text/plain');
+            setOver(null);
+            if(tasks.some(task=>task.id===id))move(id,column.key);
+          }}
+          className={'w-[282px] shrink-0 overflow-hidden rounded-2xl border transition-colors sm:w-[294px] '+
+            (over===column.key?'border-lime bg-lime/10 ring-2 ring-lime/15':
+             column.isDelivered?'border-line/60 bg-subtle/25 opacity-65 hover:opacity-100 focus-within:opacity-100':
+             'border-line bg-subtle/40')}>
+          <header className="flex items-center justify-between gap-3 border-b border-line/60 p-3">
+            <div className="flex min-w-0 items-center gap-2">
+              {byPerson&&<span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-surface text-[10px] font-bold text-muted">
+                {column.person?initials(column.label):<UserRound className="h-4 w-4" aria-hidden/>}
+              </span>}
+              <div className="min-w-0">
+                <h3 className="truncate text-[12px] font-semibold" title={column.label}>{column.label}</h3>
+                {lateCount>0&&<p className="text-[10px] text-danger">{lateCount} em atraso</p>}
+              </div>
+            </div>
+            <span className="rounded-lg bg-surface px-2 py-1 text-[11px] font-semibold tabular-nums text-muted">{column.items.length}</span>
+          </header>
+          <div className="max-h-[min(70vh,760px)] min-h-[108px] space-y-2 overflow-y-auto overscroll-contain p-2.5 [scrollbar-width:thin]">
+            {column.items.map(task=><TaskCard key={task.id} task={task} grouping={grouping}
+              pending={pending} canWrite={canWrite} onMove={move}/>)}
+            {!column.items.length&&<p className="grid min-h-[100px] place-items-center rounded-xl border border-dashed border-line p-3 text-center text-[11px] text-muted">
+              {byPerson?'Nenhuma tarefa para este responsável':'Nenhuma tarefa nesta etapa'}
+            </p>}
+          </div>
+        </section>;
+      })}
+    </div>
+  </section>;
 }
