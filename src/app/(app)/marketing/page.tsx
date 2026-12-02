@@ -95,7 +95,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     {section.key === 'feed' && plannedView && <PlannedFeed brand={brand}/>}
     {feed && <>{feed.error ? <section className="card text-sm text-muted">{feed.error}</section> : <VisualFeed key={brand} posts={feed.posts} />}<p className="mt-4 text-xs text-muted">Até 12 publicações recentes da conta selecionada. O recorte das miniaturas é apenas visual; os arquivos originais não são alterados.</p><Link className="btn btn-sm mt-4" href={href('calendar')}>Ver conteúdos planejados</Link></>}
     {section.key === 'calendar' && <EditorialCalendar supabase={supabase} brand={brand} month={sp.month} view={sp.view} selected={sp.selected} format={sp.format} status={sp.status} canEdit={currentUser.role === "admin" && brand === "muvens"} />}
-    {section.key === 'schedule' && <SchedulingQueue brand={brand}/>}
+    {section.key === 'schedule' && <SchedulingQueue brand={brand} selected={sp.selected}/>}
     {section.key === 'automation' && <AutomationWorkspace key={brand} brand={brand}/>}
     {section.key === 'inbox' && <InstagramInbox key={brand} brand={brand} kind={sp.inboxKind} state={sp.inboxState} eventId={sp.inboxEvent}/>}
     {section.key === 'ads' && <MetaAdsDashboard brand={brand} days={days}/>}
