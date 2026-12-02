@@ -18,7 +18,7 @@ import { canEditPreparedPublication,publicationStatusAdvice } from '@/lib/public
 import { editorialCaption } from '@/lib/editorial-caption';
 const stateLabels:Record<string,string>={prepared:'Preparado',cancelled:'Cancelado',creating:'Processando mídia',container_ready:'Contêiner criado',publishing:'Publicando',published:'Publicado',failed:'Falha',uncertain:'Requer verificação'};
 
-export async function SchedulingQueue({brand}:{brand:InstagramBrand}) {
+export async function SchedulingQueue({brand,selected}:{brand:InstagramBrand;selected?:string}) {
   const {supabase,profile}=await requireModule('marketing');
   if(profile.role!=='admin') return null;
   if(brand!=='muvens') return <section className="card text-sm text-muted">Nenhum planejamento de publicação vinculado à Guria do Design.</section>;
@@ -54,11 +54,18 @@ export async function SchedulingQueue({brand}:{brand:InstagramBrand}) {
     const images=(result.data??[]).filter(f=>f.id&&(kind==='reel'?f.metadata?.mimetype==='video/mp4'&&/\.mp4$/i.test(f.name):f.metadata?.mimetype==='image/jpeg'&&/\.jpe?g$/i.test(f.name)));
     return {...a,images,kind};
   }));
+  const selectedFound=selected&&((queue??[]).some(q=>q.activity_id===selected)||candidates.some(a=>a.id===selected));
   return <section className="space-y-4">
     <div className="card flex items-start gap-3 !p-4"><ShieldCheck className="h-5 w-5 shrink-0 text-ok"/><div><h3 className="font-semibold">{manualEnabled?'Publicação manual habilitada':'Envio à Meta desativado'}</h3><p className="mt-1 text-sm text-muted">Nesta fase, prepare posts estáticos, carrosséis em JPG e Reels em MP4 aprovados e legenda final, escolhendo publicação manual ou automática. {automaticEnabled?'Agendamentos exigem autorização individual.':'A publicação automática está bloqueada até a validação.'} A manual depende de confirmação e habilitação específica.</p></div></div>
+    {selected&&!selectedFound&&<p role="status" className="rounded-xl border border-line bg-subtle p-3 text-sm text-muted">
+      Este conteúdo não está entre as preparações e posts aprovados carregados. Confira se continua aprovado para Instagram e se possui mídias válidas.
+      <Link className="ml-1 font-semibold underline underline-offset-2" href="/marketing?brand=muvens&tab=calendar">Voltar ao calendário</Link>
+    </p>}
     <div className="card !p-4"><h3 className="font-semibold">Verificação de publicação · Meta</h3>{quota.available?<p className="mt-2 text-sm">Cota consultada: {quota.used} de {quota.limit} publicações{quota.duration ? ` em ${Math.round(quota.duration/3600)} horas` : ""}. {quota.used!>=quota.limit!?"Limite atingido.":"Há capacidade na cota informada."}</p>:<p className="mt-2 text-sm text-muted">{quota.detail}</p>}<p className="mt-2 text-xs text-muted">Consulta somente leitura. Não comprova autorização de envio e não publica conteúdos.</p></div>
     <div className="card"><h3 className="mb-3 flex items-center gap-2 font-semibold"><CalendarClock className="h-4 w-4"/>Fila de preparação</h3>
-      {queue?.length?<div className="space-y-3">{queue.map(q=><div key={q.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3 last:border-0"><div><p className="text-sm font-medium">{activityById.has(q.activity_id)
+      {queue?.length?<div className="space-y-3">{queue.map(q=><div key={q.id} id={'publication-'+q.activity_id}
+        className={'scroll-mt-24 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3 last:border-0 '+
+          (selected===q.activity_id?'rounded-xl border-l-2 border-l-lime bg-lime/5 px-3 pt-3':'')}><div><p className="text-sm font-medium">{activityById.has(q.activity_id)
       ?<Link className="hover:underline focus-visible:underline" href={calendarHref(q.activity_id,activityById.get(q.activity_id)?.planned_on)}>
         {activityById.get(q.activity_id)?.title}
       </Link>
@@ -80,7 +87,9 @@ export async function SchedulingQueue({brand}:{brand:InstagramBrand}) {
     {candidates.length===0&&<section className="card text-sm text-muted">Nenhum conteúdo aprovado disponível. <Link className="underline" href="/marketing?brand=muvens&tab=calendar">Abrir calendário</Link></section>}
     {candidates.map(a=>{
       const caption=editorialCaption(a.description);
-      return <details key={a.id} className="card">
+      return <details key={a.id} id={'publication-'+a.id}
+        open={selected===a.id||undefined}
+        className={'card scroll-mt-24 '+(selected===a.id?'!border-lime bg-lime/5':'')}>
         <summary className="cursor-pointer text-sm font-medium">{a.title}</summary>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
           <Link href={calendarHref(a.id,a.planned_on)} className="font-semibold underline underline-offset-2">Revisar briefing</Link>
