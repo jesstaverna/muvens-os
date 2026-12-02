@@ -52,8 +52,9 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit}:{
   useEffect(()=>{setCards(initialCards);},[initialCards]);
   const pausedCount=cards.filter(x=>x.status==='pausado').length;
   const columns=[
-    ...EDITORIAL_STATES.filter(s=>s.value!=='pausado'||showPaused),
-    ...[...new Set(cards.map(x=>x.status))].filter(s=>!isStage(s)).map(s=>editorialStatus(s))
+    ...EDITORIAL_STATES.filter(s=>s.value!=='entregue'&&(s.value!=='pausado'||showPaused)),
+    ...[...new Set(cards.map(x=>x.status))].filter(s=>!isStage(s)).map(s=>editorialStatus(s)),
+    ...EDITORIAL_STATES.filter(s=>s.value==='entregue')
   ];
   const query=search.trim().toLocaleLowerCase('pt-BR');
   const visible=cards.filter(x=>!query||[x.title,x.channel,x.format,formatDate(x.planned_on)]
