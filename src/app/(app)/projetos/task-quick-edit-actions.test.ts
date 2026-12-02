@@ -81,6 +81,16 @@ describe('quick update task from Kanban',()=>{
     expect(taskQuery.update).not.toHaveBeenCalled();
   });
 
+  it('can change a deadline without rejecting an unchanged former staff owner',async()=>{
+    const {personQuery,taskQuery}=setup({personValid:false});
+    const old={...original,assignee_id:person};
+    const next={assignee_id:person,due_on:'2026-12-07',priority:old.priority};
+    const result=await updateTaskFromCard(id,old,next);
+    expect(result.ok).toBe(true);
+    expect(personQuery.select).not.toHaveBeenCalled();
+    expect(taskQuery.update).toHaveBeenCalledWith(next);
+  });
+
   it('allows clearing the main owner and deadline while preserving other task fields',async()=>{
     const {taskQuery}=setup();
     const previous={...original,assignee_id:person};
