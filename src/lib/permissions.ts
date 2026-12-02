@@ -13,7 +13,7 @@ export const STAFF: Role[] = ['admin', 'comercial', 'financeiro', 'designer', 't
 
 export type ModuleKey =
   | 'dashboard' | 'crm' | 'prospeccao' | 'atendimento-ia' | 'propostas' | 'contratos' | 'clientes' | 'brand' | 'projetos'
-  | 'calendario' | 'marketing' | 'trafego' | 'financeiro' | 'metas' | 'relatorios' | 'ia' | 'portal' | 'automacoes' | 'configuracoes';
+  | 'calendario' | 'marketing' | 'trafego' | 'inteligencia-mercado' | 'financeiro' | 'metas' | 'relatorios' | 'ia' | 'portal' | 'automacoes' | 'configuracoes';
 
 export interface ModuleDef {
   key: ModuleKey;
@@ -46,6 +46,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'marketing', group: 'Marketing', label: 'Central de Marketing', href: '/marketing', roles: ['admin'], phase: 3, done: true, icon: 'calendar', summary: 'Conexões do Instagram; publicação e automações em desenvolvimento.' },
   { key: 'trafego', group: 'Marketing', label: 'Tráfego Pago', href: '/trafego', roles: ['admin', 'trafego'], phase: 3, done: true, icon: 'bar-chart-3', summary: 'Desempenho das contas Meta Ads conectadas.',
     planned: ['Investimento, CTR, CPC, CPM, CPL, ROAS', 'Alertas de custo por lead e orçamento', 'Relatórios compartilháveis', 'Integrações pendentes: contas e tokens Meta/Google'] },
+  { key: 'inteligencia-mercado', group: 'Marketing', label: 'Inteligência de Mercado', href: '/inteligencia-mercado', roles: ['admin', 'comercial', 'trafego'], phase: 1, icon: 'radar', summary: 'Demanda por nicho e região e oportunidades comerciais.' },
   { key: 'financeiro', group: 'Gestão', label: 'Financeiro', href: '/financeiro', roles: ['admin', 'financeiro'], phase: 1, icon: 'wallet', summary: 'Entradas, saídas, recorrências e previsão.' },
   { key: 'metas', group: 'Gestão', label: 'Metas e Resultados', href: '/metas', roles: ['admin', 'comercial', 'financeiro'], phase: 1, icon: 'target', summary: 'Metas mensais/anuais e projeções.' },
   { key: 'relatorios', group: 'Gestão', label: 'Relatórios', href: '/relatorios', roles: ['admin', 'comercial', 'financeiro', 'trafego'], phase: 4, icon: 'file-bar-chart', summary: 'Relatórios gerenciais e de clientes.', planned: ['Relatórios financeiros, comerciais e de performance exportáveis'] },
