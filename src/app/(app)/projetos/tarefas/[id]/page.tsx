@@ -25,7 +25,7 @@ export default async function TarefaPage({ params }: { params: Promise<{ id: str
   const canWrite = ['admin', 'comercial', 'designer', 'trafego'].includes(profile.role);
   const { data: t } = await supabase.from('tasks').select('*, projects(id, name, client_id, clients(name))').eq('id', id).maybeSingle();
   if (!t) notFound();
-  const [{ data: people }, { data: items }, { data: comments, error: commentsError }, { data: events }, { data: files }, { data: time }, { data: links }, { data: coRows }, { data: services }, { data: contactsAll }, { data: tcRows }] = await Promise.all([
+  const [{ data: people }, { data: items }, { data: comments, error: commentsError }, { data: events }, { data: files }, { data: time }, { data: links }, { data: coRows }, { data: services }, { data: contactsAll }, { data: tcRows }, {data: previousTasks}, {data: nextTasks}] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email').in('role', ['admin', 'comercial', 'designer', 'trafego']).eq('active', true).order('full_name'),
     supabase.from('task_checklist_items').select('*').eq('task_id', id).order('position'),
     supabase.from('task_comments').select('id, author_id, body, created_at, from_client, client_visible, author:profiles(full_name, email)').eq('task_id', id).order('created_at', { ascending: false }),
@@ -37,6 +37,11 @@ export default async function TarefaPage({ params }: { params: Promise<{ id: str
     supabase.rpc('staff_service_options', { p_client: null }),
     supabase.from('client_contacts').select('id, name, role_title, email, phone, is_primary, client_id'),
     supabase.from('task_contacts').select('contact_id').eq('task_id', id),
+    // Navegação entre demandas do mesmo projeto, sem carregar o quadro inteiro.
+    supabase.from('tasks').select('id').eq('project_id',t.project_id).neq('status','cancelada')
+      .lt('created_at',t.created_at).order('created_at',{ascending:false}).limit(1),
+    supabase.from('tasks').select('id').eq('project_id',t.project_id).neq('status','cancelada')
+      .gt('created_at',t.created_at).order('created_at',{ascending:true}).limit(1),
   ]);
   const proj = one(t.projects) as { id: string; name: string; client_id: string; clients: { name: string } | { name: string }[] | null } | null;
   // A tarefa acessa o briefing editorial vivo; não criamos uma cópia desatualizada.
@@ -82,7 +87,11 @@ export default async function TarefaPage({ params }: { params: Promise<{ id: str
         icon={false}
         title={taskDisplayTitle(t.task_number, one(proj?.clients)?.name, t.title)}
         subtitle={[one(proj?.clients)?.name, proj?.name].filter(Boolean).join(' · ')}
-        actions={<LinkButton href={proj?.id ? '/projetos/'+proj.id : '/projetos'} className="btn btn-sm">← Voltar ao projeto</LinkButton>}
+        actions={<>
+          <LinkButton href={proj?.id ? '/projetos?view=kanban&project='+proj.id : '/projetos'} className="btn btn-sm">← Quadro</LinkButton>
+          {previousTasks?.[0]&&<LinkButton href={'/projetos/tarefas/'+previousTasks[0].id} className="btn btn-sm" >Anterior</LinkButton>}
+          {nextTasks?.[0]&&<LinkButton href={'/projetos/tarefas/'+nextTasks[0].id} className="btn btn-sm">Próxima →</LinkButton>}
+        </>}
       />
       {t.out_of_scope && <div className="mb-4 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-[13px]">
         <strong className="text-warn">Fora do escopo contratado.</strong> {t.out_of_scope_note ?? 'Orçar à parte.'}
