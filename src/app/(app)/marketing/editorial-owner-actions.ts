@@ -31,7 +31,7 @@ export async function assignEditorialOwner(
   if(nextOwnerId){
     const {data:person,error:personError}=await supabase.from('profiles')
       .select('id').eq('id',nextOwnerId).eq('active',true)
-      .in('role',STAFF_ROLES).maybeSingle();
+      .is('client_id',null).in('role',STAFF_ROLES).maybeSingle();
     if(personError||!person)
       return {ok:false,message:'Selecione um integrante ativo da equipe MUVENS.'};
   }
