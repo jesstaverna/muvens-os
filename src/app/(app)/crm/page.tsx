@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {crmQuestionnaireScores,type QuestionnaireScore} from '@/lib/leads/crm-score';
 import { CommercialPriorities } from '@/components/CommercialPriorities';
 import { StageTag } from './StageTag';
 import { FormOriginTag, formOrigin } from '@/components/FormOriginTag';
@@ -38,11 +39,13 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
     supabase.from('lead_reminders').select('id, title, due_at, lead_id, leads(name)').is('done_at', null).order('due_at').limit(50),
   ]);
 
+  const scoreResult=(leads??[]).length?await supabase.from('lead_qualifications').select('lead_id,score,fit,answered_at').in('lead_id',(leads??[]).map(l=>l.id)).eq('status','respondido').order('answered_at',{ascending:false}).limit(500):{data:[],error:null};
+  const scores=crmQuestionnaireScores((scoreResult.data??[]) as QuestionnaireScore[]);
   const now = new Date();
   const k: KLead[] = (leads ?? []).map((l) => {
     const d = relativeDays(l.last_contact_at ?? l.created_at, now) ?? 0;
     const owner = Array.isArray(l.owner) ? l.owner[0] : l.owner;
-    return { id: l.id, name: l.name, company: l.company, potential_value: Number(l.potential_value), owner: owner?.full_name ?? null, stage_id: l.stage_id, daysSinceContact: d, stale: d >= 3, channel: l.form_origin === 'gmn' ? l.source : null, origin: formOrigin(l.service_interest, l.notes, l.form_origin) };
+    return { questionnaire:scores.get(l.id)??null,id: l.id, name: l.name, company: l.company, potential_value: Number(l.potential_value), owner: owner?.full_name ?? null, stage_id: l.stage_id, daysSinceContact: d, stale: d >= 3, channel: l.form_origin === 'gmn' ? l.source : null, origin: formOrigin(l.service_interest, l.notes, l.form_origin) };
   });
   const c = (conv ?? {}) as Record<string, number>;
   const stale = k.filter((l) => l.stale && stages?.find((s) => s.id === l.stage_id)?.kind === 'open').length;
@@ -72,6 +75,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
       </section>
 
       {['admin','comercial'].includes(profile.role)&&<CommercialPriorities supabase={supabase} compact/>}
+      {scoreResult.error&&<p className="text-xs text-warn mb-2">Pontuações de questionários indisponíveis.</p>}
       <Tabs current={view} items={[{ key: 'kanban', label: 'Kanban', href: href('kanban') }, { key: 'lista', label: 'Lista', href: href('lista') }, { key: 'calendario', label: 'Calendário', href: href('calendario') }]} />
       <FilterPanel ariaLabel="Filtrar leads" className="flex flex-wrap items-center gap-2"><input type="hidden" name="view" value={view} />
           <input name="q" defaultValue={q} maxLength={80} placeholder="Buscar nome, empresa, e-mail" className="input min-w-0 flex-[2_1_190px] !py-2.5" aria-label="Buscar leads" />
