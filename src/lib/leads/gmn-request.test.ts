@@ -42,6 +42,15 @@ describe('GMN form attribution', () => {
     expect(normalized({...base,utm_source:'ig',utm_medium:'paid_social'}).source).toBe('Meta Ads');
     expect(normalized({...base,referrer_url:'https://www.google.com/search'}).source).toBe('Google Orgânico');
   });
+  it('preserves the Maps profile identifier but strips unrelated query data', () => {
+    const lead = normalized({...base,site:'https://maps.google.com/maps?cid=123456789&gclid=private&email=private'});
+    expect(persistedAttribution(lead)).toMatchObject({gmn_profile_url:'https://maps.google.com/maps?cid=123456789'});
+  });
+  it('does not accept string consent or caller-provided channel or brand', () => {
+    const lead = normalized({...base, consent_advertising:'true',gclid:'sample',canal_aquisicao:'Google Ads',brand_id:'invalid'});
+    expect(lead.source).toBe('Tráfego Direto');
+    expect(persistedAttribution(lead)).toMatchObject({gclid:null,consent_advertising:false,acquisition_brand_id:'7f12f038-a259-4287-b549-5e5e8c7f6ee9'});
+  });
   it('rejects incomplete forms and invalid URLs', () => {
     expect(parseGmnRequest({...base,cidade_uf:''},origin).ok).toBe(false);
     expect(parseGmnRequest({...base,site:'https://user:pass@example.com'},origin).ok).toBe(false);
