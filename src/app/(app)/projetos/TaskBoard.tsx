@@ -238,7 +238,7 @@ export function TaskBoard({tasks,people,canWrite,grouping,links}:{
       className={'flex max-w-full gap-3 overflow-x-auto overscroll-x-contain pb-4 [scrollbar-width:thin] '+(pending?'opacity-65':'')}>
       {visible.map(column=>{
         const lateCount=column.items.filter(task=>task.late&&task.status!=='entregue').length;
-        const droppable=canWrite&&!byPerson&&!pending&&column.key!=='entregue';
+        const droppable=canWrite&&!byPerson&&!pending;
         return <section key={column.key} aria-label={column.label}
           onDragOver={event=>{if(droppable){event.preventDefault();event.dataTransfer.dropEffect='move';setOver(column.key);}}}
           onDragLeave={()=>setOver(current=>current===column.key?null:current)}
