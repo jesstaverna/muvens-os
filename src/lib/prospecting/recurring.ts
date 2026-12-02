@@ -3,12 +3,12 @@ import { placesConfigured, searchPlaces } from '@/integrations/google-places';
 import type { PlaceResult } from './places-map';
 
 /** Grava resultados do Google Maps como prospectos (ignora duplicados por local, e-mail ou domínio). */
-export async function insertPlaces(db: SupabaseClient, campaignId: string, places: PlaceResult[]) {
+export async function insertPlaces(db: SupabaseClient, campaignId: string, places: PlaceResult[], opts: {pilotRunId?:string} = {}) {
   let created = 0, dup = 0; const ids: string[] = [];
   for (const p of places) {
-    const { data, error } = await db.from('prospects').insert({ campaign_id: campaignId, source: 'google_maps', place_id: p.place_id, name: p.name, category: p.category, address: p.address, phone: p.phone, website: p.website, rating: p.rating, reviews_count: p.reviews_count, maps_url: p.maps_url, google_fetched_at: new Date().toISOString(), ...(p.details ? { google_details: p.details } : {}) }).select('id').single();
+    const { data, error } = await db.from('prospects').insert({ campaign_id: campaignId, ...(opts.pilotRunId?{pilot_run_id:opts.pilotRunId}:{}), source: 'google_maps', place_id: p.place_id, name: p.name, category: p.category, address: p.address, phone: p.phone, website: p.website, rating: p.rating, reviews_count: p.reviews_count, maps_url: p.maps_url, google_fetched_at: new Date().toISOString(), ...(p.details ? { google_details: p.details } : {}) }).select('id').single();
     if (error) {
-      if (error.code === '23505') { dup++; if (p.details) await db.from('prospects').update({ google_details: p.details, rating: p.rating, reviews_count: p.reviews_count }).eq('place_id', p.place_id); }   // reaproveita a busca para atualizar fotos, horários e avaliações
+      if (error.code === '23505') { dup++; if (p.details && !opts.pilotRunId) await db.from('prospects').update({ google_details: p.details, rating: p.rating, reviews_count: p.reviews_count }).eq('place_id', p.place_id); }   // reaproveita a busca para atualizar fotos, horários e avaliações
       continue;
     }
     created++; ids.push(data!.id);
