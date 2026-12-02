@@ -6,6 +6,7 @@ export const EDITORIAL_STATES = [
   { value: 'em_revisao', label: 'Em revisão', tone: 'text-violet-500 bg-violet-500/10' },
   { value: 'aprovado', label: 'Aprovado', tone: 'text-ok bg-lime/15' },
   { value: 'pausado', label: 'Pausado', tone: 'text-muted bg-subtle' },
+  { value: 'entregue', label: 'Entregue', tone: 'text-muted bg-subtle' },
 ] as const;
 export function editorialStatus(value: string) {
   return EDITORIAL_STATES.find(s => s.value === value) ?? { value, label: value === 'concluido' ? 'Concluído' : value === 'ativo' ? 'Ativo' : value, tone: 'text-muted bg-subtle' };
