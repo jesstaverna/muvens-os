@@ -22,6 +22,7 @@ import { appUrl, isValidAppUrl } from '@/lib/app-url';
 import { diagnoseSending } from '@/lib/prospecting/send-diagnosis';
 import { ChannelBadges } from './ChannelBadges';
 import { NicheField } from './NicheField';
+import {DEFAULT_NICHE_SEARCH_CITY,matchingPriorityNiche} from '@/lib/prospecting/priority-niches';
 import { groupCampaigns, slug } from '@/lib/prospecting/groups';
 import { ConsultativeRadar } from './ConsultativeRadar';
 import {highScore,MIN_VISIBLE_PROSPECT_SCORE} from '@/lib/prospecting/high-score';
@@ -31,11 +32,13 @@ import { CommercialResults } from './CommercialResults';
 export const metadata = { title: 'Prospecção' };
 export const maxDuration = 60;
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
-type SP = { tab?: string; status?: string; grp?: string; min?: string; radarCity?:string; radarNiche?:string; radarStatus?:string; q?: string; f?: string | string[]; ord?: string; foco?: string; d?: string; o?: string; per?: string; direct?:string };
+type SP = { tab?: string; status?: string; grp?: string; min?: string; radarCity?:string; radarNiche?:string; radarStatus?:string; nicheSug?:string; citySug?:string; q?: string; f?: string | string[]; ord?: string; foco?: string; d?: string; o?: string; per?: string; direct?:string };
 
 export default async function Prospeccao({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireModule('prospeccao');
   const sp = await searchParams;
+  const suggestedNiche=matchingPriorityNiche(sp.nicheSug)?sp.nicheSug!:'';
+  const suggestedCity=suggestedNiche?(sp.citySug?.trim().slice(0,80)||DEFAULT_NICHE_SEARCH_CITY):'';
   const tab = ['radar', 'kanban', 'resultados', 'prospectos', 'campanhas', 'fila', 'novo', 'bloqueios', 'config', 'resumo', 'funil'].includes(sp.tab ?? '') ? sp.tab! : 'radar';
   const isAdmin = profile.role === 'admin';
   const [{ data: campaigns }, { data: settings, error: settingsError }] = await Promise.all([supabase.from('prospect_campaigns').select('*').order('created_at', { ascending: false }), supabase.from('outreach_settings').select('*').eq('id', 1).maybeSingle()]);
@@ -114,9 +117,9 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
     <>
       <PageHeader title="Prospecção" subtitle="Oportunidades priorizadas por nota técnica: somente empresas com pontuação acima de 60." />
 
-      {['radar','prospectos','campanhas'].includes(tab)&&<details className="card mb-4 !p-4" open={tab==='campanhas'}><summary className="cursor-pointer font-medium text-sm">Buscar novas empresas</summary><form action={quickSearch} className="mt-4" role="search" aria-label="Buscar prospectos">
-        <NicheField>
-          <label className="block"><span className="label">Cidade</span><input name="city" required minLength={2} maxLength={80} className="input" placeholder="ex.: Curitiba" /></label>
+      {['radar','prospectos','campanhas'].includes(tab)&&<details id="buscar-empresas" className="card mb-4 !p-4 scroll-mt-8" open={tab==='campanhas'||!!suggestedNiche}><summary className="cursor-pointer font-medium text-sm">Buscar novas empresas</summary><form action={quickSearch} className="mt-4" role="search" aria-label="Buscar prospectos">
+        <NicheField key={suggestedNiche} initialText={suggestedNiche}>
+          <label className="block"><span className="label">Cidade</span><input key={suggestedCity} name="city" defaultValue={suggestedCity} required minLength={2} maxLength={80} className="input" placeholder="ex.: Curitiba" /></label>
           <SubmitButton className="btn btn-primary w-full md:w-auto" pendingText="Buscando…">Buscar prospectos</SubmitButton>
         </NicheField>
         <p className="mt-2 text-xs text-muted">Busca empresas no Google Maps, analisa o site de cada uma e mostra os resultados abaixo, agrupados por nicho e cidade. {!placesOk && <><Pending>Google Maps pendente</Pending> — configure a chave na Vercel; até lá, use <Link href={nav('novo')} className="underline">Cadastrar manualmente</Link>.</>}</p>
