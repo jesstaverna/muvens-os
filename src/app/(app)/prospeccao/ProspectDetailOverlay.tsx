@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {useCallback,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from 'react';
+import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight,ClipboardList,ExternalLink,X} from 'lucide-react';
 import {
   prospectModalHref,type ProspectModalSource,type ProspectNavItem
@@ -77,7 +77,7 @@ export function ProspectDetailOverlay({
 
   useEffect(()=>{
     setActive('prospect-summary');
-    scrollRef.current?.scrollTo({top:0,behavior:'instant'});
+    scrollRef.current?.scrollTo({top:0,behavior:'auto'});
   },[id]);
 
   function goToSection(section:string){
@@ -106,11 +106,11 @@ export function ProspectDetailOverlay({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <Link href={'/prospeccao/'+id} prefetch={false}
+            <a href={'/prospeccao/'+id}
               title="Abrir a ficha em uma página própria"
               className="hidden items-center gap-1.5 rounded-lg border border-line px-2.5 py-2 text-[11px] font-medium text-muted hover:text-fg sm:inline-flex">
               <ExternalLink className="h-3.5 w-3.5" aria-hidden/> Abrir página
-            </Link>
+            </a>
             <Link href={previous?prospectModalHref(previous.id,source):prospectModalHref(id,source)}
               replace scroll={false} prefetch={false} aria-disabled={!previous}
               tabIndex={previous?0:-1}
