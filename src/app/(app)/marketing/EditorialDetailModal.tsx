@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {
   AlignLeft,ArrowRight,CalendarClock,CalendarDays,CheckCircle2,CheckSquare,Clock3,
-  ExternalLink,MessageCircle,Send,X,
+  ExternalLink,MessageCircle,RefreshCw,Send,X,
 } from 'lucide-react';
 import {EDITORIAL_STATES,editorialStatus} from '@/lib/editorial';
 import {EditorialBriefingTabs,EditorialProgress} from './EditorialBriefingTabs';
@@ -67,9 +67,17 @@ function Comments({activityId,enabled}:{activityId:string;enabled:boolean}){
     finally{setPosting(false);}
   }
   return <div className="space-y-4">
-    <div>
-      <h3 className="text-[15px] font-semibold">Conversa sobre este conteúdo</h3>
-      <p className="mt-1 text-xs leading-5 text-muted">Use os comentários para registrar ajustes, decisões e aprovações internas.</p>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h3 className="text-[15px] font-semibold">Conversa sobre este conteúdo</h3>
+        <p className="mt-1 text-xs leading-5 text-muted">Registre ajustes e decisões internas. Até 150 mensagens recentes, em ordem cronológica.</p>
+      </div>
+      <button type="button" aria-label="Atualizar comentários" disabled={loading||posting}
+        onClick={()=>void load()}
+        className="btn btn-sm inline-flex items-center gap-2 disabled:opacity-50">
+        <RefreshCw className={'h-3.5 w-3.5 '+(loading?'animate-spin':'')} aria-hidden/>
+        {loading?'Atualizando...':'Atualizar'}
+      </button>
     </div>
     <div className="min-h-[160px]">
       {loading&&!loaded&&<p className="py-8 text-center text-sm text-muted">Carregando comentários...</p>}
