@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Activity, CalendarDays, CircleCheck, Eye, Grid3X3, LayoutDashboard, Megaphone, MessageCircle, Send, Settings, Users, Workflow, type LucideIcon } from 'lucide-react';
 import { requireModule } from '@/lib/session';
-import { PageHeader, Stat, Tabs } from '@/components/ui';
+import { PageHeader, Tabs } from '@/components/ui';
+import { MetricTile } from './MetricTile';
 import { checkInstagramBrand, checkInstagramAccounts, getRecentPosts, getInstagramInsights, type InstagramBrand, type InstagramInsights } from '@/lib/instagram/connection';
 
 import { EditorialCalendar } from './EditorialCalendar';
@@ -32,13 +33,16 @@ const sections = [
 const sectionIcons: Record<string, LucideIcon> = { overview: LayoutDashboard, calendar: CalendarDays, feed: Grid3X3, schedule: Send, automation: Workflow, inbox: MessageCircle, analytics: Activity, ads: Megaphone, integrations: Settings };
 function InsightsCards({ insights, profile }: { insights: InstagramInsights | null; profile: NonNullable<Awaited<ReturnType<typeof checkInstagramBrand>>['profile']> }) {
   const metrics = [
-    { label: 'Alcance', value: insights?.reach, icon: Eye, hint: 'Contas alcançadas · período' },
-    { label: 'Interações', value: insights?.interactions, icon: Activity, hint: 'Total de interações · período' },
-    { label: 'Seguidores', value: profile.followers_count, icon: Users, hint: 'Total atual' },
-    { label: 'Publicações', value: profile.media_count, icon: Grid3X3, hint: 'Total atual' },
-  ];
+    { label: 'Alcance', value: insights?.reach, icon: Eye, tone: 'alcance', hint: 'Contas alcançadas · período' },
+    { label: 'Interações', value: insights?.interactions, icon: Activity, tone: 'interacoes', hint: 'Total de interações · período' },
+    { label: 'Seguidores', value: profile.followers_count, icon: Users, tone: 'seguidores', hint: 'Total atual' },
+    { label: 'Publicações', value: profile.media_count, icon: Grid3X3, tone: 'publicacoes', hint: 'Total atual' },
+  ] as const;
   return <><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Desempenho do Instagram</h3><span className="text-xs text-muted">{insights ? 'Dias completos (UTC) · ' + insights.since.split('-').reverse().join('/') + ' a ' + insights.until.split('-').reverse().join('/') : 'Totais atuais'}</span></div>
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{metrics.map(m => <div key={m.label} className="card !p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs font-medium text-muted">{m.label}</span><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-subtle text-fg"><m.icon className="h-4 w-4" strokeWidth={1.7}/></span></div><div className="mt-3 text-2xl font-semibold tracking-tight">{m.value?.toLocaleString('pt-BR') ?? '—'}</div><p className="mt-1 text-xs text-muted">{m.hint}</p></div>)}</div>
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{metrics.map(m =>
+      <MetricTile key={m.label} label={m.label} icon={m.icon} tone={m.tone}
+        value={m.value?.toLocaleString('pt-BR') ?? '—'} hint={m.hint}/>
+    )}</div>
     {insights?.unavailable && <p className="mt-3 text-xs text-muted">Métricas com traço ainda não foram retornadas pela Meta. Pode ser necessário autorizar insights; nenhum valor foi estimado.</p>}
   </>;
 }
@@ -50,8 +54,8 @@ function AccountCard({ a }: { a: Awaited<ReturnType<typeof checkInstagramBrand>>
       <span className={'badge ' + (a.status === 'connected' ? 'text-ok' : 'text-warn')}>{a.status === 'connected' ? 'Identidade validada' : a.status === 'missing' ? 'Token pendente' : 'Falha na conexão'}</span>
     </div>
     {a.profile ? <div className="mt-4 grid grid-cols-2 gap-2">
-      <Stat label="Seguidores" value={a.profile.followers_count?.toLocaleString('pt-BR') ?? 'Indisponível'} />
-      <Stat label="Publicações" value={a.profile.media_count?.toLocaleString('pt-BR') ?? 'Indisponível'} />
+      <MetricTile label="Seguidores" icon={Users} tone="seguidores" value={a.profile.followers_count?.toLocaleString('pt-BR') ?? 'Indisponível'}/>
+      <MetricTile label="Publicações" icon={Grid3X3} tone="publicacoes" value={a.profile.media_count?.toLocaleString('pt-BR') ?? 'Indisponível'}/>
     </div> : <p className="mt-4 text-sm text-muted">{a.detail}</p>}
     {a.host && <p className="mt-3 text-xs text-muted">Consulta real via {a.host}. Não comprova permissões de publicação, insights detalhados ou mensagens.</p>}
   </section>;
