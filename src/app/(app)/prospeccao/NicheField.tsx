@@ -6,8 +6,8 @@ import { DESIGN_FOCUS, suggestNiches } from '@/lib/prospecting/niches';
 const MAX = 5;
 
 /** Campo de nicho com sugestões: ao digitar uma área ampla (ex.: "indústria"), mostra os tipos para marcar um ou mais. */
-export function NicheField({ children }: { children?: ReactNode }) {
-  const [text, setText] = useState('');
+export function NicheField({ children,initialNiche='' }: { children?: ReactNode;initialNiche?:string }) {
+  const [text, setText] = useState(initialNiche);
   const [focus, setFocus] = useState(false);
   const [picked, setPicked] = useState<{ q: string; label: string }[]>([]);
   const sug = useMemo(() => suggestNiches(text), [text]);
