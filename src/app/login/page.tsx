@@ -5,6 +5,7 @@ import { Flash } from '@/components/Flash';
 import { SubmitButton } from '@/components/SubmitButton';
 import { Field } from '@/components/ui';
 import { flash } from '@/lib/session';
+import { LegalFooter } from '@/components/PublicShell';
 
 async function signIn(formData: FormData) {
   'use server';
@@ -18,7 +19,8 @@ export const metadata = { title: 'Entrar' };
 
 export default function LoginPage() {
   return (
-    <main className="grid min-h-screen lg:grid-cols-2">
+    <div className="flex min-h-screen flex-col">
+    <main className="grid flex-1 lg:grid-cols-2">
       <Suspense><Flash /></Suspense>
       <section className="hidden flex-col justify-between bg-black p-12 text-white lg:flex">
         <div className="flex items-center gap-3"><img src="/logo-muvens.svg" alt="Muvens" className="h-10 w-auto" /><span className="text-lg font-semibold tracking-wide">MUVENS OS</span></div>
@@ -34,5 +36,7 @@ export default function LoginPage() {
         </form>
       </section>
     </main>
+    <div className="bg-black"><LegalFooter dark /></div>
+    </div>
   );
 }

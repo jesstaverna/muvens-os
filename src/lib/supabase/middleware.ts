@@ -1,7 +1,10 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PREFIXES = ['/login', '/auth/confirmar', '/p/', '/descadastro/', '/diagnostico/', '/d/', '/qualificar/', '/privacidade', '/diagnostico-gratis', '/auditoria-google/', '/relatorio-google/', '/api/leads/webhook', '/api/public/', '/api/worker', '/api/health'];
+const PUBLIC_PREFIXES = ['/login', '/auth/confirmar', '/p/', '/descadastro/', '/diagnostico/', '/d/', '/qualificar/', '/privacidade', '/termos-de-servico', '/diagnostico-gratis', '/auditoria-google/', '/relatorio-google/', '/api/leads/webhook', '/api/public/', '/api/worker', '/api/health'];
+
+/** Rotas acessíveis sem login. A raiz '/' é a página institucional (exigida na verificação OAuth do Google) e é tratada por igualdade exata. */
+export const isPublicPath = (path: string) => path === '/' || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p));
 
 export async function updateSession(request: NextRequest) {
   // This exact public callback authenticates Meta's challenge and signed deliveries itself.
@@ -19,7 +22,7 @@ export async function updateSession(request: NextRequest) {
   });
   const { data } = await supabase.auth.getUser(); // valida o JWT no servidor do Supabase
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p));
+  const isPublic = isPublicPath(path);
 
   if (!data.user && !isPublic) {
     const url = request.nextUrl.clone();
