@@ -1,0 +1,116 @@
+import { appUrl } from '@/lib/app-url';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { requireModule } from '@/lib/session';
+import { PageHeader, Field, Empty } from '@/components/ui';
+import { SubmitButton } from '@/components/SubmitButton';
+import { LeadForm } from './LeadForm';
+import { addInteraction, addReminder, completeReminder, updateLead, deleteLead } from './actions';
+import { dateTimeBR, money } from '@/lib/format';
+import { PROPOSAL_STATUS } from '@/lib/domain';
+import { AREAS, CONTATO, DECISOR, INVEST, PRAZO } from '@/lib/leads/qualify';
+import { CopyButton } from '@/components/ClientButtons';
+import { SERVICE_LABEL } from '@/lib/proposal-templates';
+import { FormOriginTag, formOrigin } from '@/components/FormOriginTag';
+import { creativeLabel } from '@/lib/leads/attribution';
+import { LinkButton } from '@/components/LinkButton';
+
+const KIND: Record<string, string> = { nota: 'Nota', ligacao: 'Ligação', whatsapp: 'WhatsApp', email: 'E-mail', reuniao: 'Reunião', sistema: 'Sistema' };
+
+export async function LeadDetailContent({
+  params,embedded=false
+}:{
+  params:Promise<{id:string}>;embedded?:boolean
+}) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const { supabase, profile } = await requireModule('crm');
+  const [{ data: lead }, { data: stages }, { data: owners }, { data: inter }, { data: rem }, { data: props }, { data: qual }] = await Promise.all([
+    supabase.from('leads').select('*, pipeline_stages(name, kind)').eq('id', id).maybeSingle(),
+    supabase.from('pipeline_stages').select('id, name').eq('active', true).order('position'),
+    supabase.from('profiles').select('id, full_name').in('role', ['admin', 'comercial']).eq('active', true),
+    supabase.from('lead_interactions').select('id, kind, content, created_at, profiles(full_name)').eq('lead_id', id).order('created_at', { ascending: false }),
+    supabase.from('lead_reminders').select('id, title, due_at, done_at').eq('lead_id', id).order('due_at'),
+    supabase.from('proposals').select('id, number, title, status, total_value').eq('lead_id', id).order('number', { ascending: false }),
+    supabase.from('lead_qualifications').select('token, status, answers, score, fit, services, answered_at').eq('lead_id', id).maybeSingle(),
+  ]);
+  if (!lead) notFound();
+  const st = Array.isArray(lead.pipeline_stages) ? lead.pipeline_stages[0] : lead.pipeline_stages;
+
+  return (
+    <>
+      {embedded?<div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-subtle/30 p-3">
+        <FormOriginTag origin={formOrigin(lead.service_interest,lead.notes,lead.form_origin)}/>
+        {lead.client_id&&<Link href={`/clientes/${lead.client_id}`} className="btn btn-sm">Ver cliente</Link>}
+        <Link href={`/propostas/nova?lead=${lead.id}`} className="btn btn-sm btn-primary">Criar proposta</Link>
+      </div>:<PageHeader title={lead.name} subtitle={`${lead.company ?? 'Sem empresa'} · etapa: ${st?.name}${lead.lost_reason ? ` · motivo da perda: ${lead.lost_reason}` : ''}`}
+        actions={<>
+          <FormOriginTag origin={formOrigin(lead.service_interest, lead.notes, lead.form_origin)} />
+          <LinkButton href="/crm" className="btn">← Funil</LinkButton>
+          {lead.client_id && <LinkButton href={`/clientes/${lead.client_id}`} className="btn">Ver cliente</LinkButton>}
+          <LinkButton href={`/propostas/nova?lead=${lead.id}`} className="btn btn-primary">Criar proposta</LinkButton>
+        </>} />}
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div id="lead-details" className="card scroll-mt-4 xl:col-span-2"><h2 className="mb-5 text-base font-semibold">Dados do lead</h2>
+          <LeadForm action={updateLead.bind(null, id)} stages={stages ?? []} owners={owners ?? []} lead={lead} currentStage={st} submitLabel="Salvar alterações" /></div>
+
+        <div className="space-y-6">
+          <section id="lead-attribution" className="card scroll-mt-4"><h2 className="mb-3 text-base font-semibold">Origem e rastreamento</h2>
+            <p className="mb-4 text-xs text-muted">Dados da primeira captação. Novos contatos ficam registrados no histórico.</p>
+            <dl className="space-y-3 text-sm">
+              {([["Canal", lead.source], ["Formulário", lead.form_origin === "sites" ? "LP SITE CONTABILIDADE" : lead.form_origin === "diagnostico" ? "DIAGNÓSTICO SITE" : null], ["Criativo", creativeLabel(lead.utm_content)], ["UTM source", lead.utm_source], ["UTM medium", lead.utm_medium], ["UTM campaign", lead.utm_campaign], ["UTM content", lead.utm_content], ["UTM term", lead.utm_term], ["Página de origem", lead.landing_page_url], ["FBCLID", lead.fbclid], ["Data da captação", dateTimeBR(lead.acquired_at ?? lead.created_at)]] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-all">{value || "—"}</dd></div>)}
+            </dl></section>
+          <div id="lead-qualification" className="scroll-mt-4">
+          {qual && (() => {
+            const a = (qual.answers ?? {}) as Record<string, any>; const base = appUrl(); const url = `${base}/qualificar/${qual.token}`;
+            const lab = (list: readonly { v: string; l: string }[], v: string) => list.find((x) => x.v === v)?.l ?? '—';
+            const tone = qual.fit === 'quente' ? 'bg-lime/50 text-fg' : qual.fit === 'morno' ? 'bg-amber-500/15 text-warn' : 'text-muted';
+            return (
+              <section className="card"><div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">Qualificação</h2>{qual.status === 'respondido' ? <span className={`badge ${tone}`}>Lead {qual.fit} · {qual.score}/100</span> : <span className="badge text-muted">Aguardando respostas</span>}</div>
+                {qual.status !== 'respondido' ? (<><p className="text-sm text-muted">O lead ainda não respondeu às perguntas. O convite está nos rascunhos de e-mail/WhatsApp da Prospecção (aprove para enviar) ou envie o link abaixo.</p><div className="mt-3"><CopyButton text={url} label="Copiar link do formulário" /></div></>) : (
+                  <div className="space-y-3 text-sm">
+                    <div><div className="label">Maior dificuldade</div>{a.dificuldade}</div>
+                    <div><div className="label">O que precisa resolver</div>{a.precisa}</div>
+                    <div className="grid grid-cols-2 gap-3"><div><div className="label">Investe hoje</div>{lab(INVEST, a.invest)}</div><div><div className="label">Prazo</div>{lab(PRAZO, a.prazo)}</div><div><div className="label">Decide?</div>{lab(DECISOR, a.decisor)}</div><div><div className="label">Prefere</div>{a.contato ? lab(CONTATO, a.contato) : '—'}</div></div>
+                    <div><div className="label">Áreas de interesse</div>{(qual.services ?? []).length ? (qual.services as string[]).map((k) => AREAS.find((x) => x.key === k)?.label ?? k).join(' · ') : '—'}</div>
+                    {(qual.services ?? []).length > 0 && qual.fit !== 'frio' && <div className="border-t border-line pt-3"><div className="label mb-2">Enviar proposta</div><div className="flex flex-wrap gap-2">{(qual.services as string[]).slice(0, 3).map((k) => <LinkButton key={k} href={`/propostas/nova?lead=${id}&servico=${k}`} className="btn btn-sm btn-primary">Proposta de {SERVICE_LABEL[k] ?? k}</LinkButton>)}</div></div>}
+                    {qual.fit === 'frio' && <p className="text-xs text-muted">Lead frio: o ideal é nutrir com conteúdo e voltar a falar mais adiante, sem enviar proposta agora.</p>}
+                  </div>)}
+              </section>);
+          })()}
+          {!qual&&<section className="card"><h2 className="mb-3 text-base font-semibold">Qualificação</h2>
+            <p className="text-sm text-muted">Nenhum questionário de qualificação vinculado a este lead.</p>
+          </section>}
+          </div>
+
+          <section id="lead-proposals" className="card scroll-mt-4"><h2 className="mb-4 text-base font-semibold">Propostas vinculadas</h2>
+            {props?.length ? <ul className="space-y-2.5">{props.map((p) => (
+              <li key={p.id} className="flex items-center justify-between text-sm"><Link href={`/propostas/${p.id}`} className="hover:underline">#{p.number} · {p.title}</Link>
+                <span className="flex items-center gap-2"><span className="text-muted">{money(p.total_value)}</span><span className={`badge ${PROPOSAL_STATUS[p.status]?.tone}`}>{PROPOSAL_STATUS[p.status]?.label}</span></span></li>))}</ul>
+              : <p className="text-sm text-muted">Nenhuma proposta ainda.</p>}</section>
+
+          <section id="lead-reminders" className="card scroll-mt-4"><h2 className="mb-4 text-base font-semibold">Lembretes</h2>
+            <ul className="mb-4 space-y-2">{rem?.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-2 text-sm"><span className={r.done_at ? 'text-muted line-through' : ''}>{r.title}<span className="block text-xs text-muted">{dateTimeBR(r.due_at)}</span></span>
+                {!r.done_at && <form action={completeReminder.bind(null, id, r.id)}><button className="btn btn-sm">Concluir</button></form>}</li>))}
+              {!rem?.length && <li className="text-sm text-muted">Sem lembretes.</li>}</ul>
+            <form action={addReminder.bind(null, id)} className="space-y-3"><Field label="Título"><input name="title" required className="input" /></Field><Field label="Quando"><input type="datetime-local" name="due_at" required className="input" /></Field>
+              <SubmitButton className="btn btn-sm" pendingText="…">Criar lembrete</SubmitButton></form></section>
+        </div>
+
+        <section id="lead-history" className="card scroll-mt-4 xl:col-span-3"><h2 className="mb-5 text-base font-semibold">Histórico de contato</h2>
+          <form action={addInteraction.bind(null, id)} className="mb-6 grid gap-3 sm:grid-cols-[10rem_1fr_auto]">
+            <select name="kind" className="input" aria-label="Tipo">{Object.entries(KIND).filter(([k]) => k !== 'sistema').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <input name="content" required placeholder="O que aconteceu neste contato?" className="input" aria-label="Conteúdo" />
+            <SubmitButton pendingText="…">Registrar</SubmitButton></form>
+          {inter?.length ? <ol className="space-y-4 border-l border-line pl-5">{inter.map((i) => {
+            const p = Array.isArray(i.profiles) ? i.profiles[0] : i.profiles;
+            return <li key={i.id} className="relative text-sm"><span className="absolute -left-[25px] top-1.5 h-2 w-2 rounded-full bg-lime ring-2 ring-bg" />
+              <div className="text-xs text-muted">{KIND[i.kind]} · {dateTimeBR(i.created_at)}{p?.full_name ? ` · ${p.full_name}` : ''}</div><div className="mt-0.5">{i.content}</div></li>;
+          })}</ol> : <Empty title="Sem registros" text="Registre ligações, mensagens e reuniões. Contatos por WhatsApp/e-mail/ligação atualizam o “último contato”." />}
+        </section>
+      </div>
+      {profile.role === 'admin' && !lead.client_id && st?.kind !== 'won' && !props?.length && <section className="card mt-6 border border-line"><details><summary className="cursor-pointer text-sm font-semibold text-red-600">Excluir lead</summary><p className="mt-3 text-sm text-muted">Esta ação é irreversível. O lead, seu histórico de contato, lembretes e qualificação serão removidos do CRM. Registros independentes da Prospecção serão preservados.</p><form action={deleteLead.bind(null, id)} className="mt-4 space-y-3"><label className="flex items-center gap-2 text-sm"><input name="confirm" type="checkbox" required /> Confirmo que quero excluir este lead.</label><SubmitButton className="btn border-red-500 text-red-600" pendingText="Excluindo…">Excluir definitivamente</SubmitButton></form></details></section>}
+    </>
+  );
+}
