@@ -20,6 +20,11 @@ const base:KTask={
   starts_on:null,review_due_on:null,changes_due_on:null,
   area:'social_media',origin:'interno',project_id:'project-1',client_wait_days:0,
 };
+const metrics={
+  t1:{checklistDone:2,checklistTotal:4,recordedMinutes:135,timeEntries:2},
+  t2:{checklistDone:0,checklistTotal:0,recordedMinutes:0,timeEntries:0},
+  t3:{checklistDone:0,checklistTotal:2,recordedMinutes:30,timeEntries:1},
+};
 const tasks=[
   base,
   {...base,id:'t2',title:'Revisar redação',assignee_id:'p2',assignee:'Bruno Costa',assignees:[],status:'a_fazer'},
@@ -28,7 +33,7 @@ const tasks=[
 
 describe('task board UX',()=>{
   it('groups visible columns by main assignee, with status badges and dynamic team',()=>{
-    const html=renderToStaticMarkup(<TaskBoard tasks={tasks} people={people} canWrite={true}
+    const html=renderToStaticMarkup(<TaskBoard tasks={tasks} people={people} metrics={metrics} canWrite={true}
       grouping="person" links={links}/>);
     expect(html).toContain('Por responsável');
     expect(html).toContain('Ana Martins');
@@ -42,7 +47,7 @@ describe('task board UX',()=>{
     expect(html).toContain('board=person');
   });
   it('retains status movement in the existing board for authorized staff',()=>{
-    const html=renderToStaticMarkup(<TaskBoard tasks={tasks} people={people} canWrite={true}
+    const html=renderToStaticMarkup(<TaskBoard tasks={tasks} people={people} metrics={metrics} canWrite={true}
       grouping="status" links={links}/>);
     expect(html).toContain('A fazer');
     expect(html).toContain('Em andamento');
@@ -51,13 +56,31 @@ describe('task board UX',()=>{
     expect(html).toContain('board=status');
   });
   it('does not expose stage movement controls to read-only roles',()=>{
-    const html=renderToStaticMarkup(<TaskBoard tasks={[base]} people={people} canWrite={false}
+    const html=renderToStaticMarkup(<TaskBoard tasks={[base]} people={people} metrics={metrics} canWrite={false}
       grouping="status" links={links}/>);
     expect(html).toContain('Criar layout do carrossel');
     expect(html).not.toContain('Mover para outra etapa');
   });
+  it('displays checklist progress and actual worklog minutes, not a running timer',()=>{
+    const html=renderToStaticMarkup(<TaskBoard tasks={tasks} people={people} metrics={metrics} canWrite={true}
+      grouping="person" links={links}/>);
+    expect(html).toContain('Checklist 2/4');
+    expect(html).toContain('50%');
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('Horas registradas: 2h15');
+    expect(html).toContain('Sem checklist');
+    expect(html).toContain('Sem horas registradas');
+    expect(html).toContain('Checklist 0/2');
+    expect(html).not.toContain('Cronômetro');
+  });
+  it('does not display fabricated zero progress if metrics are inaccessible',()=>{
+    const html=renderToStaticMarkup(<TaskBoard tasks={[base]} people={people} metrics={null} canWrite={true}
+      grouping="status" links={links}/>);
+    expect(html).toContain('Indicadores indisponíveis');
+    expect(html).not.toContain('Sem horas registradas');
+  });
   it('shows deadline and priority without inventing time-tracker values',()=>{
-    const html=renderToStaticMarkup(<TaskBoard tasks={[base]} people={people} canWrite={true}
+    const html=renderToStaticMarkup(<TaskBoard tasks={[base]} people={people} metrics={metrics} canWrite={true}
       grouping="person" links={links}/>);
     expect(html).toContain('Alta');
     expect(html).toContain('04');
