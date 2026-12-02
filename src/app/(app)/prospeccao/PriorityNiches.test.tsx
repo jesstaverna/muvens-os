@@ -7,7 +7,7 @@ describe('nichos estratégicos no Radar',()=>{
     const html=renderToStaticMarkup(<PriorityNiches/>);
     expect(html).toContain('Nichos quentes para testar');
     expect(html).toContain('Curadoria comercial');
-    expect(html).toContain('Contabilidade');
+    expect(html).toContain('Escritórios de contabilidade');
     expect(html).toContain('advocacia');
     expect(html).toContain('Clínicas odontológicas');
     expect(html).toContain('Foco Muvens');
