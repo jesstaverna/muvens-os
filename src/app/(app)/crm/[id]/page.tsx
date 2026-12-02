@@ -11,7 +11,7 @@ import { PROPOSAL_STATUS } from '@/lib/domain';
 import { AREAS, CONTATO, DECISOR, INVEST, PRAZO } from '@/lib/leads/qualify';
 import { CopyButton } from '@/components/ClientButtons';
 import { SERVICE_LABEL } from '@/lib/proposal-templates';
-import { FormOriginTag, formOrigin } from '@/components/FormOriginTag';
+import { FormOriginTag, formOrigin, FORM_ORIGIN_LABELS } from '@/components/FormOriginTag';
 import { creativeLabel } from '@/lib/leads/attribution';
 import { LinkButton } from '@/components/LinkButton';
 
@@ -33,6 +33,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   if (!lead) notFound();
   const st = Array.isArray(lead.pipeline_stages) ? lead.pipeline_stages[0] : lead.pipeline_stages;
 
+  const origin = formOrigin(lead.service_interest, lead.notes, lead.form_origin);
+  const gmn = lead.form_origin === 'gmn';
+  const gmnTracking: [string, string | null | undefined][] = gmn ? [["UTM ID", lead.utm_id], ["ID da campanha", lead.campaign_id], ["Grupo de anúncios", lead.adgroup_id], ["ID do anúncio", lead.ad_id], ["ID do conjunto de anúncios", lead.adset_id], ["Posicionamento", lead.placement], ["Correspondência", lead.matchtype], ["Dispositivo", lead.device], ["Rede", lead.network], ["GCLID", lead.gclid], ["GBRAID", lead.gbraid], ["WBRAID", lead.wbraid], ["Referência", lead.referrer_url], ["Consentimento de publicidade", lead.consent_advertising === true ? 'Aceito' : lead.consent_advertising === false ? 'Recusado' : 'Não registrado'], ["Recebimento confirmado no CRM", lead.conversion_at ? dateTimeBR(lead.conversion_at) : null]] : [];
   return (
     <>
       <PageHeader title={lead.name} subtitle={`${lead.company ?? 'Sem empresa'} · etapa: ${st?.name}${lead.lost_reason ? ` · motivo da perda: ${lead.lost_reason}` : ''}`}
@@ -50,8 +53,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <section className="card"><h2 className="mb-3 text-base font-semibold">Origem e rastreamento</h2>
             <p className="mb-4 text-xs text-muted">Dados da primeira captação. Novos contatos ficam registrados no histórico.</p>
             <dl className="space-y-3 text-sm">
-              {([["Canal", lead.source], ["Formulário", lead.form_origin === "sites" ? "LP SITE CONTABILIDADE" : lead.form_origin === "diagnostico" ? "DIAGNÓSTICO SITE" : null], ["Criativo", creativeLabel(lead.utm_content)], ["UTM source", lead.utm_source], ["UTM medium", lead.utm_medium], ["UTM campaign", lead.utm_campaign], ["UTM content", lead.utm_content], ["UTM term", lead.utm_term], ["Página de origem", lead.landing_page_url], ["FBCLID", lead.fbclid], ["Data da captação", dateTimeBR(lead.acquired_at ?? lead.created_at)]] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-all">{value || "—"}</dd></div>)}
+              {([["Canal", lead.source], ["Formulário", origin ? FORM_ORIGIN_LABELS[origin] : null], ["Criativo", creativeLabel(lead.utm_content)], ["UTM source", lead.utm_source], ["UTM medium", lead.utm_medium], ["UTM campaign", lead.utm_campaign], ["UTM content", lead.utm_content], ["UTM term", lead.utm_term], ["Página de origem", lead.landing_page_url], ["FBCLID", lead.fbclid], ["Data da captação", dateTimeBR(lead.acquired_at ?? lead.created_at)], ...gmnTracking] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-all">{value || "—"}</dd></div>)}
             </dl></section>
+          {gmn && <section className="card"><h2 className="mb-3 text-base font-semibold">Diagnóstico Google Meu Negócio</h2><dl className="space-y-3 text-sm">{([["Cidade/UF", lead.cidade_uf], ["Situação do perfil", lead.situacao_perfil], ["Link do perfil", lead.gmn_profile_url], ["Objetivo", lead.objetivo]] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-words">{value || '—'}</dd></div>)}</dl></section>}
           {qual && (() => {
             const a = (qual.answers ?? {}) as Record<string, any>; const base = appUrl(); const url = `${base}/qualificar/${qual.token}`;
             const lab = (list: readonly { v: string; l: string }[], v: string) => list.find((x) => x.v === v)?.l ?? '—';

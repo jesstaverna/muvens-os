@@ -4,9 +4,10 @@ import { SITES_SERVICE } from './sites-request';
 
 export function formLeadNotification(lead: InboundLead, leadId: string, userId: string) {
   const sites = lead.interest === SITES_SERVICE;
-  if (!sites && !/diagnóstico gratuito/i.test(lead.interest ?? '')) return null;
-  const detail = [lead.company, lead.interest, lead.extra.modalidade, lead.extra.prazo, lead.extra.orcamento, lead.extra.triagem_sugerida, lead.source].filter(Boolean).join(' · ');
-  return { user_id: userId, audience: null, severity: sites && lead.extra.triagem_sugerida === 'Prioritário' ? 'warning' : 'info', title: `Novo lead ${sites ? 'de sites' : 'de diagnóstico'}: ${lead.name}`, body: detail.slice(0, 500), link: `/crm/${leadId}`, dedupe_key: `inbound-form:${leadId}:${userId}` };
+  const gmn = lead.extra.capture_origin === 'gmn' && lead.interest === 'Google Meu Negócio';
+  if (!sites && !gmn && !/diagnóstico gratuito/i.test(lead.interest ?? '')) return null;
+  const detail = [lead.company, lead.interest, lead.extra.modalidade, lead.extra.prazo, lead.extra.orcamento, lead.extra.triagem_sugerida, gmn && lead.extra.cidade_uf, gmn && lead.extra.situacao_perfil, lead.source].filter(Boolean).join(' · ');
+  return { user_id: userId, audience: null, severity: sites && lead.extra.triagem_sugerida === 'Prioritário' ? 'warning' : 'info', title: `Novo lead ${sites ? 'de sites' : gmn ? 'de Google Meu Negócio' : 'de diagnóstico'}: ${lead.name}`, body: detail.slice(0, 500), link: `/crm/${leadId}`, dedupe_key: `inbound-form:${leadId}:${userId}` };
 }
 
 export async function notifyNewFormLead(db: SupabaseClient, lead: InboundLead, leadId: string) {
