@@ -17,7 +17,11 @@ import { LinkButton } from '@/components/LinkButton';
 
 const KIND: Record<string, string> = { nota: 'Nota', ligacao: 'Ligação', whatsapp: 'WhatsApp', email: 'E-mail', reuniao: 'Reunião', sistema: 'Sistema' };
 
-export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
+export async function LeadDetailContent({
+  params,embedded=false
+}:{
+  params:Promise<{id:string}>;embedded?:boolean
+}) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase, profile } = await requireModule('crm');
@@ -35,23 +39,28 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
   return (
     <>
-      <PageHeader title={lead.name} subtitle={`${lead.company ?? 'Sem empresa'} · etapa: ${st?.name}${lead.lost_reason ? ` · motivo da perda: ${lead.lost_reason}` : ''}`}
+      {embedded?<div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-subtle/30 p-3">
+        <FormOriginTag origin={formOrigin(lead.service_interest,lead.notes,lead.form_origin)}/>
+        {lead.client_id&&<Link href={`/clientes/${lead.client_id}`} className="btn btn-sm">Ver cliente</Link>}
+        <Link href={`/propostas/nova?lead=${lead.id}`} className="btn btn-sm btn-primary">Criar proposta</Link>
+      </div>:<PageHeader title={lead.name} subtitle={`${lead.company ?? 'Sem empresa'} · etapa: ${st?.name}${lead.lost_reason ? ` · motivo da perda: ${lead.lost_reason}` : ''}`}
         actions={<>
           <FormOriginTag origin={formOrigin(lead.service_interest, lead.notes, lead.form_origin)} />
           <LinkButton href="/crm" className="btn">← Funil</LinkButton>
           {lead.client_id && <LinkButton href={`/clientes/${lead.client_id}`} className="btn">Ver cliente</LinkButton>}
           <LinkButton href={`/propostas/nova?lead=${lead.id}`} className="btn btn-primary">Criar proposta</LinkButton>
-        </>} />
+        </>} />}
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="card xl:col-span-2"><h2 className="mb-5 text-base font-semibold">Dados do lead</h2>
+        <div id="lead-details" className="card scroll-mt-4 xl:col-span-2"><h2 className="mb-5 text-base font-semibold">Dados do lead</h2>
           <LeadForm action={updateLead.bind(null, id)} stages={stages ?? []} owners={owners ?? []} lead={lead} currentStage={st} submitLabel="Salvar alterações" /></div>
 
         <div className="space-y-6">
-          <section className="card"><h2 className="mb-3 text-base font-semibold">Origem e rastreamento</h2>
+          <section id="lead-attribution" className="card scroll-mt-4"><h2 className="mb-3 text-base font-semibold">Origem e rastreamento</h2>
             <p className="mb-4 text-xs text-muted">Dados da primeira captação. Novos contatos ficam registrados no histórico.</p>
             <dl className="space-y-3 text-sm">
               {([["Canal", lead.source], ["Formulário", lead.form_origin === "sites" ? "LP SITE CONTABILIDADE" : lead.form_origin === "diagnostico" ? "DIAGNÓSTICO SITE" : null], ["Criativo", creativeLabel(lead.utm_content)], ["UTM source", lead.utm_source], ["UTM medium", lead.utm_medium], ["UTM campaign", lead.utm_campaign], ["UTM content", lead.utm_content], ["UTM term", lead.utm_term], ["Página de origem", lead.landing_page_url], ["FBCLID", lead.fbclid], ["Data da captação", dateTimeBR(lead.acquired_at ?? lead.created_at)]] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-all">{value || "—"}</dd></div>)}
             </dl></section>
+          <div id="lead-qualification" className="scroll-mt-4">
           {qual && (() => {
             const a = (qual.answers ?? {}) as Record<string, any>; const base = appUrl(); const url = `${base}/qualificar/${qual.token}`;
             const lab = (list: readonly { v: string; l: string }[], v: string) => list.find((x) => x.v === v)?.l ?? '—';
@@ -69,14 +78,18 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                   </div>)}
               </section>);
           })()}
+          {!qual&&<section className="card"><h2 className="mb-3 text-base font-semibold">Qualificação</h2>
+            <p className="text-sm text-muted">Nenhum questionário de qualificação vinculado a este lead.</p>
+          </section>}
+          </div>
 
-          <section className="card"><h2 className="mb-4 text-base font-semibold">Propostas vinculadas</h2>
+          <section id="lead-proposals" className="card scroll-mt-4"><h2 className="mb-4 text-base font-semibold">Propostas vinculadas</h2>
             {props?.length ? <ul className="space-y-2.5">{props.map((p) => (
               <li key={p.id} className="flex items-center justify-between text-sm"><Link href={`/propostas/${p.id}`} className="hover:underline">#{p.number} · {p.title}</Link>
                 <span className="flex items-center gap-2"><span className="text-muted">{money(p.total_value)}</span><span className={`badge ${PROPOSAL_STATUS[p.status]?.tone}`}>{PROPOSAL_STATUS[p.status]?.label}</span></span></li>))}</ul>
               : <p className="text-sm text-muted">Nenhuma proposta ainda.</p>}</section>
 
-          <section className="card"><h2 className="mb-4 text-base font-semibold">Lembretes</h2>
+          <section id="lead-reminders" className="card scroll-mt-4"><h2 className="mb-4 text-base font-semibold">Lembretes</h2>
             <ul className="mb-4 space-y-2">{rem?.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-2 text-sm"><span className={r.done_at ? 'text-muted line-through' : ''}>{r.title}<span className="block text-xs text-muted">{dateTimeBR(r.due_at)}</span></span>
                 {!r.done_at && <form action={completeReminder.bind(null, id, r.id)}><button className="btn btn-sm">Concluir</button></form>}</li>))}
@@ -85,7 +98,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <SubmitButton className="btn btn-sm" pendingText="…">Criar lembrete</SubmitButton></form></section>
         </div>
 
-        <section className="card xl:col-span-3"><h2 className="mb-5 text-base font-semibold">Histórico de contato</h2>
+        <section id="lead-history" className="card scroll-mt-4 xl:col-span-3"><h2 className="mb-5 text-base font-semibold">Histórico de contato</h2>
           <form action={addInteraction.bind(null, id)} className="mb-6 grid gap-3 sm:grid-cols-[10rem_1fr_auto]">
             <select name="kind" className="input" aria-label="Tipo">{Object.entries(KIND).filter(([k]) => k !== 'sistema').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             <input name="content" required placeholder="O que aconteceu neste contato?" className="input" aria-label="Conteúdo" />
@@ -100,4 +113,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       {profile.role === 'admin' && !lead.client_id && st?.kind !== 'won' && !props?.length && <section className="card mt-6 border border-line"><details><summary className="cursor-pointer text-sm font-semibold text-red-600">Excluir lead</summary><p className="mt-3 text-sm text-muted">Esta ação é irreversível. O lead, seu histórico de contato, lembretes e qualificação serão removidos do CRM. Registros independentes da Prospecção serão preservados.</p><form action={deleteLead.bind(null, id)} className="mt-4 space-y-3"><label className="flex items-center gap-2 text-sm"><input name="confirm" type="checkbox" required /> Confirmo que quero excluir este lead.</label><SubmitButton className="btn border-red-500 text-red-600" pendingText="Excluindo…">Excluir definitivamente</SubmitButton></form></details></section>}
     </>
   );
+}
+
+/** Acesso direto preserva a experiência tradicional em página própria. */
+export default async function LeadPage({params}:{params:Promise<{id:string}>}){
+  return <LeadDetailContent params={params}/>;
 }
