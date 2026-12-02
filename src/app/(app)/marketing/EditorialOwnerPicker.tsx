@@ -70,7 +70,7 @@ export function EditorialOwnerPicker({
     {canEdit&&available&&<label className="mt-3 block text-[11px] text-muted">
       Atribuir a uma pessoa
       <select aria-label="Atribuir responsável editorial" className="input mt-1 !w-full !py-2 !text-xs"
-        value={current} disabled={busy||people.length===0}
+        value={current} disabled={busy}
         onChange={event=>void change(event.target.value)}>
         <option value="">Sem responsável</option>
         {missing&&<option value={current} disabled>Integrante indisponível</option>}
