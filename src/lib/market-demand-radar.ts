@@ -13,6 +13,7 @@ export function regionScope(region:string):RegionScope{
 const monthIndex=(m:string)=>{const [y,n]=m.split('-').map(Number);return y*12+n-1;};
 const fromIndex=(n:number)=>String(Math.floor(n/12)).padStart(4,'0')+'-'+String(n%12+1).padStart(2,'0');
 export function previousPeriod(start:string,end:string){
+ if(!start||!end||!/^\d{4}-(0[1-9]|1[0-2])$/.test(start)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(end))return null;
  const a=monthIndex(start),b=monthIndex(end);
  if(!Number.isFinite(a)||!Number.isFinite(b)||a>b)return null;
  return {start:fromIndex(a-(b-a+1)),end:fromIndex(a-1)};
