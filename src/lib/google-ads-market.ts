@@ -21,9 +21,12 @@ export function exactParanaGeo(raw:unknown,region:string){
 }
 function number(raw:unknown,scale=1){if(typeof raw!=='number'&&!(typeof raw==='string'&&/^\d+$/.test(raw)))return null;const v=Number(raw);return Number.isSafeInteger(v)&&v>=0?v/scale:null;}
 export function parseAdsMetrics(raw:unknown,plan:NonNullable<ReturnType<typeof marketSyncPlan>>,currency:string){
- const res=raw as {results?:{text?:string;closeVariants?:string[];keywordMetrics?:{avgMonthlySearches?:unknown;competition?:string;lowTopOfPageBidMicros?:unknown;highTopOfPageBidMicros?:unknown}}[]};
+ const res=raw as {results?:{text?:string;closeVariants?:string[];keywordMetrics?:{avgMonthlySearches?:unknown;monthlySearchVolumes?:{year?:unknown;month?:string;monthlySearches?:unknown}[];competition?:string;lowTopOfPageBidMicros?:unknown;highTopOfPageBidMicros?:unknown}}[]};
+ const expectedMonths:string[]=[];const [sy,sm]=plan.startMonth.split('-').map(Number);for(let i=0;i<12;i++){const month=new Date(Date.UTC(sy,sm-1+i,1)).toISOString().slice(0,7);if(month>plan.endMonth)break;expectedMonths.push(month);}
  const rows:Keyword[]=[];const seen=new Set<string>();const allowed=new Set(plan.keywords.map(norm));
  for(const r of res.results??[]){const m=r.keywordMetrics,t=r.text?.trim();if(!m||!t||seen.has(norm(t))||(!allowed.has(norm(t))&&!(r.closeVariants??[]).some(v=>allowed.has(norm(v)))))continue;
+ const monthly=new Map<string,number|null>();for(const v of m.monthlySearchVolumes??[]){const y=number(v.year),month=MONTHS.indexOf(v.month??'')+1;if(y!==null&&month>0)monthly.set(y+'-'+String(month).padStart(2,'0'),number(v.monthlySearches));}
+ const complete=expectedMonths.length>0&&expectedMonths.every(k=>monthly.has(k)&&monthly.get(k)!==null);if(!complete)continue;
  const volume=number(m.avgMonthlySearches);const bidLow=currency==='BRL'?number(m.lowTopOfPageBidMicros,1e6):null,bidHigh=currency==='BRL'?number(m.highTopOfPageBidMicros,1e6):null;
  if(volume===null&&bidLow===null&&bidHigh===null)continue;
  rows.push({term:t,volume,competition:({LOW:'Baixa',MEDIUM:'Média',HIGH:'Alta'} as Record<string,string>)[m.competition??'']??'—',bidLow,bidHigh});seen.add(norm(t));}
