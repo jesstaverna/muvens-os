@@ -19,7 +19,7 @@ export function personColumns(tasks:TaskWithOwner[],people:TaskBoardPerson[]):Pe
     }
   }
   const all=[...sorted,...[...missing].map(([id,name])=>({id,name}))];
-  const columns=all.map(person=>({
+  const columns:PersonColumn[]=all.map(person=>({
     key:'person:'+person.id,label:person.name,personId:person.id,
     taskIds:tasks.filter(task=>task.assignee_id===person.id).map(task=>task.id)
   }));
