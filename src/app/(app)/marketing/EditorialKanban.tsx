@@ -15,7 +15,7 @@ export type EditorialBoardCard={
 };
 const COLORS:Record<string,string>={
   ideia:'#93999D',planejado:'#5F93DE',em_producao:'#DDA345',
-  em_revisao:'#A783D8',aprovado:'#A4C827',pausado:'#87919A'
+  em_revisao:'#A783D8',aprovado:'#A4C827',entregue:'#A4AAA9',pausado:'#87919A'
 };
 const isStage=(v:string)=>EDITORIAL_STATES.some(s=>s.value===v);
 const formatDate=(iso:string|null)=>iso?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):'Sem data';
@@ -184,10 +184,11 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit}:{
         {columns.map(stage=>{
           const contents=visible.filter(c=>c.status===stage.value);
           const focused=dropStage===stage.value&&!!dragging;
+          const completed=stage.value==='entregue';
           return <section key={stage.value} aria-label={stage.label+' — '+contents.length+' conteúdos'}
             onDragOver={e=>dragOver(e,stage.value)} onDrop={e=>drop(e,stage.value)}
             className={'w-[252px] shrink-0 snap-start rounded-xl border p-2.5 transition-colors sm:w-[265px] '+
-              (focused?'border-[#9BB826] bg-[#DCEA1E]/15 ring-2 ring-[#DCEA1E]/30':'border-line bg-subtle/50')}>
+              (focused?'border-[#9BB826] bg-[#DCEA1E]/15 ring-2 ring-[#DCEA1E]/30':completed?'border-line/60 bg-subtle/25 opacity-60 hover:opacity-100 focus-within:opacity-100':'border-line bg-subtle/50')}>
             <div className="mb-3 flex items-center justify-between gap-2 px-1 py-1">
               <h4 className="flex min-w-0 items-center gap-2 text-[13px] font-semibold">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{backgroundColor:COLORS[stage.value]??'#888'}}/>
@@ -195,6 +196,7 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit}:{
               </h4>
               <span className="rounded-md bg-surface px-2 py-0.5 text-[11px] font-semibold text-muted">{contents.length}</span>
             </div>
+            {completed&&<p className="mb-2 px-1 text-[10px] leading-4 text-muted">Finalizados e entregues · apenas histórico</p>}
             <div className="max-h-[min(62vh,610px)] min-h-[125px] space-y-2 overflow-y-auto overscroll-contain pr-0.5">
               {contents.map(c=><article key={c.id}
                 draggable={canEdit&&isStage(c.status)&&!saving}
