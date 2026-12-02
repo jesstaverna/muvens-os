@@ -17,8 +17,9 @@ const activityId='f77b1627-9985-4c64-aac3-d48d91f54338';
 const updatedAt='2026-12-02T14:20:21.435678+00:00';
 const record={
   id,activity_id:activityId,brand:'muvens',platform:'instagram',
-  state:'prepared',armed_at:null,claimed_at:null,container_id:null,
-  child_container_ids:[],published_media_id:null,updated_at:updatedAt,
+  state:'prepared',armed_at:null as string|null,claimed_at:null as string|null,
+  container_id:null as string|null,child_container_ids:[] as string[],
+  published_media_id:null as string|null,updated_at:updatedAt,
 };
 
 function query(){
