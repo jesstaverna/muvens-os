@@ -4,6 +4,7 @@ import {TaskBoard,type KTask} from './TaskBoard';
 
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()})}));
 vi.mock('./actions',()=>({moveTask:vi.fn()}));
+vi.mock('./task-quick-edit-actions',()=>({updateTaskFromCard:vi.fn()}));
 
 const links={
   status:'/projetos?view=kanban&board=status',
