@@ -31,7 +31,7 @@ export interface ModuleDef {
 }
 
 export const MODULES: ModuleDef[] = [
-  { key: 'dashboard', group: 'Visão geral', label: 'Dashboard', href: '/dashboard', roles: STAFF, phase: 1, icon: 'layout-dashboard', summary: 'Visão executiva com dados reais.' },
+  { key: 'dashboard', group: 'Visão geral', label: 'Início', href: '/dashboard', roles: STAFF, phase: 1, icon: 'layout-dashboard', summary: 'Visão executiva com dados reais.' },
   { key: 'crm', group: 'Comercial', label: 'CRM e Leads', href: '/crm', roles: ['admin', 'comercial'], phase: 1, icon: 'kanban', summary: 'Funil, leads e follow-ups.' },
   { key: 'prospeccao', group: 'Comercial', label: 'Prospecção', href: '/prospeccao', roles: ['admin', 'comercial'], phase: 3, done: true, icon: 'radar', summary: 'Descoberta, análise e abordagem de novos clientes.' },
   { key: 'atendimento-ia', group: 'Comercial', label: 'Atendimento com IA', href: '/atendimento-ia', roles: ['admin', 'comercial'], phase: 3, icon: 'message-circle', summary: 'MUVENS AI — Atendimento Comercial via RD Conversas.',

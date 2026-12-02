@@ -13,6 +13,12 @@ interface Props { items: NavItem[]; userName: string; roleLabel: string; signOut
 export function Sidebar({ items, userName, roleLabel, signOut, collapsed, onToggle }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    const openMenu = () => setOpen(true);
+    window.addEventListener('muvens:open-menu', openMenu);
+    return () => window.removeEventListener('muvens:open-menu', openMenu);
+  }, []);
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
   useEffect(() => { try { setClosedGroups(JSON.parse(localStorage.getItem('muvens-nav') ?? '{}')); } catch { /* sem armazenamento */ } }, []);
   const toggleGroup = (g: string) => setClosedGroups((c) => { const n = { ...c, [g]: !(c[g] ?? !groups.find(x => x.g === g)?.list.some(isActive)) }; try { localStorage.setItem('muvens-nav', JSON.stringify(n)); } catch { /* ignora */ } return n; });
