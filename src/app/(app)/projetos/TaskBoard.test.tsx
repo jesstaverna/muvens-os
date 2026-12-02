@@ -79,6 +79,25 @@ describe('task board UX',()=>{
     expect(html).toContain('Indicadores indisponíveis');
     expect(html).not.toContain('Sem horas registradas');
   });
+  it('opens metadata editing from owner, deadline and priority when allowed',()=>{
+    const html=renderToStaticMarkup(<TaskBoard tasks={[base]} people={people} metrics={metrics}
+      canWrite={true} grouping="status" links={links}/>);
+    expect(html).toContain('Editar prioridade de Criar layout do carrossel');
+    expect(html).toContain('Editar responsável de Criar layout do carrossel');
+    expect(html).toContain('Editar prazo de Criar layout do carrossel');
+    expect(html).toContain('Editar responsável, prazo e prioridade');
+  });
+  it('does not enable inline changes for a read-only role or delivered work',()=>{
+    const readonly=renderToStaticMarkup(<TaskBoard tasks={[base]} people={people} metrics={metrics}
+      canWrite={false} grouping="status" links={links}/>);
+    const delivered=renderToStaticMarkup(<TaskBoard tasks={[{...base,status:'entregue'}]} people={people}
+      metrics={metrics} canWrite={true} grouping="status" links={links}/>);
+    for(const html of [readonly,delivered]){
+      expect(html).not.toContain('Editar rapidamente');
+      expect(html).not.toContain('Editar prioridade de');
+      expect(html).not.toContain('Editar prazo de');
+    }
+  });
   it('shows deadline and priority without inventing time-tracker values',()=>{
     const html=renderToStaticMarkup(<TaskBoard tasks={[base]} people={people} metrics={metrics} canWrite={true}
       grouping="person" links={links}/>);
