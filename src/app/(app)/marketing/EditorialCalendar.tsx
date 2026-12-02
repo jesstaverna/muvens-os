@@ -10,6 +10,7 @@ import type { ProductionData } from './EditorialProductionLink';
 import { Field } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { EditorialBriefingTabs, EditorialProgress } from './EditorialBriefingTabs';
+import { EditorialOwnerPicker } from './EditorialOwnerPicker';
 
 // Explicit existing plan mapping prevents internal plans from leaking between brands.
 // Future multi-plan support should use a persisted brand_id relation and RLS.
@@ -121,6 +122,10 @@ export async function EditorialCalendar({ supabase, brand, month, view, selected
           <p className="mt-1 text-xs text-muted">{a.channel ?? 'Canal não informado'} · Responsável: {a.editorial_owner_id?(nameOf.get(a.editorial_owner_id)??'Integrante indisponível'):'Não atribuído'} · Abrir briefing completo</p><EditorialProgress description={a.description}/>
         </summary>
         <EditorialBriefingTabs description={a.description} cta={a.cta} destination={a.destination_url} activityId={a.id}/>
+        {brand==='muvens'&&<div className="mt-4 rounded-xl border border-line p-4">
+          <EditorialOwnerPicker activityId={a.id} ownerId={a.editorial_owner_id}
+            people={people} canEdit={canEdit} available={assignmentReady}/>
+        </div>}
         {canEdit && EDITORIAL_STATES.some(s => s.value === a.status) && <details className="mt-5 rounded-xl border border-line p-4"><summary className="cursor-pointer text-sm font-semibold">Editar conteúdo e situação</summary>
           <form action={saveEditorial.bind(null, a.id)} className="mt-4 space-y-4">
             <Field label="Título"><input name="title" className="input" required maxLength={180} defaultValue={a.title}/></Field>
