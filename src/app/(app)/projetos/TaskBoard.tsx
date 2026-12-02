@@ -105,7 +105,7 @@ function TaskCard({
         {task.origin==='cliente'&&<span className="rounded-md border border-lime/30 bg-lime/10 px-1.5 py-0.5 text-[10px] text-fg">Pedido do cliente</span>}
         {task.out_of_scope&&<span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-warn">Fora do escopo</span>}
       </div>
-      <div className="space-y-1.5 rounded-lg bg-subtle/45 px-2.5 py-2">
+      <div className="space-y-1.5 rounded-lg bg-subtle/50 px-2.5 py-2">
         {metric ? <>
           <div className="flex items-center justify-between gap-2 text-[10px] text-muted">
             <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -266,7 +266,7 @@ export function TaskBoard({tasks,people,canWrite,grouping,links,metrics}:{
       </div>
     </div>
     <div ref={scrollArea} onScroll={syncScroll} aria-label={byPerson?'Quadro por responsável':'Quadro por etapa'}
-      className={'flex max-w-full gap-3 overflow-x-auto overscroll-x-contain pb-4 [scrollbar-width:thin] '+(pending?'opacity-65':'')}>
+      className={'flex max-w-full gap-3 overflow-x-auto overscroll-x-contain pb-4 [scrollbar-width:thin] '+(pending?'opacity-60':'')}>
       {visible.map(column=>{
         const lateCount=column.items.filter(task=>task.late&&task.status!=='entregue').length;
         const droppable=canWrite&&!byPerson&&!pending;
