@@ -35,7 +35,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
   const origin = formOrigin(lead.service_interest, lead.notes, lead.form_origin);
   const gmn = lead.form_origin === 'gmn';
-  const gmnTracking: [string, string | null | undefined][] = gmn ? [["UTM ID", lead.utm_id], ["ID da campanha", lead.campaign_id], ["Grupo de anúncios", lead.adgroup_id], ["ID do anúncio", lead.ad_id], ["Correspondência", lead.matchtype], ["Dispositivo", lead.device], ["Rede", lead.network], ["GCLID", lead.gclid], ["GBRAID", lead.gbraid], ["WBRAID", lead.wbraid], ["Referência", lead.referrer_url], ["Consentimento de publicidade", lead.consent_advertising === true ? 'Aceito' : lead.consent_advertising === false ? 'Recusado' : 'Não registrado'], ["Data da conversão", lead.conversion_at ? dateTimeBR(lead.conversion_at) : null]] : [];
+  const gmnTracking: [string, string | null | undefined][] = gmn ? [["UTM ID", lead.utm_id], ["ID da campanha", lead.campaign_id], ["Grupo de anúncios", lead.adgroup_id], ["ID do anúncio", lead.ad_id], ["ID do conjunto de anúncios", lead.adset_id], ["Posicionamento", lead.placement], ["Correspondência", lead.matchtype], ["Dispositivo", lead.device], ["Rede", lead.network], ["GCLID", lead.gclid], ["GBRAID", lead.gbraid], ["WBRAID", lead.wbraid], ["Referência", lead.referrer_url], ["Consentimento de publicidade", lead.consent_advertising === true ? 'Aceito' : lead.consent_advertising === false ? 'Recusado' : 'Não registrado'], ["Recebimento confirmado no CRM", lead.conversion_at ? dateTimeBR(lead.conversion_at) : null]] : [];
   return (
     <>
       <PageHeader title={lead.name} subtitle={`${lead.company ?? 'Sem empresa'} · etapa: ${st?.name}${lead.lost_reason ? ` · motivo da perda: ${lead.lost_reason}` : ''}`}
