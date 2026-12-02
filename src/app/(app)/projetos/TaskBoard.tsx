@@ -79,7 +79,7 @@ function TaskCard({
   function showEditor(){if(canQuickEdit){setEditing(true);setNotice('');}}
   return <article draggable={canWrite&&!pending&&!editing&&grouping==='status'&&!isDelivered}
     onDragStart={(event:DragEvent<HTMLElement>)=>{
-      if(editing||(event.target instanceof Element&&event.target.closest('button,input,select,textarea,summary,form'))){
+      if(editing||(event.target instanceof Element&&event.target.closest('a,button,input,select,textarea,summary,form'))){
         event.preventDefault();return;
       }
       event.dataTransfer.setData('text/plain',task.id);
