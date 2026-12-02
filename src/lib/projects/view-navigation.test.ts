@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {ADVANCED_PROJECT_VIEWS,PRIMARY_PROJECT_VIEWS,availableProjectViews,normalizeTaskSearch,projectViewHref} from './view-navigation';
+import {ADVANCED_PROJECT_VIEWS,PRIMARY_PROJECT_VIEWS,availableProjectViews,normalizeTaskSearch,projectViewHref,PROJECT_LIST_PAGE_SIZE,projectListPage,projectListPageHref} from './view-navigation';
 
 describe('Projetos — navegação simplificada',()=>{
   it('mantém três visões principais e demais visões acessíveis',()=>{
@@ -27,6 +27,17 @@ describe('Projetos — navegação simplificada',()=>{
     expect(url.searchParams.get('status')).toBe('em_andamento');
     expect(url.searchParams.get('by')).toBe('pessoa');
     expect(url.searchParams.get('d')).toBe('30');
+  });
+  it('pagina a lista sem perder os filtros',()=>{
+    expect(PROJECT_LIST_PAGE_SIZE).toBe(80);
+    expect(projectListPage('2')).toBe(2);
+    expect(projectListPage('0')).toBe(1);
+    expect(projectListPage('abc')).toBe(1);
+    expect(projectListPage('999999')).toBe(1);
+    const url=new URL('https://example.com'+projectListPageHref({client:'cliente-x',q:'Site'},3));
+    expect(url.searchParams.get('page')).toBe('3');
+    expect(url.searchParams.get('client')).toBe('cliente-x');
+    expect(url.searchParams.get('q')).toBe('Site');
   });
   it('limita tamanho de busca e ignora busca vazia',()=>{
     expect(normalizeTaskSearch('  urgência  ')).toBe('urgência');
