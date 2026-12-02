@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { personName } from '@/lib/people';
 import { requireModule } from '@/lib/session';
 import { PageHeader, Stat, Empty, Field } from '@/components/ui';
+import { FilterPanel } from '@/components/FilterPanel';
 import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 import { taskCode } from '@/lib/projects/task-label';
 import { PRIMARY_PROJECT_VIEWS, ADVANCED_PROJECT_VIEWS, availableProjectViews, projectViewHref, normalizeTaskSearch, type ProjectView } from '@/lib/projects/view-navigation';
@@ -102,7 +103,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
 
       {(view === 'kanban' || view === 'lista' || view === 'timeline' || view === 'calendario') && (
         <>
-          <form method="get" className="card mb-4 space-y-3 !p-3 sm:!p-4">
+          <FilterPanel ariaLabel="Filtrar tarefas" className="space-y-3">
             <input type="hidden" name="view" value={view}/>
             <div className="flex flex-wrap items-center gap-2">
               <label className="relative min-w-[190px] flex-[2_1_230px] sm:max-w-[380px]">
@@ -156,7 +157,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
                 {tasks.length===1000&&<span className="ml-2 text-warn">· Limite de 1.000; refine os filtros</span>}
               </p>
             </div>
-          </form>
+          </FilterPanel>
           {!tasks.length ? <Empty title={hasFilters?'Nenhuma tarefa encontrada':'Nenhuma tarefa'} text={hasFilters?'Experimente limpar os filtros ou pesquisar outro termo.':'Crie um projeto para o cliente e adicione tarefas. Ao assinar um contrato, o projeto de onboarding é criado automaticamente.'} action={canWrite ? <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton> : undefined} />
             : view === 'kanban' ? <TaskBoard tasks={tasks} /> : view === 'timeline' ? <TimelineView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : view === 'calendario' ? <CalendarView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : (
               <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Tarefa</th><th className="th">Cliente / projeto</th><th className="th">Responsável</th><th className="th">Prazo</th><th className="th">Prioridade</th><th className="th">Status</th></tr></thead>
