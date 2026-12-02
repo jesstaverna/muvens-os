@@ -2,12 +2,12 @@
 
 import {useEffect,useRef,useState} from 'react';
 import type {DragEvent,MouseEvent} from 'react';
-import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {ArrowRight,CalendarDays,ChevronLeft,ChevronRight,Clapperboard,Columns3,Copy,GripVertical,Image as ImageIcon,MoveRight,Pause,Search,X} from 'lucide-react';
+import {CalendarDays,ChevronLeft,ChevronRight,Clapperboard,Columns3,Copy,GripVertical,Image as ImageIcon,MoveRight,Pause,Search} from 'lucide-react';
 import {EDITORIAL_STATES,editorialStatus} from '@/lib/editorial';
 import {EditorialProgress} from './EditorialBriefingTabs';
 import {moveEditorialCard} from './editorial-actions';
+import {EditorialDetailModal} from './EditorialDetailModal';
 
 export type EditorialBoardCard={
   id:string;title:string;channel:string|null;format:string|null;status:string;
@@ -47,7 +47,6 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit}:{
   const board=useRef<HTMLDivElement|null>(null);
   const sourceId=useRef<string|null>(null);
   const pending=useRef(false);
-  const modal=useRef<HTMLDivElement|null>(null);
   const previousFocus=useRef<HTMLElement|null>(null);
 
   useEffect(()=>{setCards(initialCards);},[initialCards]);
@@ -82,11 +81,9 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit}:{
     window.addEventListener('keydown',onKey);
     const old=document.body.style.overflow;
     document.body.style.overflow='hidden';
-    const frame=requestAnimationFrame(()=>modal.current?.focus());
     return ()=>{
       window.removeEventListener('keydown',onKey);
       document.body.style.overflow=old;
-      cancelAnimationFrame(frame);
       previousFocus.current?.focus();
     };
   },[selectedId]);
@@ -241,44 +238,14 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit}:{
     <p className="mt-1 text-[11px] text-muted">Role lateralmente ou use as setas. Cada coluna rola verticalmente, sem alongar toda a página.</p>
     <p role="status" aria-live="polite" className={'mt-2 min-h-5 text-xs '+(notice.startsWith('Conteúdo movido')?'text-ok':'text-warn')}>{notice}</p>
 
-    {selected&&<div className="fixed inset-0 z-[90] flex justify-end bg-black/55"
-      onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedId(null);}}>
-      <div role="dialog" aria-modal="true" aria-labelledby="editorial-preview-title"
-        tabIndex={-1} ref={modal}
-        className="flex h-full w-full max-w-[520px] flex-col overflow-y-auto bg-surface p-5 shadow-2xl outline-none sm:p-7">
-        <div className="mb-6 flex items-center justify-between gap-2 text-xs text-muted">
-          <span className="inline-flex items-center gap-2"><Columns3 className="h-4 w-4"/> Conteúdo editorial</span>
-          <button type="button" aria-label="Fechar detalhes" onClick={()=>setSelectedId(null)}
-            className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle">
-            <X className="h-4 w-4"/>
-          </button>
-        </div>
-        <h2 id="editorial-preview-title" className="text-2xl font-semibold leading-tight">{selected.title}</h2>
-        <div className="mt-4 flex flex-wrap gap-2 text-xs text-muted">
-          {[editorialStatus(selected.status).label,selected.format||'Post',
-            formatDate(selected.planned_on)+(formatTime(selected.description)?' · '+formatTime(selected.description):''),
-            selected.channel].filter(Boolean).map(v=><span key={v} className="rounded-lg bg-subtle px-2.5 py-1.5">{v}</span>)}
-        </div>
-        <h3 className="mt-6 text-sm font-semibold">Sobre este conteúdo</h3>
-        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-muted">
-          {selected.description?.slice(0,650)||'Briefing ainda não preenchido.'}{(selected.description?.length??0)>650?'…':''}
-        </p>
-        <EditorialProgress description={selected.description}/>
-        {canEdit&&isStage(selected.status)&&<label className="mt-6 block text-xs font-semibold">
-          Etapa de produção
-          <select value={selected.status} disabled={!!saving} onChange={e=>void move(selected.id,e.target.value)}
-            className="input mt-2">
-            {EDITORIAL_STATES.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-        </label>}
-        <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-6">
-          <Link href={detailsUrl(brand,month,selected.id,format)} onClick={()=>setSelectedId(null)}
-            className="btn btn-primary inline-flex items-center gap-2">
-            Abrir briefing completo <ArrowRight className="h-4 w-4"/>
-          </Link>
-          <button type="button" className="btn" onClick={()=>setSelectedId(null)}>Voltar ao quadro</button>
-        </div>
-      </div>
-    </div>}
+    {selected&&<EditorialDetailModal
+      key={selected.id}
+      card={selected}
+      canEdit={canEdit}
+      saving={!!saving}
+      onMove={(id,to)=>void move(id,to)}
+      onClose={()=>setSelectedId(null)}
+      fullHref={detailsUrl(brand,month,selected.id,format)}
+    />}
   </section>;
 }
