@@ -3,6 +3,7 @@ import { StageTag } from './StageTag';
 import { FormOriginTag, formOrigin } from '@/components/FormOriginTag';
 import { requireModule } from '@/lib/session';
 import { PageHeader, Stat, Empty, Tabs } from '@/components/ui';
+import { FilterPanel } from '@/components/FilterPanel';
 import { KanbanBoard, type KLead } from './KanbanBoard';
 import { dateBR, dateTimeBR, money, pct, relativeDays } from '@/lib/format';
 import { monthRange, todayBR } from '@/lib/domain';
@@ -66,14 +67,14 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
         <Stat label="Sem acompanhamento" value={stale} tone={stale ? 'danger' : undefined} hint="Abertos há 3+ dias sem contato" />
       </section>
 
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <Tabs current={view} items={[{ key: 'kanban', label: 'Kanban', href: href('kanban') }, { key: 'lista', label: 'Lista', href: href('lista') }, { key: 'calendario', label: 'Calendário', href: href('calendario') }]} />
-        <form method="get" className="mb-6 flex gap-2"><input type="hidden" name="view" value={view} />
-          <input name="q" defaultValue={q} placeholder="Buscar nome, empresa, e-mail" className="input w-64" aria-label="Buscar leads" />
-          <select name="owner" defaultValue={sp.owner ?? ''} className="input w-44" aria-label="Responsável"><option value="">Todos</option>{owners?.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</select>
-          <select name="origin" defaultValue={origin} className="input w-48" aria-label="Origem do formulário"><option value="">Todas as origens</option><option value="sites">LP SITE CONTABILIDADE</option><option value="diagnostico">DIAGNÓSTICO SITE</option></select>
-          <button className="btn btn-dark">Filtrar</button></form>
-      </div>
+      <Tabs current={view} items={[{ key: 'kanban', label: 'Kanban', href: href('kanban') }, { key: 'lista', label: 'Lista', href: href('lista') }, { key: 'calendario', label: 'Calendário', href: href('calendario') }]} />
+      <FilterPanel ariaLabel="Filtrar leads" className="flex flex-wrap items-center gap-2"><input type="hidden" name="view" value={view} />
+          <input name="q" defaultValue={q} maxLength={80} placeholder="Buscar nome, empresa, e-mail" className="input min-w-0 flex-[2_1_190px] !py-2.5" aria-label="Buscar leads" />
+          <select name="owner" defaultValue={sp.owner ?? ''} className="input min-w-0 flex-[1_1_145px] !py-2.5" aria-label="Responsável"><option value="">Todos</option>{owners?.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</select>
+          <select name="origin" defaultValue={origin} className="input min-w-0 flex-[1_1_160px] !py-2.5" aria-label="Origem do formulário"><option value="">Todas as origens</option><option value="sites">LP SITE CONTABILIDADE</option><option value="diagnostico">DIAGNÓSTICO SITE</option></select>
+          <button className="btn btn-primary">Aplicar</button>
+          {(q||sp.owner||origin)&&<Link href={'/crm?view='+view} className="px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">Limpar filtros</Link>}
+      </FilterPanel>
 
       {!k.length ? (
         <Empty title={q || sp.owner || origin ? 'Nenhum lead encontrado' : 'Nenhum lead ainda'} text="Cadastre o primeiro lead manualmente. Quando o RD Station/RD Conversas for conectado (Fase 3), os leads chegam automaticamente." action={<LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton>} />

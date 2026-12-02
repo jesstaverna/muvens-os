@@ -19,7 +19,7 @@ export function Stat({ label, value, hint, tone, href, icon, delta }: { label: s
     <div className={`card h-full ${tone === 'lime' ? 'bg-lime text-black border-transparent' : ''}`}>
       <div className="flex items-start justify-between gap-2"><div className={`text-xs font-medium uppercase tracking-wider ${tone === 'lime' ? 'text-black/60' : 'text-muted'}`}>{label}</div>
         {I && <I className={`h-[18px] w-[18px] shrink-0 ${tone === 'lime' ? 'text-black/60' : tone === 'danger' ? 'text-danger' : 'text-muted'}`} {...ICON_PROPS} />}</div>
-      <div className={`mt-3 text-2xl font-semibold tracking-tight ${tone === 'danger' ? 'text-danger' : ''}`}>{value}</div>
+      <div className={`mt-3 text-2xl font-semibold tracking-tight tabular-nums ${tone === 'danger' ? 'text-danger' : ''}`}>{value}</div>
       {delta && delta.pct != null && Number.isFinite(delta.pct) && (() => { const up = delta.pct >= 0; const good = (delta.goodWhenUp ?? true) ? up : !up; const D = up ? ArrowUpRight : ArrowDownRight; return <div className={`mt-1.5 flex items-center gap-1 text-xs font-medium ${tone === 'lime' ? 'text-black/70' : good ? 'text-ok' : 'text-danger'}`}><D className="h-3.5 w-3.5" {...ICON_PROPS} />{Math.abs(Math.round(delta.pct))}% vs. período anterior</div>; })()}
       {hint && <div className={`mt-1.5 text-xs ${tone === 'lime' ? 'text-black/60' : 'text-muted'}`}>{hint}</div>}
     </div>
@@ -54,10 +54,19 @@ export function Pending({ children }: { children: ReactNode }) {
 }
 
 export function Tabs({ items, current }: { items: { key: string; label: string; href: string; icon?: LucideIcon }[]; current: string }) {
+  // Links levam a páginas distintas: aria-current="page" é mais preciso do que role="tab".
   return (
-    <div className="mb-6 flex gap-1 overflow-x-auto border-b border-line">
-      {items.map((t) => { const I = t.icon ?? tabIcon(t.label); return (
-        <Link key={t.key} href={t.href} className={`flex items-center gap-2 whitespace-nowrap px-4 py-2.5 text-sm ${current === t.key ? 'border-b-2 border-fg font-medium' : 'text-muted hover:text-fg'}`}>{I && <I className="h-4 w-4" {...ICON_PROPS} />}{t.label}</Link>); })}
-    </div>
+    <nav aria-label="Visualizações" className="mb-5 flex min-w-0 gap-1 overflow-x-auto border-b border-line pb-1 [scrollbar-width:thin]">
+      {items.map(t=>{
+        const I=t.icon??tabIcon(t.label);
+        const active=current===t.key;
+        return <Link key={t.key} href={t.href} aria-current={active?'page':undefined}
+          className={'inline-flex shrink-0 items-center gap-2 rounded-t-xl border-b-2 px-3.5 py-2.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime sm:px-4 '+
+            (active?'border-lime bg-lime/10 font-semibold text-fg':'border-transparent text-muted hover:bg-subtle hover:text-fg')}>
+          {I&&<I className="h-4 w-4" {...ICON_PROPS}/>}
+          {t.label}
+        </Link>;
+      })}
+    </nav>
   );
 }

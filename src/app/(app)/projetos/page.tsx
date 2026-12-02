@@ -2,9 +2,10 @@ import Link from 'next/link';
 import { personName } from '@/lib/people';
 import { requireModule } from '@/lib/session';
 import { PageHeader, Stat, Empty, Field } from '@/components/ui';
+import { FilterPanel } from '@/components/FilterPanel';
 import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 import { taskCode } from '@/lib/projects/task-label';
-import { PRIMARY_PROJECT_VIEWS, ADVANCED_PROJECT_VIEWS, availableProjectViews, projectViewHref, normalizeTaskSearch, type ProjectView } from '@/lib/projects/view-navigation';
+import { PRIMARY_PROJECT_VIEWS, ADVANCED_PROJECT_VIEWS, availableProjectViews, projectViewHref, normalizeTaskSearch, PROJECT_LIST_PAGE_SIZE, projectListPage, projectListPageHref, type ProjectView } from '@/lib/projects/view-navigation';
 import { SubmitButton } from '@/components/SubmitButton';
 import { TaskBoard, type KTask } from './TaskBoard';
 import { CalendarView, TimelineView } from '@/components/BoardViews';
@@ -18,7 +19,7 @@ import { dateBR, money } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
 
 export const metadata = { title: 'Projetos e Tarefas' };
-type SP = { by?: string; d?: string; view?: string; client?: string; project?: string; me?: string; m?: string; q?: string; status?: string; priority?: string; assignee?: string };
+type SP = { by?: string; d?: string; view?: string; client?: string; project?: string; me?: string; m?: string; q?: string; status?: string; priority?: string; assignee?: string; page?: string };
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
 
 export default async function Projetos({ searchParams }: { searchParams: Promise<SP> }) {
@@ -31,6 +32,8 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
   const status = sp.status && sp.status !== 'cancelada' && Object.hasOwn(TASK_STATUS,sp.status) ? sp.status : '';
   const priority = sp.priority && Object.hasOwn(PRIORITY,sp.priority) ? sp.priority : '';
   const hasFilters = Boolean(q || sp.client || sp.project || sp.me || sp.assignee || status || priority);
+  const listPage=projectListPage(sp.page);
+  const listOffset=(listPage-1)*PROJECT_LIST_PAGE_SIZE;
   const advanced = ADVANCED_PROJECT_VIEWS.filter(item=>views.includes(item.key));
   const advancedActive = advanced.find(item=>item.key===view);
   const today = todayBR();
@@ -43,7 +46,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
     supabase.from('profiles').select('id, full_name, email').eq('active',true).in('role',['admin','comercial','designer','trafego']).order('full_name'),
   ]);
 
-  let tq = supabase.from('tasks').select('id, title, status, priority, due_on, starts_on, review_due_on, changes_due_on, area, origin, out_of_scope, task_number, project_id, assignee_id, assignee:profiles!tasks_assignee_id_fkey(full_name, email), co:task_assignees(who:profiles(full_name, email)), tc:task_contacts(c:client_contacts(name, role_title)), projects!inner(name, client_id, clients(name))').neq('status', 'cancelada').order('due_on', { ascending: true, nullsFirst: false }).limit(1000);
+  let tq = supabase.from('tasks').select('id, title, status, priority, due_on, starts_on, review_due_on, changes_due_on, area, origin, out_of_scope, task_number, project_id, assignee_id, assignee:profiles!tasks_assignee_id_fkey(full_name, email), co:task_assignees(who:profiles(full_name, email)), tc:task_contacts(c:client_contacts(name, role_title)), projects!inner(name, client_id, clients(name))',view==='lista'?{count:'exact'}:{}).neq('status', 'cancelada').order('due_on', { ascending: true, nullsFirst: false }).order('id',{ascending:true});
   if (sp.project && /^[0-9a-f-]{36}$/.test(sp.project)) tq = tq.eq('project_id', sp.project);
   if(status) tq=tq.eq('status',status);
   if(priority) tq=tq.eq('priority',priority);
@@ -55,7 +58,9 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
     const ids=(co??[]).map(row=>row.task_id);
     tq=ids.length?tq.or(`assignee_id.eq.${assigneeFilter},id.in.(${ids.join(',')})`):tq.eq('assignee_id',assigneeFilter);
   }
-  const { data: tasksRaw } = view === 'projetos' || view === 'entregaveis' || view === 'rentabilidade' || view === 'avisos' || view === 'metricas' || view === 'pessoas' ? { data: [] as never[] } : await tq;
+  // Lista: paginação server-side; Kanban/Calendário mantêm o conjunto completo já usado.
+  const taskQuery=view==='lista'?tq.range(listOffset,listOffset+PROJECT_LIST_PAGE_SIZE-1):tq.limit(1000);
+  const { data: tasksRaw, count: totalTasks } = view === 'projetos' || view === 'entregaveis' || view === 'rentabilidade' || view === 'avisos' || view === 'metricas' || view === 'pessoas' ? { data: [] as never[], count:null } : await taskQuery;
 
   const { data: waits } = (tasksRaw ?? []).length ? await supabase.from('task_client_wait').select('task_id, client_wait_days').in('task_id', (tasksRaw ?? []).map((t: any) => t.id)) : { data: [] as { task_id: string; client_wait_days: number }[] };
   const waitOf = new Map((waits ?? []).map((w) => [w.task_id, Number(w.client_wait_days)]));
@@ -102,7 +107,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
 
       {(view === 'kanban' || view === 'lista' || view === 'timeline' || view === 'calendario') && (
         <>
-          <form method="get" className="card mb-4 space-y-3 !p-3 sm:!p-4">
+          <FilterPanel ariaLabel="Filtrar tarefas" className="space-y-3">
             <input type="hidden" name="view" value={view}/>
             <div className="flex flex-wrap items-center gap-2">
               <label className="relative min-w-[190px] flex-[2_1_230px] sm:max-w-[380px]">
@@ -151,18 +156,35 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
                 </div>
               </details>
               <p className="text-[11px] tabular-nums text-muted">
-                {tasks.length} {tasks.length===1?'tarefa':'tarefas'}
-                {late>0&&<span className="ml-2 font-semibold text-danger">· {late} em atraso</span>}
-                {tasks.length===1000&&<span className="ml-2 text-warn">· Limite de 1.000; refine os filtros</span>}
+                {view==='lista'?(totalTasks??tasks.length):tasks.length} {(view==='lista'?(totalTasks??tasks.length):tasks.length)===1?'tarefa':'tarefas'}
+                {late>0&&<span className="ml-2 font-semibold text-danger">· {late} {view==='lista'?'em atraso nesta página':'em atraso'}</span>}
+                {view!=='lista'&&tasks.length===1000&&<span className="ml-2 text-warn">· Limite de 1.000; refine os filtros</span>}
               </p>
             </div>
-          </form>
+          </FilterPanel>
           {!tasks.length ? <Empty title={hasFilters?'Nenhuma tarefa encontrada':'Nenhuma tarefa'} text={hasFilters?'Experimente limpar os filtros ou pesquisar outro termo.':'Crie um projeto para o cliente e adicione tarefas. Ao assinar um contrato, o projeto de onboarding é criado automaticamente.'} action={canWrite ? <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton> : undefined} />
             : view === 'kanban' ? <TaskBoard tasks={tasks} /> : view === 'timeline' ? <TimelineView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : view === 'calendario' ? <CalendarView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : (
               <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Tarefa</th><th className="th">Cliente / projeto</th><th className="th">Responsável</th><th className="th">Prazo</th><th className="th">Prioridade</th><th className="th">Status</th></tr></thead>
                 <tbody>{tasks.map((t) => (<tr key={t.id} className="border-b border-line last:border-0 hover:bg-subtle/60"><td className="td"><Link className="font-medium hover:underline" href={`/projetos/tarefas/${t.id}`}>{taskCode(t.task_number)&&<span className="mr-2 font-mono text-[11px] font-medium text-muted">{taskCode(t.task_number)}</span>}{t.title}</Link>{t.out_of_scope && <span className="ml-2 badge border-amber-500/40 text-warn">fora do escopo</span>}</td>
                   <td className="td text-muted">{t.client}<div className="text-xs">{t.project}</div></td><td className="td">{[...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].join(', ') || '—'}</td><td className={`td whitespace-nowrap ${t.late ? 'font-medium text-danger' : ''}`}>{dateBR(t.due_on)}</td>
                   <td className={`td ${PRIORITY[t.priority].tone}`}>{PRIORITY[t.priority].label}</td><td className="td"><span className={`badge ${TASK_STATUS[t.status].tone}`}>{TASK_STATUS[t.status].label}</span></td></tr>))}</tbody></table></div>)}
+          {view==='lista'&&(totalTasks??0)>PROJECT_LIST_PAGE_SIZE&&<nav aria-label="Páginas da lista de tarefas"
+            className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-xs">
+            <span className="tabular-nums text-muted">
+              {listOffset+1}–{Math.min(listOffset+tasks.length,totalTasks??0)} de {totalTasks} tarefas
+            </span>
+            <div className="flex items-center gap-2">
+              {listPage>1
+                ?<Link href={projectListPageHref({...sp,q,status,priority},listPage-1)}
+                  className="btn btn-sm">Anterior</Link>
+                :<span className="btn btn-sm cursor-not-allowed opacity-40" aria-disabled="true">Anterior</span>}
+              <span className="px-1 font-medium tabular-nums">Página {listPage}</span>
+              {listPage*PROJECT_LIST_PAGE_SIZE<(totalTasks??0)
+                ?<Link href={projectListPageHref({...sp,q,status,priority},listPage+1)}
+                  className="btn btn-sm">Próxima</Link>
+                :<span className="btn btn-sm cursor-not-allowed opacity-40" aria-disabled="true">Próxima</span>}
+            </div>
+          </nav>}
         </>)}
 
       {view === 'projetos' && (!projects?.length ? <Empty title="Nenhum projeto" action={canWrite ? <LinkButton href="/projetos/novo" className="btn btn-primary">Novo projeto</LinkButton> : undefined} /> : (

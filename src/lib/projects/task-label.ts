@@ -14,3 +14,17 @@ export function taskDisplayTitle(
   const client = clientName?.trim() ? '[' + clientName.trim().toLocaleUpperCase('pt-BR') + ']' : '';
   return [taskCode(number), client, title.trim()].filter(Boolean).join(' ');
 }
+
+/** Usa apenas a relação da tarefa exibida, sem carregar todos os projetos e clientes. */
+export type TaskProjectRelation={
+  name?:string|null;
+  clients?:{name?:string|null}|{name?:string|null}[]|null;
+};
+export function taskProjectClientName(
+  projects:TaskProjectRelation|TaskProjectRelation[]|null|undefined,
+):string|null{
+  const project=Array.isArray(projects)?projects[0]:projects;
+  if(!project)return null;
+  const client=Array.isArray(project.clients)?project.clients[0]:project.clients;
+  return client?.name?.trim()||project.name?.trim()||null;
+}

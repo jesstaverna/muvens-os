@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { personName } from '@/lib/people';
 import { requireModule } from '@/lib/session';
 import { PageHeader, Empty } from '@/components/ui';
+import { FilterPanel } from '@/components/FilterPanel';
 import { money } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
 
@@ -29,11 +30,12 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Clientes" subtitle="Cadastro único compartilhado por CRM, propostas e financeiro." actions={canCreate ? <LinkButton href="/clientes/novo" className="btn btn-primary">Novo cliente</LinkButton> : undefined} />
-      <form className="mb-6 flex flex-wrap gap-2" method="get">
-        <input name="q" defaultValue={q} placeholder="Buscar por nome ou e-mail" className="input max-w-sm" aria-label="Buscar clientes" />
-        <select name="status" defaultValue={status} className="input w-44" aria-label="Situação"><option value="todos">Todas as situações</option>{CLIENT_STATUS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
-        <button className="btn btn-dark">Filtrar</button>
-      </form>
+      <FilterPanel ariaLabel="Filtrar clientes" className="flex flex-wrap items-center gap-2">
+        <input name="q" defaultValue={q} placeholder="Buscar por nome ou e-mail" maxLength={80} className="input min-w-0 flex-[2_1_200px] sm:max-w-sm" aria-label="Buscar clientes" />
+        <select name="status" defaultValue={status} className="input min-w-0 flex-[1_1_170px] sm:max-w-[200px]" aria-label="Situação"><option value="todos">Todas as situações</option>{CLIENT_STATUS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
+        <button className="btn btn-primary">Aplicar</button>
+        {(q||status!=='ativo')&&<Link href="/clientes" className="px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">Limpar filtros</Link>}
+      </FilterPanel>
       {!clients?.length ? <Empty title="Nenhum cliente" text="Clientes são criados automaticamente quando uma proposta é aceita, ou manualmente aqui." action={canCreate ? <LinkButton href="/clientes/novo" className="btn btn-primary">Novo cliente</LinkButton> : undefined} /> : (
         <div className="card overflow-x-auto !p-0">
           <table className="w-full"><thead><tr className="border-b border-line"><th className="th">Cliente</th><th className="th">Segmento</th><th className="th">Contato</th><th className="th">Responsável</th>{seeMoney && <th className="th">Mensalidade</th>}<th className="th">Situação</th></tr></thead>
