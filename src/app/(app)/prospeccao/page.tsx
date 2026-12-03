@@ -110,7 +110,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." actions={<><Link href="/alertas" className="btn btn-sm">Prioridades comerciais →</Link><Link href="/prospeccao/piloto" className="btn btn-sm">Piloto Automático →</Link><Link href="/inteligencia-mercado" className="btn btn-sm">Inteligência de Mercado →</Link></>} />
+      <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." actions={<><Link href="/alertas" className="btn btn-sm">Prioridades comerciais →</Link><Link href="/prospeccao/industrial" className="btn btn-sm">Radar Industrial →</Link><Link href="/prospeccao/piloto" className="btn btn-sm">Piloto Automático →</Link><Link href="/inteligencia-mercado" className="btn btn-sm">Inteligência de Mercado →</Link></>} />
       {tab==='radar'&&<MarketRecommendations supabase={supabase}/>}
 
       {['radar','prospectos','campanhas'].includes(tab)&&<details className="card mb-4 !p-4" open={tab==='campanhas'||!!sp.niche||!!sp.city}><summary className="cursor-pointer font-medium text-sm">Buscar novas empresas</summary><form action={quickSearch} className="mt-4" role="search" aria-label="Buscar prospectos">

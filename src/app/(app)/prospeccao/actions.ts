@@ -302,6 +302,9 @@ export async function markWhatsappDone(id: string, prospectId: string) {
 /** Liga/desliga a repetição semanal da busca da campanha. */
 export async function toggleWeekly(id: string, on: boolean) {
   const { supabase } = await requireModule('prospeccao');
+  const {data:campaign,error:lookup}=await supabase.from('prospect_campaigns').select('name').eq('id',id).maybeSingle();
+  if(lookup||!campaign)flash(`${B}?tab=campanhas`,'err','Campanha indisponível.');
+  if(campaign.name.startsWith('Radar Industrial · '))flash('/prospeccao/industrial','err','Gerencie a recorrência industrial na página do radar.');
   const { error } = await supabase.from('prospect_campaigns').update({ auto_weekly: on }).eq('id', id);
   if (error) dbErr(`${B}?tab=campanhas`, error);
   revalidatePath(B);

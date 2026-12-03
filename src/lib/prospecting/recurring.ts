@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { placesConfigured, searchPlaces } from '@/integrations/google-places';
 import type { PlaceResult } from './places-map';
+import { INDUSTRIAL_PREFIX } from './industrial';
 
 /** Grava resultados do Google Maps como prospectos (ignora duplicados por local, e-mail ou domínio). */
 export async function insertPlaces(db: SupabaseClient, campaignId: string, places: PlaceResult[], opts: {pilotRunId?:string} = {}) {
@@ -20,7 +21,7 @@ export async function insertPlaces(db: SupabaseClient, campaignId: string, place
 export async function runRecurringCampaigns(db: SupabaseClient, now = new Date(), opts: { force?: boolean } = {}) {
   if (!placesConfigured()) return { campaigns: 0, created: 0, skipped: 'Google Places não configurado' };
   const cutoff = new Date(now.getTime() - 7 * 86400_000).toISOString();
-  let q = db.from('prospect_campaigns').select('id, niche, city, max_results').eq('status', 'ativa').eq('auto_weekly', true);
+  let q = db.from('prospect_campaigns').select('id, niche, city, max_results').eq('status', 'ativa').eq('auto_weekly', true).not('name','like',INDUSTRIAL_PREFIX+'%');
   if (!opts.force) q = q.or(`last_auto_run_at.is.null,last_auto_run_at.lt.${cutoff}`);
   const { data: cs, error } = await q.order('last_auto_run_at', { ascending: true, nullsFirst: true }).limit(3);
   if (error) throw new Error(error.message);
