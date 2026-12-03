@@ -64,6 +64,18 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
 
   const { data: waits } = (tasksRaw ?? []).length ? await supabase.from('task_client_wait').select('task_id, client_wait_days').in('task_id', (tasksRaw ?? []).map((t: any) => t.id)) : { data: [] as { task_id: string; client_wait_days: number }[] };
   const waitOf = new Map((waits ?? []).map((w) => [w.task_id, Number(w.client_wait_days)]));
+  // Etiquetas são uma consulta auxiliar; falhas da migração não apagam o quadro.
+  // Lotes de 120 IDs evitam URLs com mais de mil UUIDs.
+  const idsForTags=(tasksRaw??[]).map((task:any)=>task.id as string);
+  const batches=Array.from({length:Math.ceil(idsForTags.length/120)},(_,i)=>idsForTags.slice(i*120,(i+1)*120));
+  const tagResults=await Promise.all(batches.map(ids=>supabase.from('task_tag_assignments')
+    .select('task_id,tag:workspace_tags(id,name,color)').in('task_id',ids)));
+  const tagsOf=new Map<string,{id:string;name:string;color:string}[]>();
+  for(const result of tagResults)for(const row of result.data??[]){
+    const tag=one(row.tag) as {id:string;name:string;color:string}|null;
+    if(!tag)continue;
+    tagsOf.set(row.task_id,[...(tagsOf.get(row.task_id)??[]),tag]);
+  }
   // Contagem das etapas por tarefa para oferecer progresso real no Kanban.
   const checklistIds=(tasksRaw??[]).map((task:any)=>task.id as string);
   const checklistBatches=Array.from({length:Math.ceil(checklistIds.length/120)},(_,i)=>checklistIds.slice(i*120,(i+1)*120));
@@ -76,7 +88,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
     checklistOf.set(item.task_id,count);
   }
   const tasks: KTask[] = (tasksRaw ?? []).map((t: any) => ({ client_wait_days: waitOf.get(t.id) ?? 0, checklistTotal:checklistOf.get(t.id)?.total??0, checklistDone:checklistOf.get(t.id)?.done??0,
-    id: t.id, title: t.title, task_number: t.task_number, status: t.status, priority: t.priority, due_on: t.due_on, starts_on: t.starts_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, area: t.area, origin: t.origin, project_id: t.project_id, assignee: (one(t.assignee) ? personName(one(t.assignee)) : null), contacts: (t.tc ?? []).map((x: any) => ({ name: one(x.c)?.name, role: one(x.c)?.role_title ?? null })).filter((c: any) => c.name), assignees: (t.co ?? []).map((c: any) => personName(one(c.who), '')).filter(Boolean),
+    id: t.id, title: t.title, tags:tagsOf.get(t.id)??[], task_number: t.task_number, status: t.status, priority: t.priority, due_on: t.due_on, starts_on: t.starts_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, area: t.area, origin: t.origin, project_id: t.project_id, assignee: (one(t.assignee) ? personName(one(t.assignee)) : null), contacts: (t.tc ?? []).map((x: any) => ({ name: one(x.c)?.name, role: one(x.c)?.role_title ?? null })).filter((c: any) => c.name), assignees: (t.co ?? []).map((c: any) => personName(one(c.who), '')).filter(Boolean),
     client: one(one(t.projects)?.clients)?.name ?? null, project: one(t.projects)?.name ?? null, out_of_scope: t.out_of_scope,
     late: lateness({ status: t.status, due_on: t.due_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, client_wait_days: waitOf.get(t.id) ?? 0 }, today).late,
   }));

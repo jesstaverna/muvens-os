@@ -50,7 +50,6 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit,product
   const board=useRef<HTMLDivElement|null>(null);
   const sourceId=useRef<string|null>(null);
   const pending=useRef(false);
-  const previousFocus=useRef<HTMLElement|null>(null);
 
   useEffect(()=>{setCards(initialCards);},[initialCards]);
   const pausedCount=cards.filter(x=>x.status==='pausado').length;
@@ -63,6 +62,9 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit,product
   const visible=cards.filter(x=>!query||[x.title,x.channel,x.format,formatDate(x.planned_on)]
     .some(value=>value?.toLocaleLowerCase('pt-BR').includes(query)));
   const selected=cards.find(x=>x.id===selectedId);
+  const selectedIndex=visible.findIndex(x=>x.id===selectedId);
+  const previousCard=selectedIndex>0?visible[selectedIndex-1]:null;
+  const nextCard=selectedIndex>=0&&selectedIndex<visible.length-1?visible[selectedIndex+1]:null;
 
   function updateArrows(){
     const element=board.current;
@@ -78,19 +80,6 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit,product
     observer?.observe(element);
     return ()=>observer?.disconnect();
   },[showPaused,cards.length]);
-
-  useEffect(()=>{
-    if(!selectedId)return;
-    const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setSelectedId(null);};
-    window.addEventListener('keydown',onKey);
-    const old=document.body.style.overflow;
-    document.body.style.overflow='hidden';
-    return ()=>{
-      window.removeEventListener('keydown',onKey);
-      document.body.style.overflow=old;
-      previousFocus.current?.focus();
-    };
-  },[selectedId]);
 
   async function move(id:string,to:string){
     const card=cards.find(x=>x.id===id);
@@ -145,7 +134,6 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit,product
     if(id)void move(id,status);
   }
   function open(e:MouseEvent<HTMLButtonElement>,id:string){
-    previousFocus.current=e.currentTarget;
     setSelectedId(id);
   }
 
@@ -244,13 +232,14 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit,product
     <p role="status" aria-live="polite" className={'mt-2 min-h-5 text-xs '+(notice.startsWith('Conteúdo movido')?'text-ok':'text-warn')}>{notice}</p>
 
     {selected&&<EditorialDetailModal
-      key={selected.id}
       card={selected}
       production={production}
       canEdit={canEdit}
       saving={!!saving}
       onMove={(id,to)=>void move(id,to)}
       onClose={()=>setSelectedId(null)}
+      previous={previousCard?{label:previousCard.title,onClick:()=>setSelectedId(previousCard.id)}:null}
+      next={nextCard?{label:nextCard.title,onClick:()=>setSelectedId(nextCard.id)}:null}
       fullHref={detailsUrl(brand,month,selected.id,format)}
     />}
   </section>;
