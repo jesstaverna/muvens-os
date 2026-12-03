@@ -1,8 +1,8 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
-import { DetailOverlay } from '@/components/DetailOverlay';
 import { taskCode } from '@/lib/projects/task-label';
 import { moveTask } from './actions';
 import { AREAS } from '@/lib/projects/board';
@@ -14,16 +14,6 @@ const PRI: Record<string, string> = { urgente: 'bg-danger', alta: 'bg-amber-500'
 export function TaskBoard({ tasks }: { tasks: KTask[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [openTask, setOpenTask] = useState<KTask | null>(null);
-  const closeDetails = () => {
-    setOpenTask(null);
-    router.refresh();
-  };
-  const openDetails = (task: KTask) => { setOpenTask(task); };
-  // Navegação contextual entre cards sem fechar o Kanban.
-  const currentIndex = openTask ? tasks.findIndex(task => task.id === openTask.id) : -1;
-  const previousTask = currentIndex > 0 ? tasks[currentIndex - 1] : null;
-  const nextTask = currentIndex >= 0 && currentIndex < tasks.length - 1 ? tasks[currentIndex + 1] : null;
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
@@ -94,8 +84,13 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
               <header className="mb-3 flex items-baseline justify-between px-1.5"><h3 className="text-sm font-semibold">{label}</h3><span className="text-xs text-muted">{items.length}</span></header>
               <div className="max-h-[min(67vh,680px)] min-h-[90px] space-y-2.5 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]">
                 {items.map((t) => (
-                  <article key={t.id} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="cursor-grab rounded-xl border border-line bg-surface p-3.5 transition-shadow hover:shadow-sm active:cursor-grabbing">
-                    <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} /><button type="button" onClick={() => openDetails(t)} aria-haspopup="dialog" className="text-left text-sm font-medium hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">{taskCode(t.task_number)&&<span className="mr-1.5 font-mono text-[11px] text-muted">{taskCode(t.task_number)}</span>}{t.title}</button></div>
+                  <article key={t.id} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 transition hover:border-lime/50 hover:shadow-sm active:cursor-grabbing">
+                    <Link href={`/projetos/tarefas/${t.id}`} scroll={false} draggable={false}
+                      aria-label={'Abrir detalhes da tarefa '+t.title}
+                      className="absolute inset-0 z-0 rounded-xl outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
+                      <span className="sr-only">Abrir detalhes</span>
+                    </Link>
+                    <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} /><span className="text-sm font-medium group-hover:text-lime">{taskCode(t.task_number)&&<span className="mr-1.5 font-mono text-[11px] text-muted">{taskCode(t.task_number)}</span>}{t.title}</span></div>
                     <div className="mt-1 text-xs text-muted">{t.client}{t.project ? ` · ${t.project}` : ''}</div>
                     <div className="mt-2 flex items-center justify-between gap-2 text-xs">
                       <span className={t.late ? 'font-medium text-danger' : 'text-muted'}>{t.due_on ? t.due_on.split('-').reverse().slice(0, 2).join('/') : 'Sem prazo'}{t.late ? ' · atrasada' : ''}</span>
@@ -113,25 +108,13 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
                     {t.contacts.length > 0 && <div className="mt-2 text-xs text-muted" title="Contatos do cliente">Cliente: {t.contacts.map((c) => c.name.split(' ')[0]).join(', ')}</div>}
                     {t.out_of_scope && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Fora do escopo contratado</div>}
                     <label className="sr-only" htmlFor={`mv-${t.id}`}>Mover {t.title}</label>
-                    <select id={`mv-${t.id}`} value={t.status} onChange={(e) => move(t.id, e.target.value)} className="mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs">{COLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                    <select id={`mv-${t.id}`} value={t.status} onChange={(e) => move(t.id, e.target.value)} className="relative z-10 mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs">{COLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                   </article>))}
                 {!items.length && <p className="px-1.5 py-6 text-center text-xs text-muted">—</p>}
               </div>
             </section>);
         })}
       </div>
-      {openTask && <DetailOverlay
-        title={openTask.title}
-        eyebrow={taskCode(openTask.task_number) || 'Tarefa'}
-        subtitle={[openTask.client,openTask.project].filter(Boolean).join(' · ')}
-        fullHref={'/projetos/tarefas/'+openTask.id}
-        onClose={closeDetails}
-        previousAction={previousTask ? () => setOpenTask(previousTask) : undefined}
-        nextAction={nextTask ? () => setOpenTask(nextTask) : undefined}>
-        <iframe key={openTask.id} title={'Detalhes de '+openTask.title}
-          src={'/projetos/tarefas/'+openTask.id+'?taskOverlay=1'}
-          className="h-[calc(94dvh-130px)] min-h-[480px] w-full border-0 bg-bg sm:h-[calc(94dvh-150px)]" />
-      </DetailOverlay>}
     </div>
   );
 }
