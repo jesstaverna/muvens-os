@@ -57,11 +57,11 @@ export async function recordIndustrialContact(id:string,fd:FormData){
  const action=String(fd.get('action')??''),channel=String(fd.get('channel')??'');
  const blocked=!!b.error||(b.data??[]).length>=1000||!!p.data.lead_id||!['novo','analisado','aprovado','contatado'].includes(p.data.status)||isSuppressed(p.data as RadarRow,(b.data??[]) as Suppression[])||q.data.fit==='poor'||['not_now','not_interested','interested'].includes(q.data.interest??'')||q.data.next_action==='none';
  if(action!=='stop'&&(blocked||!savedIndustrialDrafts(p.data.name,readIndustrialReview(q.data.score_evidence),blocked).length||fd.get('confirmed')!=='on'))return flash(back,'err','Confirme que o contato foi efetivamente realizado em canal permitido e que não houve resposta ou descadastro.');
- if(action!=='stop'&&readIndustrialWhatsapp(q.data.score_evidence)?.enabled)return flash(back,'err','Pause o fluxo automático antes de registrar contatos manuais.');
+ if(action!=='stop'&&(()=>{const w=readIndustrialWhatsapp(q.data.score_evidence);return !!(w?.enabled||w?.repliedAt||w?.revokedAt||w?.claim&&w.claim.state!=='accepted');})())return flash(back,'err','Pause o fluxo automático antes de registrar contatos manuais.');
  const before=readIndustrialSequence(q.data.score_evidence);
  const next=advanceSequence(before,action,channel,blocked);if(!next)return flash(back,'err','Etapa indisponível, já registrada ou fora do prazo.');
  let conflict=false;
- const saved=await patchQualification(supabase,id,profile.id,{},previous=>{if(JSON.stringify(readIndustrialSequence(previous))!==JSON.stringify(before)){conflict=true;return previous;}return {...previous,industrialSequence:next};});
+ const saved=await patchQualification(supabase,id,profile.id,{},previous=>{if(JSON.stringify(readIndustrialSequence(previous))!==JSON.stringify(before)){conflict=true;return previous;}const w=readIndustrialWhatsapp(previous);if(action!=='stop'&&(w?.enabled||w?.repliedAt||w?.revokedAt||w?.claim&&w.claim.state!=='accepted')){conflict=true;return previous;}return {...previous,industrialSequence:next,...(action==='stop'&&w?{industrialWhatsapp:{...w,enabled:false}}:{})};});
  if(!saved||conflict)return flash(back,'err','Registro alterado simultaneamente; recarregue.');
  revalidatePath(back);revalidatePath(path);return flash(back,'ok',action==='stop'?'Sequência interrompida.':'Contato registrado. Nenhuma mensagem foi enviada pelo sistema.');
 }

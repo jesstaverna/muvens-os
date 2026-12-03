@@ -26,7 +26,7 @@ export async function stopWhatsappReply(db:SupabaseClient,event:{phone:string;at
  for(let attempt=0;attempt<3&&row;attempt++){const w=readIndustrialWhatsapp(row.score_evidence);if(!w||w.phone!==event.phone||Date.parse(event.at)<Date.parse(w.consentAt)){done=true;break;}
  const next={...w,enabled:false,repliedAt:w.repliedAt??event.at,revokedAt:event.optOut?w.revokedAt??event.at:w.revokedAt};
  const seq=readIndustrialSequence(row.score_evidence);
- if(await cas(db,row,{industrialWhatsapp:next,...(seq&&!seq.stoppedAt?{industrialSequence:{...seq,stoppedAt:event.at}}:{})})){done=true;break;}row=await getRow(db,row.prospect_id);
+ if(await cas(db,row,{industrialWhatsapp:next,...(seq&&!seq.stoppedAt?{industrialSequence:{...seq,stoppedAt:event.at}}:{})})){const notice=await db.from('notifications').upsert({title:event.optOut?'WhatsApp · descadastro':'WhatsApp · resposta recebida',body:'A sequência industrial foi pausada. Confira a conversa antes de qualquer novo contato.',link:'/prospeccao/'+row.prospect_id,severity:'info',audience:'comercial',dedupe_key:'industrial-wa-reply:'+row.prospect_id+':'+event.at},{onConflict:'dedupe_key',ignoreDuplicates:true});if(notice.error)throw Error('Falha ao registrar notificação');done=true;break;}row=await getRow(db,row.prospect_id);
  }if(!done)throw Error('Resposta concorrente; tentar novamente');}
 }
 export async function runIndustrialWhatsapp(db:SupabaseClient,now=new Date()){
@@ -46,6 +46,8 @@ export async function runIndustrialWhatsapp(db:SupabaseClient,now=new Date()){
  const blocked=!!p.lead_id||!['novo','analisado','aprovado','contatado'].includes(p.status)||row.fit==='poor'||['interested','not_now','not_interested'].includes(row.interest)||row.next_action==='none'||isSuppressed(p as RadarRow,(blocks??[]) as Suppression[])||(blocks??[]).some(x=>normPhone(x.phone)===normPhone(w.phone));
  const stage=whatsappStage(w,s,blocked,now);
  if(!stage||!savedIndustrialDrafts(p.name,review,blocked).length)continue;
+ const samePhone=await db.from('prospect_qualifications').select('prospect_id,score_evidence').eq('score_evidence->industrialWhatsapp->>phone',w.phone).limit(100);
+ if(samePhone.error||(samePhone.data??[]).length>=100||(samePhone.data??[]).some(x=>x.prospect_id!==row.prospect_id))continue; // ambiguous recipient; fail closed
  const claim:IndustrialWhatsapp={...w,claim:{stage,at:now.toISOString(),state:'reserved',providerId:null}};
  const reserved=await cas(db,row,{industrialWhatsapp:claim});if(!reserved)continue;
  // No automatic retry after the reservation: a timeout may mean the provider accepted the message.
@@ -59,7 +61,7 @@ export async function runIndustrialWhatsapp(db:SupabaseClient,now=new Date()){
  const current=readIndustrialWhatsapp(latest.score_evidence);if(!current||current.claim?.at!==claim.claim?.at||current.claim?.state!=='reserved')continue;
  const next={...current,enabled:current.enabled&&!!providerId,claim:{...claim.claim!,state:providerId?'accepted' as const:'uncertain' as const,providerId}};
  const seq=providerId?advanceSequence(s,stage,'whatsapp',false,now):null;
- if(seq&&current.repliedAt)seq.stoppedAt=current.repliedAt;
+ if(seq&&(current.repliedAt||current.revokedAt||!current.enabled))seq.stoppedAt=current.repliedAt??current.revokedAt??new Date().toISOString();
  await cas(db,latest,{industrialWhatsapp:next,...(seq?{industrialSequence:seq}:{})});
  }
  return {accepted,uncertain};
