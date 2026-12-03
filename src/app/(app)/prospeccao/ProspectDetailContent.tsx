@@ -4,7 +4,8 @@ import { requireModule } from '@/lib/session';
 import { PageHeader, Field, Pending } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { CopyButton } from '@/components/ClientButtons';
-import { analyzeNow, useContactEmail, approveMessage, cancelMessage, convertToLead, markWhatsappSent, saveMessage, setProspectStatus } from './actions';
+import { analyzeNow, useContactEmail, approveMessage, cancelMessage, convertToLead, markWhatsappSent, saveMessage,saveMessageInline, setProspectStatus } from './actions';
+import {ProspectInlineForm} from './ProspectInlineForm';
 import { MESSAGE_STATUS, PROSPECT_STATUS } from '@/lib/domain';
 import { SERVICE_LABEL } from '@/lib/proposal-templates';
 import { whatsappLink } from '@/lib/prospecting/message';
@@ -96,9 +97,9 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
               <article key={m.id} className="card"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium">{m.channel === 'email' ? 'E-mail' : 'WhatsApp (assistido)'} · {m.step === 1 ? '1º contato' : `follow-up ${m.step - 1}`}</div><span className="badge">{MESSAGE_STATUS[m.status]}{m.sent_at ? ` · ${dateTimeBR(m.sent_at)}` : ''}</span></div>
                 {m.error && <p className="mb-2 text-xs text-danger">Erro: {m.error}</p>}
                 {m.channel === 'email' ? (
-                  <form action={saveMessage.bind(null, m.id, id)} className="space-y-3"><fieldset disabled={['enviada', 'enviando', 'cancelada'].includes(m.status)} className="space-y-3"><Field label="Assunto"><input name="subject" defaultValue={m.subject ?? ''} className="input" /></Field><Field label="Texto"><textarea name="body" rows={12} defaultValue={m.body} className="input font-mono text-xs" /></Field></fieldset>
+                  <ProspectInlineForm embedded={embedded} action={saveMessage.bind(null,m.id,id)} inlineAction={saveMessageInline.bind(null,m.id,id)} className="space-y-3"><fieldset disabled={['enviada', 'enviando', 'cancelada'].includes(m.status)} className="space-y-3"><Field label="Assunto"><input name="subject" defaultValue={m.subject ?? ''} className="input" /></Field><Field label="Texto"><textarea name="body" rows={12} defaultValue={m.body} className="input font-mono text-xs" /></Field></fieldset>
                     <p className="text-xs text-muted">O rodapé com identificação da empresa, motivo do contato e link de descadastro é adicionado automaticamente no envio.</p>
-                    {['rascunho', 'aprovada', 'falhou'].includes(m.status) && <div className="flex flex-wrap gap-2"><SubmitButton className="btn btn-sm" pendingText="…">Salvar texto</SubmitButton></div>}</form>
+                    {['rascunho', 'aprovada', 'falhou'].includes(m.status) && <div className="flex flex-wrap gap-2"><SubmitButton className="btn btn-sm" pendingText="…">Salvar texto</SubmitButton></div>}</ProspectInlineForm>
                 ) : (<><p className="whitespace-pre-line rounded-xl bg-subtle p-4 text-sm">{m.body}</p></>)}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {m.channel === 'email' && ['rascunho', 'falhou'].includes(m.status) && !locked && <form action={approveMessage.bind(null, m.id, id)}><SubmitButton className="btn btn-sm btn-primary" pendingText="…" confirm="Aprovar este e-mail para envio automático (dentro dos limites e horários)?">Aprovar para envio</SubmitButton></form>}
