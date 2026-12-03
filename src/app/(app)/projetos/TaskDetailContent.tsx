@@ -8,7 +8,7 @@ import { TaskDetailLayout } from './tarefas/[id]/TaskDetailLayout';
 import { taskDisplayTitle } from '@/lib/projects/task-label';
 import { SubmitButton } from '@/components/SubmitButton';
 import { FileUploader } from './FileUploader';
-import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,addTaskLinkInline,removeTaskLink,removeTaskLinkInline,setTaskContacts,setTaskContactsInline,deleteTaskFile,deleteTaskFileInline,deleteTime,deleteTimeInline,toggleFileVisible,toggleFileVisibleInline,logTime,logTimeInline,removeChecklistItem,setTaskStatus,setTaskStatusInline,toggleChecklistItem,updateTask,updateTaskInline,saveTaskTeam,saveTaskTeamInline,saveTaskPlanning,saveTaskPlanningInline } from './actions';
+import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,addTaskLinkInline,removeTaskLink,removeTaskLinkInline,setTaskContacts,setTaskContactsInline,deleteTaskFile,deleteTaskFileInline,deleteTime,deleteTimeInline,toggleFileVisible,toggleFileVisibleInline,logTime,logTimeInline,removeChecklistItem,removeChecklistItemInline,setTaskStatus,setTaskStatusInline,toggleChecklistItem,toggleChecklistItemInline,updateTask,updateTaskInline,saveTaskTeam,saveTaskTeamInline,saveTaskPlanning,saveTaskPlanningInline } from './actions';
 import {TaskActionForm} from './TaskActionForm';
 import {TaskTagsCard} from './TaskTagsCard';
 import {TaskStopwatch} from './TaskStopwatch';
@@ -216,8 +216,8 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
             </div>}
 
           <section className="card"><h2 className="mb-2 text-base font-semibold">Checklist de produção</h2>
-            <ul className="mb-4 space-y-2">{items?.map((i) => (<li key={i.id} className="flex items-center justify-between gap-2 text-sm"><form action={toggleChecklistItem.bind(null, id, i.id, !i.done)} className="flex items-center gap-2"><button className="grid h-5 w-5 place-items-center rounded border border-line text-xs" aria-label={i.done ? 'Desmarcar' : 'Marcar'} disabled={!canWrite}>{i.done ? '✓' : ''}</button><span className={i.done ? 'text-muted line-through' : ''}>{i.text}</span></form>
-              {canWrite && <form action={removeChecklistItem.bind(null, id, i.id)}><button className="text-xs text-muted hover:text-danger" aria-label="Remover">remover</button></form>}</li>))}{!items?.length && <li className="text-sm text-muted">Sem itens.</li>}</ul>
+            <ul className="mb-4 space-y-2">{items?.map((i) => (<li key={i.id} className="flex items-center justify-between gap-2 text-sm"><TaskActionForm embedded={embedded} action={toggleChecklistItem.bind(null,id,i.id,!i.done)} inlineAction={toggleChecklistItemInline.bind(null,id,i.id,!i.done)} className="flex items-center gap-2"><button className="grid h-5 w-5 place-items-center rounded border border-line text-xs" aria-label={i.done ? 'Desmarcar' : 'Marcar'} disabled={!canWrite}>{i.done ? '✓' : ''}</button><span className={i.done ? 'text-muted line-through' : ''}>{i.text}</span></TaskActionForm>
+              {canWrite && <TaskActionForm embedded={embedded} action={removeChecklistItem.bind(null,id,i.id)} inlineAction={removeChecklistItemInline.bind(null,id,i.id)}><button className="text-xs text-muted hover:text-danger" aria-label="Remover">remover</button></TaskActionForm>}</li>))}{!items?.length && <li className="text-sm text-muted">Sem itens.</li>}</ul>
             {canWrite && <TaskActionForm embedded={embedded} action={addChecklistItem.bind(null,id)} inlineAction={addChecklistItemInline.bind(null,id)} className="flex gap-2"><input name="text" required placeholder="Novo item" className="input" aria-label="Novo item" /><SubmitButton className="btn btn-sm" pendingText="…">Adicionar</SubmitButton></TaskActionForm>}</section>
 
           </section>
