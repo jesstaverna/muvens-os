@@ -8,13 +8,15 @@ import { TaskDetailLayout } from './tarefas/[id]/TaskDetailLayout';
 import { taskDisplayTitle } from '@/lib/projects/task-label';
 import { SubmitButton } from '@/components/SubmitButton';
 import { FileUploader } from './FileUploader';
-import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,addTaskLinkInline,removeTaskLink,removeTaskLinkInline,setTaskContacts,setTaskContactsInline,deleteTaskFile,deleteTaskFileInline,deleteTime,deleteTimeInline,toggleFileVisible,toggleFileVisibleInline,logTime,logTimeInline,removeChecklistItem,setTaskStatus,setTaskStatusInline,toggleChecklistItem,updateTask,updateTaskInline } from './actions';
+import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,addTaskLinkInline,removeTaskLink,removeTaskLinkInline,setTaskContacts,setTaskContactsInline,deleteTaskFile,deleteTaskFileInline,deleteTime,deleteTimeInline,toggleFileVisible,toggleFileVisibleInline,logTime,logTimeInline,removeChecklistItem,removeChecklistItemInline,setTaskStatus,setTaskStatusInline,toggleChecklistItem,toggleChecklistItemInline,updateTask,updateTaskInline,saveTaskTeam,saveTaskTeamInline,saveTaskPlanning,saveTaskPlanningInline,saveTaskVisibility,saveTaskVisibilityInline } from './actions';
 import {TaskActionForm} from './TaskActionForm';
+import {TaskTagsCard} from './TaskTagsCard';
+import {TaskStopwatch} from './TaskStopwatch';
 import { PRIORITY, TASK_STATUS, TASK_FLOW, fmtMinutes, todayBR } from '@/lib/domain';
 import { dateTimeBR, dateBR } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
 import { CommentConversation } from '@/components/CommentConversation';
-import { MessageCircle, Send, LockKeyhole, CalendarDays, Paperclip, Link2, ChevronDown, CheckCircle2, UsersRound, History, Clock3, Pencil, ArrowRight } from 'lucide-react';
+import { MessageCircle, Send, LockKeyhole, CalendarDays, Paperclip, Link2, ChevronDown, CheckCircle2, UsersRound, History, Clock3, Pencil, ArrowRight, Tag, Flag, Sparkles, Building2 } from 'lucide-react';
 
 const EVT: Record<string, string> = { criada: 'Criada', status: 'Status', responsavel: 'Responsável', prazo: 'Prazo', prioridade: 'Prioridade', fora_escopo: 'Escopo' };
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
@@ -24,9 +26,9 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase, profile } = await requireModule('projetos');
   const canWrite = ['admin', 'comercial', 'designer', 'trafego'].includes(profile.role);
-  const { data: t } = await supabase.from('tasks').select('*, projects(id, name, client_id, clients(name))').eq('id', id).maybeSingle();
+  const { data: t } = await supabase.from('tasks').select('*, projects(id, name, client_id, client_visible, status, clients(name))').eq('id', id).maybeSingle();
   if (!t) notFound();
-  const [{ data: people }, { data: items }, { data: comments, error: commentsError }, { data: events }, { data: files }, { data: time }, { data: links }, { data: coRows }, { data: services }, { data: contactsAll }, { data: tcRows }, {data: previousTasks}, {data: nextTasks}] = await Promise.all([
+  const [{ data: people }, { data: items }, { data: comments, error: commentsError }, { data: events }, { data: files }, { data: time }, { data: links }, { data: coRows }, { data: services }, { data: contactsAll }, { data: tcRows }, {data: previousTasks}, {data: nextTasks}, {data: availableTags,error:tagsError}, {data: taggedRows,error:assignedTagsError}] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email').in('role', ['admin', 'comercial', 'designer', 'trafego']).eq('active', true).order('full_name'),
     supabase.from('task_checklist_items').select('*').eq('task_id', id).order('position'),
     supabase.from('task_comments').select('id, author_id, body, created_at, from_client, client_visible, author:profiles(full_name, email)').eq('task_id', id).order('created_at', { ascending: false }),
@@ -43,8 +45,10 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
       .lt('created_at',t.created_at).order('created_at',{ascending:false}).limit(1),
     supabase.from('tasks').select('id').eq('project_id',t.project_id).neq('status','cancelada')
       .gt('created_at',t.created_at).order('created_at',{ascending:true}).limit(1),
+    supabase.from('workspace_tags').select('id,name,color').eq('module','tarefas').order('name'),
+    supabase.from('task_tag_assignments').select('tag_id').eq('task_id',id)
   ]);
-  const proj = one(t.projects) as { id: string; name: string; client_id: string; clients: { name: string } | { name: string }[] | null } | null;
+  const proj = one(t.projects) as { id:string; name:string; client_id:string; client_visible:boolean; status:string; clients:{name:string}|{name:string}[]|null }|null;
   // A tarefa acessa o briefing editorial vivo; não criamos uma cópia desatualizada.
   // Marketing é restrito à administração pelo módulo e pelas políticas RLS.
   const {data:editorial}=profile.role==='admin'
@@ -66,6 +70,10 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
   const totalItems=(items ?? []).length;
   const totalMin = (time ?? []).reduce((a, e) => a + e.minutes, 0);
   const late = t.due_on && t.due_on < todayBR() && !['entregue', 'aprovado', 'cancelada'].includes(t.status);
+  const progressPercent=totalItems?Math.round(completedItems/totalItems*100):0;
+  const canManagePortal=['admin','comercial'].includes(profile.role);
+  const portalVisible=!t.internal&&!!proj?.client_visible&&proj?.status!=='cancelado';
+  const nextPending=(items??[]).find(item=>!item.done);
   const btn = (status: string, label: string, opts: { primary?: boolean; ask?: boolean; confirm?: string } = {}) => (
     <TaskActionForm embedded={embedded} action={setTaskStatus.bind(null,id,status)} inlineAction={setTaskStatusInline.bind(null,id,status)} className="flex flex-wrap items-center gap-2">{opts.ask && <input name="note" placeholder="Observação (opcional)" className="input !w-full !py-2 text-xs" aria-label="Observação" />}
       <SubmitButton className={opts.primary ? 'btn btn-sm btn-primary !h-auto min-h-9 whitespace-normal !py-2' : 'btn btn-sm !h-auto min-h-9 whitespace-normal !py-2'} pendingText="…" confirm={opts.confirm}>{label}</SubmitButton></TaskActionForm>);
@@ -94,10 +102,24 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
           {nextTasks?.[0]&&<LinkButton href={'/projetos/tarefas/'+nextTasks[0].id} className="btn btn-sm">Próxima →</LinkButton>}
         </>}
       />}
-      {embedded&&<div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-subtle/40 px-4 py-3 text-xs">
-        <span className="text-muted">{[one(proj?.clients)?.name,proj?.name].filter(Boolean).join(' · ')||'Detalhes da tarefa'}</span>
-        <span className={`badge ${st.tone}`}>{st.label}</span>
-      </div>}
+      {embedded&&<section aria-label="Resumo da tarefa" className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-[11px] sm:gap-5">
+        <span className={`inline-flex items-center rounded-lg px-3 py-1.5 font-semibold ${st.tone}`}>{st.label}</span>
+        <span className="inline-flex items-center gap-1.5 text-muted"><CalendarDays className="h-3.5 w-3.5" aria-hidden/>
+          <strong className={late?'text-danger':'text-fg'}>{dateBR(t.due_on)}{late?' · Atrasada':''}</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-muted"><Flag className="h-3.5 w-3.5" aria-hidden/>
+          <strong className={PRIORITY[t.priority]?.tone??'text-fg'}>{PRIORITY[t.priority]?.label??t.priority}</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-muted"><UsersRound className="h-3.5 w-3.5" aria-hidden/>
+          <strong className="max-w-[210px] truncate text-fg">{team.find(person=>person.role==='Responsável')?.name??'Sem responsável'}{team.length>1?' +'+(team.length-1):''}</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-muted"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden/>
+          <strong className="text-fg">{totalItems?progressPercent+'%':'Sem checklist'}</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-muted"><Clock3 className="h-3.5 w-3.5" aria-hidden/>
+          <strong className="text-fg">{fmtMinutes(totalMin)}</strong>
+        </span>
+      </section>}
       {t.out_of_scope && <div className="mb-4 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-[13px]">
         <strong className="text-warn">Fora do escopo contratado.</strong> {t.out_of_scope_note ?? 'Orçar à parte.'}
       </div>}
@@ -106,6 +128,8 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
         stepCount={totalItems}
         doneCount={completedItems}
         commentCount={(comments??[]).length}
+        fileCount={(files??[]).length}
+        historyCount={(events??[]).length}
         description={<>
           <section className="card space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -180,36 +204,47 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
             </details>}
           </section>
 
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3.5 text-[13px] font-semibold hover:bg-subtle/30">
-              <span className="flex items-center gap-2"><Link2 className="h-4 w-4 text-muted"/> Links e referências <span className="text-xs font-normal text-muted">({(links??[]).length})</span></span>
-              <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180"/>
-            </summary>
-            <div className="mt-2">
+        </>}
+        checklist={<>
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold">Checklist</h2>
+              <span className="text-xs tabular-nums text-muted">{completedItems}/{totalItems} concluídos</span>
+            </div>
+            {totalItems>0&&<div className="h-2 overflow-hidden rounded-full bg-subtle" role="progressbar"
+              aria-label="Progresso do checklist" aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={Math.round(completedItems/totalItems*100)}>
+              <div className="h-full rounded-full bg-lime transition-[width]"
+                style={{width:Math.round(completedItems/totalItems*100)+'%'}}/>
+            </div>}
 
+          <section className="card"><h2 className="mb-2 text-base font-semibold">Checklist de produção</h2>
+            <ul className="mb-4 space-y-2">{items?.map((i) => (<li key={i.id} className="flex items-center justify-between gap-2 text-sm"><TaskActionForm embedded={embedded} action={toggleChecklistItem.bind(null,id,i.id,!i.done)} inlineAction={toggleChecklistItemInline.bind(null,id,i.id,!i.done)} className="flex items-center gap-2"><button className="grid h-5 w-5 place-items-center rounded border border-line text-xs" aria-label={i.done ? 'Desmarcar' : 'Marcar'} disabled={!canWrite}>{i.done ? '✓' : ''}</button><span className={i.done ? 'text-muted line-through' : ''}>{i.text}</span></TaskActionForm>
+              {canWrite && <TaskActionForm embedded={embedded} action={removeChecklistItem.bind(null,id,i.id)} inlineAction={removeChecklistItemInline.bind(null,id,i.id)}><button className="text-xs text-muted hover:text-danger" aria-label="Remover">remover</button></TaskActionForm>}</li>))}{!items?.length && <li className="text-sm text-muted">Sem itens.</li>}</ul>
+            {canWrite && <TaskActionForm embedded={embedded} action={addChecklistItem.bind(null,id)} inlineAction={addChecklistItemInline.bind(null,id)} className="flex gap-2"><input name="text" required placeholder="Novo item" className="input" aria-label="Novo item" /><SubmitButton className="btn btn-sm" pendingText="…">Adicionar</SubmitButton></TaskActionForm>}</section>
+
+          </section>
+
+        </>}
+        hours={<>
+          <section className="card !p-4"><h2 className="mb-1 text-base font-semibold">Horas</h2><p className="mb-4 text-2xl font-semibold">{fmtMinutes(totalMin)}</p>
+            {canWrite && <TaskActionForm embedded={embedded} action={logTime.bind(null,id)} inlineAction={logTimeInline.bind(null,id)} className="mb-4 space-y-3"><div className="grid grid-cols-2 gap-2"><Field label="Tempo"><input name="duration" required placeholder="1:30 ou 1,5" className="input" /></Field><Field label="Dia"><input type="date" name="worked_on" defaultValue={todayBR()} className="input" /></Field></div><Field label="Nota"><input name="note" className="input" /></Field><SubmitButton className="btn btn-sm" pendingText="…">Apontar horas</SubmitButton></TaskActionForm>}
+            <ul className="space-y-2 text-sm">{time?.map((e) => (<li key={e.id} className="flex items-start justify-between gap-2"><span>{fmtMinutes(e.minutes)} · {personName(one(e.who), '—')}<span className="block text-xs text-muted">{e.worked_on.split('-').reverse().join('/')}{e.note ? ` — ${e.note}` : ''}</span></span>{(e.user_id === profile.id || profile.role === 'admin') && <TaskActionForm embedded={embedded} action={deleteTime.bind(null,id,e.id)} inlineAction={deleteTimeInline.bind(null,id,e.id)}><button className="text-xs text-muted hover:text-danger">remover</button></TaskActionForm>}</li>))}</ul></section>
+        </>}
+        files={<>
           <section className="card"><h2 className="mb-1 text-base font-semibold">Links</h2><p className="mb-4 text-xs text-muted">Onde estão os conteúdos (do cliente) e as entregas (da Muvens). Links marcados como visíveis aparecem no portal.</p>
             <ul className="mb-4 space-y-2 text-sm">{links?.map((l) => (<li key={l.id} className="flex items-center justify-between gap-2"><span className="min-w-0"><span className="block text-xs text-muted">{{ conteudo: 'Conteúdo do cliente', referencia: 'Referência', entrega: 'Entrega' }[l.kind as string]}{l.from_client ? ' · enviado pelo cliente' : ''}{l.client_visible ? '' : ' · oculto ao cliente'}</span><a href={l.url} target="_blank" rel="noopener noreferrer" className="block truncate underline">{l.label || l.url}</a></span>{canWrite && <TaskActionForm embedded={embedded} action={removeTaskLink.bind(null,id,l.id)} inlineAction={removeTaskLinkInline.bind(null,id,l.id)}><button className="text-xs text-muted hover:text-danger" aria-label="Remover link">remover</button></TaskActionForm>}</li>))}{!links?.length && <li className="text-muted">Nenhum link.</li>}</ul>
             {canWrite && <TaskActionForm embedded={embedded} action={addTaskLink.bind(null,id)} inlineAction={addTaskLinkInline.bind(null,id)} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]"><Field label="Link"><input type="url" name="url" required placeholder="https://…" className="input" /></Field><Field label="Tipo"><select name="kind" defaultValue="entrega" className="input"><option value="entrega">Entrega (arquivos finais)</option><option value="conteudo">Conteúdo do cliente</option><option value="referencia">Referência</option></select></Field><Field label="Nome"><input name="label" maxLength={120} className="input" placeholder="Pasta final" /></Field>
               <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="client_visible" defaultChecked /> Visível ao cliente no portal</label><SubmitButton className="btn btn-sm" pendingText="…">Adicionar link</SubmitButton></TaskActionForm>}</section>
-
-            </div>
-          </details>
-
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3.5 text-[13px] font-semibold hover:bg-subtle/30">
-              <span className="flex items-center gap-2"><Paperclip className="h-4 w-4 text-muted"/> Arquivos <span className="text-xs font-normal text-muted">({(files??[]).length})</span></span>
-              <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180"/>
-            </summary>
-            <div className="mt-2">
-
           <section className="card !p-4"><h2 className="mb-4 text-base font-semibold">Arquivos</h2>
             <ul className="mb-4 space-y-2 text-sm">{files?.map((f) => (<li key={f.id} className="flex items-center justify-between gap-2"><a className="truncate underline" href={`/projetos/tarefas/${id}/arquivo?f=${f.id}`} target="_blank" rel="noreferrer">{f.name}</a>{canWrite && <span className="flex shrink-0 items-center gap-2"><TaskActionForm embedded={embedded} action={toggleFileVisible.bind(null,id,f.id,!f.client_visible)} inlineAction={toggleFileVisibleInline.bind(null,id,f.id,!f.client_visible)}><button className={`badge ${f.client_visible ? 'bg-lime/40' : ''}`} title="Alternar visibilidade para o cliente">{f.client_visible ? 'visível ao cliente' : 'só equipe'}</button></TaskActionForm><TaskActionForm embedded={embedded} action={deleteTaskFile.bind(null,id,f.id)} inlineAction={deleteTaskFileInline.bind(null,id,f.id)}><button className="text-xs text-muted hover:text-danger">remover</button></TaskActionForm></span>}</li>))}{!files?.length && <li className="text-muted">Nenhum arquivo.</li>}</ul>
             {canWrite && <FileUploader taskId={id} />}</section>
-
-            </div>
-          </details>
         </>}
-        steps={<>
+        history={<>
+          <section className="card !p-4"><h2 className="mb-4 text-base font-semibold">Histórico de alterações</h2>
+            <ol className="space-y-2.5 text-sm">{events?.map((e) => (<li key={e.id}><div className="text-xs text-muted">{dateTimeBR(e.created_at)} · {personName(one(e.actor), 'sistema')}</div><b>{EVT[e.kind] ?? e.kind}</b>{e.detail ? `: ${e.detail}` : ''}</li>))}</ol></section>
+        </>}
+        approval={<>
           <section className="card">
             <h2 className="text-base font-semibold">Andamento da produção</h2>
             <p className="mt-1 text-xs text-muted">A etapa atual e as fases até a entrega.</p>
@@ -232,38 +267,36 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
             </div>
             {t.status==='cancelada'&&<p className="mt-3 text-xs text-warn">Esta tarefa foi cancelada.</p>}
           </section>
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[15px] font-semibold">Checklist</h2>
-              <span className="text-xs tabular-nums text-muted">{completedItems}/{totalItems} concluídos</span>
-            </div>
-            {totalItems>0&&<div className="h-2 overflow-hidden rounded-full bg-subtle" role="progressbar"
-              aria-label="Progresso do checklist" aria-valuemin={0} aria-valuemax={100}
-              aria-valuenow={Math.round(completedItems/totalItems*100)}>
-              <div className="h-full rounded-full bg-lime transition-[width]"
-                style={{width:Math.round(completedItems/totalItems*100)+'%'}}/>
-            </div>}
 
-          <section className="card"><h2 className="mb-2 text-base font-semibold">Checklist de produção</h2>
-            <ul className="mb-4 space-y-2">{items?.map((i) => (<li key={i.id} className="flex items-center justify-between gap-2 text-sm"><form action={toggleChecklistItem.bind(null, id, i.id, !i.done)} className="flex items-center gap-2"><button className="grid h-5 w-5 place-items-center rounded border border-line text-xs" aria-label={i.done ? 'Desmarcar' : 'Marcar'} disabled={!canWrite}>{i.done ? '✓' : ''}</button><span className={i.done ? 'text-muted line-through' : ''}>{i.text}</span></form>
-              {canWrite && <form action={removeChecklistItem.bind(null, id, i.id)}><button className="text-xs text-muted hover:text-danger" aria-label="Remover">remover</button></form>}</li>))}{!items?.length && <li className="text-sm text-muted">Sem itens.</li>}</ul>
-            {canWrite && <TaskActionForm embedded={embedded} action={addChecklistItem.bind(null,id)} inlineAction={addChecklistItemInline.bind(null,id)} className="flex gap-2"><input name="text" required placeholder="Novo item" className="input" aria-label="Novo item" /><SubmitButton className="btn btn-sm" pendingText="…">Adicionar</SubmitButton></TaskActionForm>}</section>
-
-          </section>
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3.5 text-[13px] font-semibold hover:bg-subtle/30">
-              <span className="flex items-center gap-2"><History className="h-4 w-4 text-muted"/> Histórico de alterações <span className="text-xs font-normal text-muted">({(events??[]).length})</span></span>
-              <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180"/>
-            </summary>
-            <div className="mt-2">
-
-          <section className="card !p-4"><h2 className="mb-4 text-base font-semibold">Histórico de alterações</h2>
-            <ol className="space-y-2.5 text-sm">{events?.map((e) => (<li key={e.id}><div className="text-xs text-muted">{dateTimeBR(e.created_at)} · {personName(one(e.actor), 'sistema')}</div><b>{EVT[e.kind] ?? e.kind}</b>{e.detail ? `: ${e.detail}` : ''}</li>))}</ol></section>
-
-            </div>
-          </details>
         </>}
         comments={<>
+          <section aria-label="Informações fixadas" className="rounded-2xl border border-line bg-subtle/55 p-4">
+            <p className="text-[11px] font-semibold text-muted">Informações fixadas</p>
+            <h3 className="mt-2 text-sm font-semibold">Briefing e materiais</h3>
+            <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-5 text-muted">
+              {t.briefing?.slice(0,280)||'Nenhum briefing interno fixado. Consulte a aba Descrição.'}
+              {(t.briefing?.length??0)>280?'…':''}
+            </p>
+            {!!links?.length&&<div className="mt-3 flex flex-wrap gap-2">
+              {links.filter(link=>/^https?:\/\//i.test(link.url)).slice(0,3).map(link=>
+                <a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2 py-1.5 text-[11px] font-semibold hover:border-lime/50">
+                  <Link2 className="h-3.5 w-3.5 text-lime" aria-hidden/>
+                  {link.label||'Material vinculado'}
+                </a>)}
+            </div>}
+          </section>
+          {!!events?.length&&<details className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
+            <summary className="cursor-pointer text-xs font-semibold text-warn">
+              {events.length} atividades registradas pelo sistema
+            </summary>
+            <ul className="mt-3 space-y-2 text-[11px] text-muted">
+              {events.slice(0,6).map(event=><li key={event.id} className="flex flex-wrap justify-between gap-2">
+                <span>{EVT[event.kind]??event.kind}{event.detail?': '+event.detail:''}</span>
+                <time dateTime={event.created_at}>{dateTimeBR(event.created_at)}</time>
+              </li>)}
+            </ul>
+          </details>}
 
           <section className="card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-base font-semibold"><MessageCircle className="h-5 w-5" aria-hidden/>Conversas da tarefa</h2><span className="text-xs text-muted">{commentsError?'Histórico indisponível':(comments??[]).length+' comentários'}</span></div>
@@ -274,6 +307,44 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
 
         </>}
         sidebar={<>
+          <section aria-label="Dados principais da tarefa" className="card !p-4">
+            <h2 className="mb-3 text-[14px] font-semibold">Detalhes da tarefa</h2>
+            <dl className="space-y-2.5 text-[12px]">
+              <div><dt className="text-muted">Cliente</dt>
+                <dd className="mt-0.5 font-semibold">{one(proj?.clients)?.name??'Cliente não definido'}</dd></div>
+              <div><dt className="text-muted">Tipo</dt>
+                <dd className="mt-0.5 font-semibold">{t.category||t.area||'Não informado'}</dd></div>
+              <div><dt className="text-muted">Projeto</dt>
+                <dd className="mt-0.5 font-semibold">{proj?.name??'—'}</dd></div>
+            </dl>
+          </section>
+          <section aria-label="Atribuições da tarefa" className="card !p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-[14px] font-semibold"><UsersRound className="h-4 w-4 text-lime" aria-hidden/>Atribuições</h2>
+              <span className="rounded-md bg-subtle px-2 py-0.5 text-[10px] font-semibold text-muted">{team.length} pessoa(s)</span>
+            </div>
+            {team.length?<ul className="mt-3 space-y-2">
+              {team.map(person=><li key={person.id} className="flex min-w-0 items-center gap-2.5">
+                <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-subtle text-xs font-bold text-lime">
+                  {person.name.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">{person.name}</span>
+                  <span className="block text-[10px] text-muted">{person.role==='Responsável'?'Responsável principal':'Colaborador'}</span>
+                </span>
+                {person.role==='Responsável'&&<span className="rounded-md border border-lime/30 px-1.5 py-0.5 text-[10px] font-semibold text-lime">Principal</span>}
+              </li>)}
+            </ul>:<p className="mt-3 text-xs text-muted">Atribua alguém à tarefa para definir quem acompanha a entrega.</p>}
+            {canWrite&&<details className="mt-3 border-t border-line pt-3">
+              <summary className="cursor-pointer text-xs font-semibold text-lime hover:underline">Editar atribuições</summary>
+              <TaskActionForm embedded={embedded} action={saveTaskTeam.bind(null,id)}
+                inlineAction={saveTaskTeamInline.bind(null,id)} className="mt-3 space-y-3">
+                <AssigneePicker compact people={people??[]} selected={(coRows??[]).map(row=>row.user_id as string)}
+                  primary={t.assignee_id} disabled={!canWrite}/>
+                <SubmitButton className="btn btn-sm" pendingText="Salvando…">Salvar responsáveis</SubmitButton>
+              </TaskActionForm>
+            </details>}
+          </section>
+
           <section className="card !p-4">
             <h2 className="text-[14px] font-semibold">Etapa da tarefa</h2>
             <div className="mt-3"><span className={'inline-flex rounded-lg px-3 py-2 text-[12px] font-semibold '+st.tone}>{st.label}</span></div>
@@ -288,7 +359,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
           </section>
 
           <section className="card !p-4">
-            <h2 className="mb-4 text-[14px] font-semibold">Informações principais</h2>
+            <h2 className="mb-4 text-[14px] font-semibold">Planejamento e progresso</h2>
             <dl className="space-y-3 text-[12px]">
               <div className="flex items-start justify-between gap-3">
                 <dt className="flex items-center gap-2 text-muted"><CalendarDays className="h-4 w-4"/> Entrega</dt>
@@ -299,21 +370,75 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
                 <dd className={'text-right font-semibold '+(PRIORITY[t.priority]?.tone??'')}>{PRIORITY[t.priority]?.label??t.priority}</dd>
               </div>
               <div className="flex items-start justify-between gap-3">
-                <dt className="text-muted">Responsável</dt>
-                <dd className="max-w-[58%] text-right font-medium">{team.find(p=>p.role==='Responsável')?.name??'Não definido'}</dd>
-              </div>
-              <div className="flex items-start justify-between gap-3">
                 <dt className="text-muted">Projeto</dt>
                 <dd className="max-w-[58%] text-right font-medium">
                   {proj?.id?<Link href={'/projetos/'+proj.id} className="underline decoration-line underline-offset-2 hover:decoration-fg">{proj.name}</Link>:'—'}
                 </dd>
               </div>
             </dl>
+            <div className="mt-4 space-y-2 border-t border-line pt-3">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-muted">Progresso do checklist</span>
+                <span className="font-semibold tabular-nums">{totalItems?`${completedItems}/${totalItems} · ${progressPercent}%`:'Sem etapas'}</span>
+              </div>
+              <div role="progressbar" aria-label="Progresso da tarefa"
+                aria-valuenow={totalItems?progressPercent:0} aria-valuemin={0} aria-valuemax={100}
+                className="h-2 overflow-hidden rounded-full bg-subtle">
+                <div className="h-full rounded-full bg-lime" style={{width:progressPercent+'%'}}/>
+              </div>
+            </div>
+            {canWrite&&<details className="mt-3 border-t border-line pt-3">
+              <summary className="cursor-pointer text-xs font-semibold text-lime hover:underline">Alterar prazo ou prioridade</summary>
+              <TaskActionForm embedded={embedded} action={saveTaskPlanning.bind(null,id)}
+                inlineAction={saveTaskPlanningInline.bind(null,id)} className="mt-3 space-y-2.5">
+                <Field label="Entrega"><input type="date" name="due_on" defaultValue={t.due_on??''} className="input" /></Field>
+                <Field label="Prioridade"><select name="priority" defaultValue={t.priority} className="input">
+                  {Object.entries(PRIORITY).map(([value,item])=><option key={value} value={value}>{item.label}</option>)}
+                </select></Field>
+                <SubmitButton className="btn btn-sm" pendingText="Salvando…">Salvar planejamento</SubmitButton>
+              </TaskActionForm>
+            </details>}
+          </section>
+
+          {tagsError||assignedTagsError
+            ?<section className="card !p-4 text-xs text-warn">As tags ainda não estão disponíveis neste ambiente. Verifique a migração de banco.</section>
+            :<TaskTagsCard taskId={id} tags={availableTags??[]} assignedIds={(taggedRows??[]).map(row=>row.tag_id as string)} canEdit={canWrite}/>}
+
+          <TaskStopwatch taskId={id} loggedMinutes={totalMin} canEdit={canWrite}/>
+
+          <section aria-label="Portal do cliente" className="card !p-4">
+            <h3 className="flex items-center gap-2 text-[13px] font-semibold"><Building2 className="h-4 w-4 text-lime" aria-hidden/>Portal do cliente</h3>
+            <p className="mt-2 text-xs font-semibold">{t.internal?'Somente equipe':portalVisible?'Visível no portal':'Liberada na tarefa; projeto não está visível'}</p>
+            <p className="mt-1 text-[11px] leading-5 text-muted">A visualização também depende das configurações do projeto e das permissões do cliente.</p>
+            {canManagePortal&&<TaskActionForm embedded={embedded}
+              action={saveTaskVisibility.bind(null,id)} inlineAction={saveTaskVisibilityInline.bind(null,id)}
+              className="mt-3 border-t border-line pt-3">
+              <input type="hidden" name="visibility" value={t.internal?'portal':'interno'}/>
+              <SubmitButton className="btn btn-sm !w-full"
+                confirm={t.internal
+                  ?'Liberar esta tarefa para o Portal do Cliente? O projeto também precisa estar visível.'
+                  :'Restringir esta tarefa somente à equipe?'} pendingText="Salvando…">
+                {t.internal?'Liberar no portal':'Restringir à equipe'}
+              </SubmitButton>
+            </TaskActionForm>}
+          </section>
+
+          <section aria-label="Resumo operacional da tarefa" className="card !p-4">
+            <h3 className="flex items-center gap-2 text-[13px] font-semibold"><Sparkles className="h-4 w-4 text-lime" aria-hidden/>Resumo operacional</h3>
+            <p className="mt-2 text-[12px] leading-5 text-muted">
+              {totalItems?`${completedItems} de ${totalItems} etapas concluídas (${progressPercent}%).`:'Nenhuma etapa cadastrada.'}
+              {late?' O prazo de entrega está atrasado.':t.due_on?' Entrega prevista para '+dateBR(t.due_on)+'.':' Ainda não há prazo definido.'}
+            </p>
+            {nextPending&&<p className="mt-2 rounded-lg bg-subtle px-3 py-2 text-xs">
+              <span className="block font-semibold">Próxima pendência</span>
+              <span className="mt-1 block text-muted">{nextPending.text}</span>
+            </p>}
+            <p className="mt-2 text-[10px] text-muted">Resumo calculado a partir do checklist e do prazo atuais.</p>
           </section>
 
           <details className="group">
             <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-[13px] font-semibold hover:bg-subtle/30">
-              <span className="flex items-center gap-2"><UsersRound className="h-4 w-4 text-muted"/> Equipe e contatos</span>
+              <span className="flex items-center gap-2"><UsersRound className="h-4 w-4 text-muted"/> Contatos e participantes do cliente</span>
               <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180"/>
             </summary>
             <div className="mt-2 space-y-3">
@@ -337,19 +462,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
             </div>
           </details>
 
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-[13px] font-semibold hover:bg-subtle/30">
-              <span className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-muted"/> Horas registradas <span className="font-normal text-muted">{fmtMinutes(totalMin)}</span></span>
-              <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180"/>
-            </summary>
-            <div className="mt-2">
 
-          <section className="card !p-4"><h2 className="mb-1 text-base font-semibold">Horas</h2><p className="mb-4 text-2xl font-semibold">{fmtMinutes(totalMin)}</p>
-            {canWrite && <TaskActionForm embedded={embedded} action={logTime.bind(null,id)} inlineAction={logTimeInline.bind(null,id)} className="mb-4 space-y-3"><div className="grid grid-cols-2 gap-2"><Field label="Tempo"><input name="duration" required placeholder="1:30 ou 1,5" className="input" /></Field><Field label="Dia"><input type="date" name="worked_on" defaultValue={todayBR()} className="input" /></Field></div><Field label="Nota"><input name="note" className="input" /></Field><SubmitButton className="btn btn-sm" pendingText="…">Apontar horas</SubmitButton></TaskActionForm>}
-            <ul className="space-y-2 text-sm">{time?.map((e) => (<li key={e.id} className="flex items-start justify-between gap-2"><span>{fmtMinutes(e.minutes)} · {personName(one(e.who), '—')}<span className="block text-xs text-muted">{e.worked_on.split('-').reverse().join('/')}{e.note ? ` — ${e.note}` : ''}</span></span>{(e.user_id === profile.id || profile.role === 'admin') && <TaskActionForm embedded={embedded} action={deleteTime.bind(null,id,e.id)} inlineAction={deleteTimeInline.bind(null,id,e.id)}><button className="text-xs text-muted hover:text-danger">remover</button></TaskActionForm>}</li>))}</ul></section>
-
-            </div>
-          </details>
         </>}
       />
     </>

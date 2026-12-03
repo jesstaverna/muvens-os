@@ -81,7 +81,8 @@ async function persistTaskEdit(id:string,fd:FormData):Promise<InlineTaskResult>{
     out_of_scope_note:String(fd.get('out_of_scope_note')??'').trim()||null
   }).eq('id',id);
   if(error)return failure(error.code==='42501'?'Sem permissão para editar.':'Não foi possível atualizar a tarefa.');
-  await syncOtherAssignees(supabase,id,who.others,profile.id);
+  const assigneeError=await syncOtherAssignees(supabase,id,who.others,profile.id);
+  if(assigneeError)return failure('A tarefa foi editada, mas não foi possível sincronizar os colaboradores. Atualize e confira as atribuições.');
   revalidatePath('/projetos');
   revalidatePath('/projetos/tarefas/'+id);
   return success('Tarefa atualizada.');
@@ -92,6 +93,86 @@ export async function updateTask(id:string,fd:FormData){
 }
 export async function updateTaskInline(id:string,fd:FormData):Promise<InlineTaskResult>{
   return persistTaskEdit(id,fd);
+}
+
+/** Edição rápida de atribuições sem modificar título ou briefing. */
+async function persistTaskTeam(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  if(!z.string().uuid().safeParse(taskId).success)return failure('Tarefa inválida.');
+  const team=resolveAssignees(fd);
+  const participants=[...new Set([...(team.principal?[team.principal]:[]),...team.others])];
+  const {data:task,error:taskError}=await supabase.from('tasks').select('id').eq('id',taskId).maybeSingle();
+  if(taskError||!task)return failure('Tarefa indisponível.');
+  if(participants.length){
+    const {data:profiles,error:peopleError}=await supabase.from('profiles')
+      .select('id').in('id',participants).eq('active',true)
+      .in('role',['admin','comercial','designer','trafego']);
+    if(peopleError||profiles?.length!==participants.length)
+      return failure('Escolha apenas pessoas ativas da equipe Muvens.');
+  }
+  const {error}=await supabase.from('tasks').update({assignee_id:team.principal}).eq('id',taskId);
+  if(error)return failure(error.code==='42501'?'Sem permissão para atribuir pessoas.':'Não foi possível alterar o responsável.');
+  const syncError=await syncOtherAssignees(supabase,taskId,team.others,profile.id);
+  if(syncError)return failure('O responsável principal foi atualizado, mas houve erro ao sincronizar colaboradores. Atualize e confira as atribuições.');
+  revalidatePath('/projetos');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Responsáveis atualizados.');
+}
+export async function saveTaskTeam(taskId:string,fd:FormData){
+  const result=await persistTaskTeam(taskId,fd);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function saveTaskTeamInline(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistTaskTeam(taskId,fd);
+}
+
+/** Prazo e prioridade editáveis diretamente na sidebar da tarefa. */
+async function persistTaskPlanning(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase}=await requireModule('projetos');
+  if(!z.string().uuid().safeParse(taskId).success)return failure('Tarefa inválida.');
+  const parsed=z.object({
+    priority:z.enum(['baixa','media','alta','urgente']),
+    due_on:optDate
+  }).safeParse(Object.fromEntries(fd));
+  if(!parsed.success)return failure(parsed.error.issues[0].message);
+  const {error}=await supabase.from('tasks').update(parsed.data).eq('id',taskId);
+  if(error)return failure(error.code==='42501'?'Sem permissão para alterar a tarefa.':'Não foi possível salvar prazo e prioridade.');
+  revalidatePath('/projetos');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Prazo e prioridade atualizados.');
+}
+export async function saveTaskPlanning(taskId:string,fd:FormData){
+  const result=await persistTaskPlanning(taskId,fd);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function saveTaskPlanningInline(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistTaskPlanning(taskId,fd);
+}
+
+/** Alteração explícita da visibilidade no Portal do Cliente, restrita à administração/comercial. */
+async function persistTaskVisibility(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  if(!['admin','comercial'].includes(profile.role))
+    return failure('Somente administração ou comercial pode alterar a visibilidade no portal.');
+  if(!z.string().uuid().safeParse(taskId).success)return failure('Tarefa inválida.');
+  const requested=String(fd.get('visibility')??'');
+  if(!['interno','portal'].includes(requested))return failure('Opção de visibilidade inválida.');
+  const {data,error}=await supabase.from('tasks')
+    .update({internal:requested==='interno'}).eq('id',taskId)
+    .select('id').maybeSingle();
+  if(error||!data)return failure('Não foi possível alterar a visibilidade.');
+  revalidatePath('/projetos');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success(requested==='portal'
+    ?'Tarefa liberada para o portal, conforme as configurações do projeto.'
+    :'Tarefa restrita à equipe.');
+}
+export async function saveTaskVisibility(taskId:string,fd:FormData){
+  const result=await persistTaskVisibility(taskId,fd);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function saveTaskVisibilityInline(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistTaskVisibility(taskId,fd);
 }
 
 /** Kanban: devolve mensagem de erro (ou null). As regras do fluxo de aprovação vêm do banco. */
@@ -139,15 +220,33 @@ export async function addChecklistItemInline(taskId:string,fd:FormData):Promise<
   return persistChecklistAdd(taskId,fd);
 }
 
-export async function toggleChecklistItem(taskId: string, itemId: string, done: boolean) {
-  const { supabase } = await requireModule('projetos');
-  await supabase.from('task_checklist_items').update({ done }).eq('id', itemId);
-  revalidatePath(`/projetos/tarefas/${taskId}`);
+async function persistChecklistToggle(taskId:string,itemId:string,done:boolean):Promise<InlineTaskResult>{
+  const {supabase}=await requireModule('projetos');
+  const {data,error}=await supabase.from('task_checklist_items').update({done})
+    .eq('id',itemId).eq('task_id',taskId).select('id').maybeSingle();
+  if(error||!data)return failure('Não foi possível atualizar este item do checklist.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success(done?'Etapa concluída.':'Etapa reaberta.');
 }
-export async function removeChecklistItem(taskId: string, itemId: string) {
-  const { supabase } = await requireModule('projetos');
-  await supabase.from('task_checklist_items').delete().eq('id', itemId);
-  revalidatePath(`/projetos/tarefas/${taskId}`);
+export async function toggleChecklistItem(taskId:string,itemId:string,done:boolean){
+  await persistChecklistToggle(taskId,itemId,done);
+}
+export async function toggleChecklistItemInline(taskId:string,itemId:string,done:boolean,_fd:FormData):Promise<InlineTaskResult>{
+  return persistChecklistToggle(taskId,itemId,done);
+}
+async function persistChecklistRemove(taskId:string,itemId:string):Promise<InlineTaskResult>{
+  const {supabase}=await requireModule('projetos');
+  const {data,error}=await supabase.from('task_checklist_items').delete()
+    .eq('id',itemId).eq('task_id',taskId).select('id').maybeSingle();
+  if(error||!data)return failure('Não foi possível remover este item do checklist.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Etapa removida.');
+}
+export async function removeChecklistItem(taskId:string,itemId:string){
+  await persistChecklistRemove(taskId,itemId);
+}
+export async function removeChecklistItemInline(taskId:string,itemId:string,_fd:FormData):Promise<InlineTaskResult>{
+  return persistChecklistRemove(taskId,itemId);
 }
 
 async function persistTaskComment(taskId:string,fd:FormData):Promise<InlineTaskResult>{
@@ -333,12 +432,23 @@ export async function saveBoardSettings(fd: FormData) {
 }
 
 /** Deixa task_assignees exatamente com as pessoas indicadas (inclui as novas, que são avisadas, e remove as desmarcadas). */
-async function syncOtherAssignees(supabase: Awaited<ReturnType<typeof requireModule>>['supabase'], taskId: string, others: string[], by: string) {
-  const { data: cur } = await supabase.from('task_assignees').select('user_id').eq('task_id', taskId);
-  const have = new Set((cur ?? []).map((c) => c.user_id as string)); const want = new Set(others);
-  const add = [...want].filter((u) => !have.has(u)), del = [...have].filter((u) => !want.has(u));
-  if (del.length) await supabase.from('task_assignees').delete().eq('task_id', taskId).in('user_id', del);
-  if (add.length) await supabase.from('task_assignees').insert(add.map((user_id) => ({ task_id: taskId, user_id, added_by: by })));
+async function syncOtherAssignees(supabase: Awaited<ReturnType<typeof requireModule>>['supabase'],taskId:string,others:string[],by:string):Promise<string|null>{
+  const {data:cur,error:readError}=await supabase.from('task_assignees').select('user_id').eq('task_id',taskId);
+  if(readError)return readError.message;
+  const have=new Set((cur??[]).map(c=>c.user_id as string));
+  const want=new Set(others);
+  const add=[...want].filter(u=>!have.has(u)),del=[...have].filter(u=>!want.has(u));
+  if(add.length){
+    const {error}=await supabase.from('task_assignees')
+      .insert(add.map(user_id=>({task_id:taskId,user_id,added_by:by})));
+    if(error)return error.message;
+  }
+  if(del.length){
+    const {error}=await supabase.from('task_assignees')
+      .delete().eq('task_id',taskId).in('user_id',del);
+    if(error)return error.message;
+  }
+  return null;
 }
 
 async function persistTaskContacts(taskId:string,fd:FormData):Promise<InlineTaskResult>{
