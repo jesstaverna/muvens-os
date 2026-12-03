@@ -19,6 +19,8 @@ import { QualificationCard } from '../QualificationCard';
 import {validContactEmail} from '@/lib/prospecting/emails';
 import { DiagnosticEvidence } from '../DiagnosticEvidence';
 import { ConsultativeDrafts } from '../ConsultativeDrafts';
+import { isIndustrialCampaign } from '@/lib/prospecting/industrial';
+import { IndustrialReview } from '../industrial/IndustrialReview';
 
 export const maxDuration = 60;
 const Yes = ({ v, label }: { v: boolean; label: string }) => <li className="flex items-center justify-between gap-3"><span>{label}</span><span className={`badge ${v ? 'bg-lime/40' : 'border-amber-500/40 text-warn'}`}>{v ? 'encontrado' : 'não encontrado'}</span></li>;
@@ -33,6 +35,8 @@ export default async function ProspectoPage({ params }: { params: Promise<{ id: 
   ]);
   if (!p) notFound();
   const an = (p.analysis ?? null) as { site: SiteFindings | null; reasons: string[]; observations: string[]; visual?: { note: string } } | null;
+  const campaign = Array.isArray(p.prospect_campaigns) ? p.prospect_campaigns[0] : p.prospect_campaigns;
+  const industrial = isIndustrialCampaign(campaign?.name);
   const site = an?.site ?? null; const st = PROSPECT_STATUS[p.status];
   const locked = ['descartado', 'respondeu', 'convertido'].includes(p.status);
   const siteNumbers = site?.whatsappNumbers ?? [];
@@ -78,7 +82,7 @@ export default async function ProspectoPage({ params }: { params: Promise<{ id: 
                   <div className="mt-4 text-sm"><span className="label">Redes sociais encontradas no site</span>{Object.keys(site.socials).length ? <ul className="space-y-1">{Object.entries(site.socials).map(([k, v]) => <li key={k}><a className="underline" href={v} target="_blank" rel="noreferrer noopener">{k}</a></li>)}</ul> : <span className="text-muted">nenhuma</span>}</div></>)}
               <p className="mt-4 rounded-xl bg-subtle p-3 text-xs text-muted"><Pending>Identidade visual</Pending> {an?.visual?.note}</p></section>)}
 
-          <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>
+          {industrial ? (!locked && <IndustrialReview name={p.name}/>) : <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>}
           <section className="space-y-4"><h2 className="text-base font-semibold">Mensagens existentes</h2>
             {!msgs?.length && <p className="text-sm text-muted">Nenhuma mensagem ainda. Analise o prospecto para gerar os rascunhos.</p>}
             {msgs?.map((m) => (
