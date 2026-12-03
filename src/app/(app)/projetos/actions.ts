@@ -194,15 +194,33 @@ export async function addChecklistItemInline(taskId:string,fd:FormData):Promise<
   return persistChecklistAdd(taskId,fd);
 }
 
-export async function toggleChecklistItem(taskId: string, itemId: string, done: boolean) {
-  const { supabase } = await requireModule('projetos');
-  await supabase.from('task_checklist_items').update({ done }).eq('id', itemId);
-  revalidatePath(`/projetos/tarefas/${taskId}`);
+async function persistChecklistToggle(taskId:string,itemId:string,done:boolean):Promise<InlineTaskResult>{
+  const {supabase}=await requireModule('projetos');
+  const {data,error}=await supabase.from('task_checklist_items').update({done})
+    .eq('id',itemId).eq('task_id',taskId).select('id').maybeSingle();
+  if(error||!data)return failure('Não foi possível atualizar este item do checklist.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success(done?'Etapa concluída.':'Etapa reaberta.');
 }
-export async function removeChecklistItem(taskId: string, itemId: string) {
-  const { supabase } = await requireModule('projetos');
-  await supabase.from('task_checklist_items').delete().eq('id', itemId);
-  revalidatePath(`/projetos/tarefas/${taskId}`);
+export async function toggleChecklistItem(taskId:string,itemId:string,done:boolean){
+  await persistChecklistToggle(taskId,itemId,done);
+}
+export async function toggleChecklistItemInline(taskId:string,itemId:string,done:boolean,_fd:FormData):Promise<InlineTaskResult>{
+  return persistChecklistToggle(taskId,itemId,done);
+}
+async function persistChecklistRemove(taskId:string,itemId:string):Promise<InlineTaskResult>{
+  const {supabase}=await requireModule('projetos');
+  const {data,error}=await supabase.from('task_checklist_items').delete()
+    .eq('id',itemId).eq('task_id',taskId).select('id').maybeSingle();
+  if(error||!data)return failure('Não foi possível remover este item do checklist.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Etapa removida.');
+}
+export async function removeChecklistItem(taskId:string,itemId:string){
+  await persistChecklistRemove(taskId,itemId);
+}
+export async function removeChecklistItemInline(taskId:string,itemId:string,_fd:FormData):Promise<InlineTaskResult>{
+  return persistChecklistRemove(taskId,itemId);
 }
 
 async function persistTaskComment(taskId:string,fd:FormData):Promise<InlineTaskResult>{
