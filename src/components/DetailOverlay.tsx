@@ -29,7 +29,9 @@ export function DetailOverlay({
   const panel=useRef<HTMLDivElement>(null);
   const closeButton=useRef<HTMLButtonElement>(null);
   const lastFocus=useRef<HTMLElement|null>(null);
-  const close=useCallback(()=>{ if(onClose)onClose(); else router.back(); },[router,onClose]);
+  const onCloseRef=useRef(onClose);
+  onCloseRef.current=onClose;
+  const close=useCallback(()=>{ if(onCloseRef.current)onCloseRef.current(); else router.back(); },[router]);
 
   useEffect(()=>{
     lastFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -82,7 +84,7 @@ export function DetailOverlay({
             {subtitle&&<p className="mt-1 truncate text-xs text-muted">{subtitle}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <a href={fullHref} title="Abrir detalhes em página completa"
+            <a href={fullHref} target="_blank" rel="noopener noreferrer" title="Abrir detalhes em página completa"
               className="hidden items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-[11px] font-semibold text-muted hover:bg-subtle hover:text-fg sm:inline-flex">
               <ExternalLink className="h-3.5 w-3.5" aria-hidden/> Página completa
             </a>
