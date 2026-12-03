@@ -24,6 +24,8 @@ import { NicheField } from './NicheField';
 import { groupCampaigns, slug } from '@/lib/prospecting/groups';
 import { ConsultativeRadar } from './ConsultativeRadar';
 import { MarketRecommendations } from './MarketRecommendations';
+import {PriorityNiches} from './PriorityNiches';
+import {highScore,MIN_VISIBLE_PROSPECT_SCORE} from '@/lib/prospecting/high-score';
 import { ProspectKanban } from './ProspectKanban';
 import { CommercialResults } from './CommercialResults';
 
@@ -47,17 +49,18 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
   let pendingCount = 0; let staleCount = 0;
   if (listMode) {
     staleCount = await countStale(supabase, grp === 'manual' ? { manualOnly: true } : groups.get(grp) ? { campaignIds: groups.get(grp)!.ids } : {});
-    let pcq = supabase.from('prospects').select('id', { count: 'exact', head: true }).eq('status', 'novo').is('analyzed_at', null);
+    let pcq = supabase.from('prospects').select('id', { count: 'exact', head: true }).eq('status', 'novo').gt('score',MIN_VISIBLE_PROSPECT_SCORE).is('analyzed_at', null);
     if (grp === 'manual') pcq = pcq.is('campaign_id', null); else if (groups.get(grp)) pcq = pcq.in('campaign_id', groups.get(grp)!.ids);
     pendingCount = (await pcq).count ?? 0;
   }
 
-  let pq = supabase.from('prospects').select('id, name, category, website, email, phone, score, status, recommended_service, rating, reviews_count, campaign_id, site_numbers:analysis->site->whatsappNumbers, email_src:analysis->>email_source, linkedin:analysis->site->socials->>linkedin, people:analysis->site->people, contacts:analysis->site->contacts, needs:analysis->needs, analyzed_at, prospect_campaigns(name)').order('score', { ascending: false, nullsFirst: false }).limit(300);
+  let pq = supabase.from('prospects').select('id, name, category, website, email, phone, score, status, recommended_service, rating, reviews_count, campaign_id, site_numbers:analysis->site->whatsappNumbers, email_src:analysis->>email_source, linkedin:analysis->site->socials->>linkedin, people:analysis->site->people, contacts:analysis->site->contacts, needs:analysis->needs, analyzed_at, prospect_campaigns(name)').gt('score',MIN_VISIBLE_PROSPECT_SCORE).order('score', { ascending: false, nullsFirst: false }).limit(300);
   if (sp.direct === '1') pq = pq.neq('source','inbound');
   if (sp.status && sp.status in PROSPECT_STATUS) pq = pq.eq('status', sp.status);
   if (grp === 'manual') pq = pq.is('campaign_id', null); else if (groups.get(grp)) pq = pq.in('campaign_id', groups.get(grp)!.ids);
-  const minScore=sp.min===undefined&&!sp.status?61:Math.max(0,Math.min(100,Number(sp.min)||0));
-  if (minScore>0) pq=pq.gte('score',minScore);
+  const minScore=sp.min&&Number(sp.min)>MIN_VISIBLE_PROSPECT_SCORE
+    ?Math.min(100,Number(sp.min)):MIN_VISIBLE_PROSPECT_SCORE;
+  if(minScore>MIN_VISIBLE_PROSPECT_SCORE) pq=pq.gte('score',minScore);
   const qText = (sp.q ?? '').trim().replace(/[%,()]/g, ' ').slice(0, 60);
   if (qText) pq = pq.or(`name.ilike.%${qText}%,category.ilike.%${qText}%`);
   const [{ data: prospects }, { data: counts, error: countsError }, { data: queue }, { data: priceRows }, { data: supp }] = await Promise.all([
@@ -98,7 +101,8 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
       supabase.from('outreach_messages').select('error').eq('channel', 'email').eq('status', 'falhou').order('created_at', { ascending: false }).limit(1)]);
     diag = diagnoseSending({ settings, providerConfigured: !!process.env.RESEND_API_KEY, cronSecretConfigured: !!process.env.CRON_SECRET, appUrlConfigured: isValidAppUrl(appUrl()), approved: ap.count ?? 0, drafts: dr.count ?? 0, failed: fa.count ?? 0, sentToday: sent.count ?? 0, lastError: last.data?.[0]?.error ?? null });
   }
-  const directCounts=(counts??[]).filter(c=>c.source!=='inbound');
+  const directHistory=(counts??[]).filter(c=>c.source!=='inbound');
+  const directCounts=directHistory.filter(c=>highScore(c.score));
   const inboundCount=(counts??[]).filter(c=>c.source==='inbound').length;
   const countsPartial=!!countsError||(counts??[]).length>=1000;
   const by=(s:string)=>directCounts.filter(c=>c.status===s).length;
@@ -110,10 +114,10 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." actions={<><Link href="/alertas" className="btn btn-sm">Prioridades comerciais →</Link><Link href="/prospeccao/piloto" className="btn btn-sm">Piloto Automático →</Link><Link href="/inteligencia-mercado" className="btn btn-sm">Inteligência de Mercado →</Link></>} />
-      {tab==='radar'&&<MarketRecommendations supabase={supabase}/>}
+      <PageHeader title="Prospecção" subtitle="Encontre e acompanhe empresas com nota técnica superior a 60, sem perder o histórico." actions={<><Link href="/alertas" className="btn btn-sm">Prioridades comerciais →</Link><Link href="/prospeccao/piloto" className="btn btn-sm">Piloto Automático →</Link><Link href="/inteligencia-mercado" className="btn btn-sm">Inteligência de Mercado →</Link></>} />
+      {tab==='radar'&&<><div className="mb-5"><PriorityNiches city={(sp.city??'').slice(0,80)||undefined}/></div><MarketRecommendations supabase={supabase}/></>}
 
-      {['radar','prospectos','campanhas'].includes(tab)&&<details className="card mb-4 !p-4" open={tab==='campanhas'||!!sp.niche||!!sp.city}><summary className="cursor-pointer font-medium text-sm">Buscar novas empresas</summary><form action={quickSearch} className="mt-4" role="search" aria-label="Buscar prospectos">
+      {['radar','prospectos','campanhas'].includes(tab)&&<details id="buscar-empresas" className="card mb-4 !p-4 scroll-mt-8" open={tab==='campanhas'||!!sp.niche||!!sp.city}><summary className="cursor-pointer font-medium text-sm">Buscar novas empresas</summary><form action={quickSearch} className="mt-4" role="search" aria-label="Buscar prospectos">
         {sp.service&&<p className="mb-3 text-sm text-muted">Serviço para avaliar na busca: {sp.service.slice(0,120)}. O diagnóstico de cada empresa definirá a oferta final.</p>}
         <NicheField key={sp.niche??''} initialNiche={(sp.niche??'').slice(0,80)}>
           <label className="block"><span className="label">Cidade</span><input name="city" required minLength={2} maxLength={80} defaultValue={(sp.city??'').slice(0,80)} className="input" placeholder="ex.: Curitiba" /></label>
@@ -123,12 +127,12 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
       </form></details>}
 
       {tab==='radar'&&<section className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Empresas prospectadas" value={metric(directCounts.length)} hint={countsPartial?'Contagem indisponível':`${by('analisado')+by('aprovado')} analisadas/aprovadas · ${by('novo')} a analisar`} href="/prospeccao?tab=prospectos&grp=todos&direct=1" />
+        <Stat label="Nota técnica &gt;60" value={metric(directCounts.length)} hint={countsPartial?'Contagem indisponível':`${directHistory.length} cadastradas · ${directHistory.length-directCounts.length} abaixo do corte`} href="/prospeccao?tab=prospectos&grp=todos&direct=1" />
         <Stat label="Contatados" value={metric(by('contatado'))} />
         <Stat label="Responderam" value={metric(by('respondeu'))} tone="lime" />
         <Stat label="Viraram lead" value={metric(by('convertido'))} href="/crm" />
       </section>}
-      {tab==='radar'&&<p className="mb-4 text-xs text-muted">Inbound: {metric(inboundCount)} contatos separados dos indicadores acima. <Link href="/prospeccao?tab=funil&o=anuncios" className="underline">Ver funil inbound</Link>.</p>}
+      {tab==='radar'&&<p className="mb-4 text-xs text-muted">Filtro de exibição ativo: somente pontuações técnicas acima de 60/100. As empresas abaixo do corte continuam no histórico, sem exclusão. Inbound: {metric(inboundCount)} contatos separados dos indicadores acima. <Link href="/prospeccao?tab=funil&o=anuncios" className="underline">Ver funil inbound</Link>.</p>}
 
       <details className="mb-4 rounded-xl border border-line px-4 py-2 text-sm" open={tab==='config'}><summary className="cursor-pointer text-xs text-muted">Integrações · Envio automático: {settingsError||!settings?'não confirmado':settings.sending_enabled?'ligado':'desligado'}</summary><div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         <span>Google Maps: {placesOk ? <b>configurado</b> : <Pending>pendente (GOOGLE_PLACES_API_KEY)</Pending>}</span>
@@ -154,13 +158,14 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
       {tab === 'resultados' && <CommercialResults supabase={supabase} period={sp.per??'all'} />}
 
       {tab === 'prospectos' && !listMode && (() => {
-        const boxes = [...groups.values()].sort((x, y) => y.latest.localeCompare(x.latest)).map((g) => ({ href: `/prospeccao?tab=prospectos&grp=${g.key}`, title: `${g.niche} (${g.city})`, sub: `${g.ids.length} campanha(s)`, rows: counts?.filter((c) => g.ids.includes(c.campaign_id)) ?? [] }));
-        const manual = counts?.filter((c) => c.campaign_id == null) ?? [];
+        const boxes = [...groups.values()].sort((x, y) => y.latest.localeCompare(x.latest)).map((g) => ({ href: `/prospeccao?tab=prospectos&grp=${g.key}`, title: `${g.niche} (${g.city})`, sub: `${g.ids.length} campanha(s)`, rows: directCounts.filter((c) => g.ids.includes(c.campaign_id)) }));
+        for(const box of [...boxes])if(box.rows.length===0)boxes.splice(boxes.indexOf(box),1);
+        const manual=directCounts.filter(c=>c.campaign_id==null);
         if (manual.length) boxes.push({ href: '/prospeccao?tab=prospectos&grp=manual', title: 'Cadastrados manualmente', sub: 'sem campanha', rows: manual });
-        if (!boxes.length) return <Empty title="Nenhum prospecto ainda" text="Crie uma campanha (nicho + cidade) para buscar no Google Maps ou cadastre um prospecto manualmente. Os resultados ficam agrupados em caixas por nicho e cidade." action={<LinkButton href={nav('campanhas')} className="btn btn-primary">Criar campanha</LinkButton>} />;
+        if (!boxes.length) return <Empty title="Nenhum prospecto com nota acima de 60" text="As empresas abaixo do corte estão preservadas. Faça novas buscas e análises para identificar oportunidades com nota superior a 60." action={<LinkButton href={nav('campanhas')} className="btn btn-primary">Criar campanha</LinkButton>} />;
         return (
           <>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-muted">{boxes.length} grupo(s) de nicho e cidade. Clique em um para ver os prospectos.</p><LinkButton href="/prospeccao?tab=prospectos&grp=todos" icon={List} className="btn btn-sm">Ver todos em uma lista</LinkButton></div>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-muted">{boxes.length} grupo(s) de nicho e cidade. Clique em um para ver somente empresas com nota acima de 60.</p><LinkButton href="/prospeccao?tab=prospectos&grp=todos" icon={List} className="btn btn-sm">Ver todos em uma lista</LinkButton></div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{boxes.map((b) => {
               const n = (st: string[]) => b.rows.filter((r) => st.includes(r.status)).length;
               const scores = b.rows.map((r) => r.score).filter((v): v is number => typeof v === 'number');
@@ -186,7 +191,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
             <div className="flex flex-wrap items-end gap-2">
               <label className="min-w-[14rem] flex-1"><span className="label">Buscar</span><input name="q" defaultValue={sp.q ?? ''} placeholder="Nome ou segmento da empresa" className="input" /></label>
               <label><span className="label">Status</span><select name="status" defaultValue={sp.status ?? ''} className="input w-44"><option value="">Todos</option>{Object.entries(PROSPECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
-              <label><span className="label">Score técnico mín.</span><input name="min" type="number" min={0} max={100} defaultValue={minScore} placeholder="0" className="input w-28" /></label>
+              <label><span className="label">Score técnico mín. (&gt;60)</span><input name="min" type="number" min={61} max={100} defaultValue={minScore>60?minScore:61} placeholder="61" className="input w-28" /></label>
               <label><span className="label">Foco de oportunidade</span><select name="foco" defaultValue={sp.foco ?? ''} className="input w-56"><option value="">Todas</option>{(Object.keys(FOCUS_LABEL) as (keyof typeof FOCUS_LABEL)[]).map((k) => <option key={k} value={k}>{FOCUS_LABEL[k]}</option>)}</select></label>
               <label><span className="label">Ordenar por</span><select name="ord" defaultValue={sp.ord ?? ''} className="input w-48"><option value="">Maior pontuação</option><option value="contato">Mais fácil de contatar</option><option value="nome">Nome (A–Z)</option></select></label>
             </div>
