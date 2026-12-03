@@ -82,7 +82,7 @@ export default async function ProspectoPage({ params }: { params: Promise<{ id: 
                   <div className="mt-4 text-sm"><span className="label">Redes sociais encontradas no site</span>{Object.keys(site.socials).length ? <ul className="space-y-1">{Object.entries(site.socials).map(([k, v]) => <li key={k}><a className="underline" href={v} target="_blank" rel="noreferrer noopener">{k}</a></li>)}</ul> : <span className="text-muted">nenhuma</span>}</div></>)}
               <p className="mt-4 rounded-xl bg-subtle p-3 text-xs text-muted"><Pending>Identidade visual</Pending> {an?.visual?.note}</p></section>)}
 
-          {industrial ? (!locked && <IndustrialReview name={p.name}/>) : <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>}
+          {industrial ? (!locked && <IndustrialReview supabase={supabase} prospect={p}/>) : <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>}
           <section className="space-y-4"><h2 className="text-base font-semibold">Mensagens existentes</h2>
             {!msgs?.length && <p className="text-sm text-muted">Nenhuma mensagem ainda. Analise o prospecto para gerar os rascunhos.</p>}
             {msgs?.map((m) => (
