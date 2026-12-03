@@ -149,6 +149,32 @@ export async function saveTaskPlanningInline(taskId:string,fd:FormData):Promise<
   return persistTaskPlanning(taskId,fd);
 }
 
+/** Alteração explícita da visibilidade no Portal do Cliente, restrita à administração/comercial. */
+async function persistTaskVisibility(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  if(!['admin','comercial'].includes(profile.role))
+    return failure('Somente administração ou comercial pode alterar a visibilidade no portal.');
+  if(!z.string().uuid().safeParse(taskId).success)return failure('Tarefa inválida.');
+  const requested=String(fd.get('visibility')??'');
+  if(!['interno','portal'].includes(requested))return failure('Opção de visibilidade inválida.');
+  const {data,error}=await supabase.from('tasks')
+    .update({internal:requested==='interno'}).eq('id',taskId)
+    .select('id').maybeSingle();
+  if(error||!data)return failure('Não foi possível alterar a visibilidade.');
+  revalidatePath('/projetos');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success(requested==='portal'
+    ?'Tarefa liberada para o portal, conforme as configurações do projeto.'
+    :'Tarefa restrita à equipe.');
+}
+export async function saveTaskVisibility(taskId:string,fd:FormData){
+  const result=await persistTaskVisibility(taskId,fd);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function saveTaskVisibilityInline(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistTaskVisibility(taskId,fd);
+}
+
 /** Kanban: devolve mensagem de erro (ou null). As regras do fluxo de aprovação vêm do banco. */
 export async function moveTask(id: string, status: string): Promise<string | null> {
   const { supabase } = await requireModule('projetos');
