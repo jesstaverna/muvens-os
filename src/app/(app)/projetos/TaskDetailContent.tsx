@@ -8,7 +8,8 @@ import { TaskDetailLayout } from './tarefas/[id]/TaskDetailLayout';
 import { taskDisplayTitle } from '@/lib/projects/task-label';
 import { SubmitButton } from '@/components/SubmitButton';
 import { FileUploader } from './FileUploader';
-import { addChecklistItem, addComment, addTaskLink, removeTaskLink, setTaskContacts, deleteTaskFile, deleteTime, toggleFileVisible, logTime, removeChecklistItem, setTaskStatus, toggleChecklistItem, updateTask } from './actions';
+import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,removeTaskLink,setTaskContacts,deleteTaskFile,deleteTime,toggleFileVisible,logTime,logTimeInline,removeChecklistItem,setTaskStatus,setTaskStatusInline,toggleChecklistItem,updateTask,updateTaskInline } from './actions';
+import {TaskActionForm} from './TaskActionForm';
 import { PRIORITY, TASK_STATUS, TASK_FLOW, fmtMinutes, todayBR } from '@/lib/domain';
 import { dateTimeBR, dateBR } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
@@ -66,8 +67,8 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
   const totalMin = (time ?? []).reduce((a, e) => a + e.minutes, 0);
   const late = t.due_on && t.due_on < todayBR() && !['entregue', 'aprovado', 'cancelada'].includes(t.status);
   const btn = (status: string, label: string, opts: { primary?: boolean; ask?: boolean; confirm?: string } = {}) => (
-    <form action={setTaskStatus.bind(null, id, status)} className="flex flex-wrap items-center gap-2">{opts.ask && <input name="note" placeholder="Observação (opcional)" className="input !w-full !py-2 text-xs" aria-label="Observação" />}
-      <SubmitButton className={opts.primary ? 'btn btn-sm btn-primary !h-auto min-h-9 whitespace-normal !py-2' : 'btn btn-sm !h-auto min-h-9 whitespace-normal !py-2'} pendingText="…" confirm={opts.confirm}>{label}</SubmitButton></form>);
+    <TaskActionForm embedded={embedded} action={setTaskStatus.bind(null,id,status)} inlineAction={setTaskStatusInline.bind(null,id,status)} className="flex flex-wrap items-center gap-2">{opts.ask && <input name="note" placeholder="Observação (opcional)" className="input !w-full !py-2 text-xs" aria-label="Observação" />}
+      <SubmitButton className={opts.primary ? 'btn btn-sm btn-primary !h-auto min-h-9 whitespace-normal !py-2' : 'btn btn-sm !h-auto min-h-9 whitespace-normal !py-2'} pendingText="…" confirm={opts.confirm}>{label}</SubmitButton></TaskActionForm>);
   const next: Record<string, React.ReactNode> = {
     solicitada: <>{btn('a_fazer', 'Aceitar e colocar na fila', { primary: true })}{btn('aguardando_cliente', 'Pedir conteúdo ao cliente')}</>,
     aguardando_cliente: btn('a_fazer', 'Conteúdo recebido — colocar na fila', { primary: true }),
@@ -160,7 +161,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
                 <ChevronDown className="ml-auto h-4 w-4 text-muted transition-transform group-open:rotate-180"/>
               </summary>
 
-          <form action={updateTask.bind(null, id)} className="space-y-5 border-t border-line pt-4"><h3 className="text-sm font-semibold">Editar informações da tarefa</h3><fieldset disabled={!canWrite} className="space-y-5">
+          <TaskActionForm embedded={embedded} action={updateTask.bind(null,id)} inlineAction={updateTaskInline.bind(null,id)} className="space-y-5 border-t border-line pt-4"><h3 className="text-sm font-semibold">Editar informações da tarefa</h3><fieldset disabled={!canWrite} className="space-y-5">
             <div className="grid gap-5 sm:grid-cols-2"><Field label="Título"><input name="title" defaultValue={t.title} required className="input" /></Field>
               <div className="sm:col-span-2"><AssigneePicker people={people ?? []} selected={(coRows ?? []).map((c) => c.user_id as string)} primary={t.assignee_id} disabled={!canWrite} /></div>
               <Field label="Início"><input type="date" name="starts_on" defaultValue={t.starts_on ?? ''} className="input" /></Field>
@@ -174,7 +175,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
             <div className="grid gap-5 sm:grid-cols-[auto_1fr] sm:items-start"><label className="flex items-center gap-2 pt-7 text-sm"><input type="checkbox" name="internal" defaultChecked={t.internal} /> Interna (oculta no portal)</label>
               <Field label="Descrição para o cliente" hint="Texto mostrado ao cliente na aprovação. O briefing interno nunca aparece no portal."><textarea name="briefing_public" rows={2} defaultValue={t.briefing_public ?? ''} className="input" /></Field></div>
             <div className="grid gap-5 sm:grid-cols-[auto_1fr] sm:items-end"><label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="out_of_scope" defaultChecked={t.out_of_scope} /> Fora do escopo</label><Field label="Observação sobre o escopo"><input name="out_of_scope_note" defaultValue={t.out_of_scope_note ?? ''} className="input" /></Field></div></fieldset>
-            {canWrite && <SubmitButton>Salvar</SubmitButton>}</form>
+            {canWrite && <SubmitButton>Salvar</SubmitButton>}</TaskActionForm>
 
             </details>}
           </section>
@@ -246,7 +247,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
           <section className="card"><h2 className="mb-2 text-base font-semibold">Checklist de produção</h2>
             <ul className="mb-4 space-y-2">{items?.map((i) => (<li key={i.id} className="flex items-center justify-between gap-2 text-sm"><form action={toggleChecklistItem.bind(null, id, i.id, !i.done)} className="flex items-center gap-2"><button className="grid h-5 w-5 place-items-center rounded border border-line text-xs" aria-label={i.done ? 'Desmarcar' : 'Marcar'} disabled={!canWrite}>{i.done ? '✓' : ''}</button><span className={i.done ? 'text-muted line-through' : ''}>{i.text}</span></form>
               {canWrite && <form action={removeChecklistItem.bind(null, id, i.id)}><button className="text-xs text-muted hover:text-danger" aria-label="Remover">remover</button></form>}</li>))}{!items?.length && <li className="text-sm text-muted">Sem itens.</li>}</ul>
-            {canWrite && <form action={addChecklistItem.bind(null, id)} className="flex gap-2"><input name="text" required placeholder="Novo item" className="input" aria-label="Novo item" /><SubmitButton className="btn btn-sm" pendingText="…">Adicionar</SubmitButton></form>}</section>
+            {canWrite && <TaskActionForm embedded={embedded} action={addChecklistItem.bind(null,id)} inlineAction={addChecklistItemInline.bind(null,id)} className="flex gap-2"><input name="text" required placeholder="Novo item" className="input" aria-label="Novo item" /><SubmitButton className="btn btn-sm" pendingText="…">Adicionar</SubmitButton></TaskActionForm>}</section>
 
           </section>
           <details className="group">
@@ -268,7 +269,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-base font-semibold"><MessageCircle className="h-5 w-5" aria-hidden/>Conversas da tarefa</h2><span className="text-xs text-muted">{commentsError?'Histórico indisponível':(comments??[]).length+' comentários'}</span></div>
             <p className="text-xs text-muted">Suas mensagens ficam à direita. As demais, à esquerda. A indicação de visibilidade informa quem pode ler cada mensagem.</p>
             {commentsError?<p className="rounded-xl border border-line p-4 text-sm text-warn">Não foi possível carregar a conversa. Atualize a página.</p>:<div className="max-h-[min(62vh,680px)] overflow-y-auto overscroll-contain rounded-2xl"><CommentConversation comments={comments??[]} viewerId={profile.id}/></div>}
-            {canWrite && <form action={addComment.bind(null, id)} className="space-y-3 border-t border-line pt-3"><Field label="Nova mensagem"><textarea name="body" rows={3} required placeholder="Escreva uma mensagem…" className="input resize-y" aria-label="Mensagem da tarefa"/></Field><div className="flex flex-wrap items-center justify-between gap-3"><label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="client_visible" className="mt-0.5"/><span>Visível ao cliente no portal<span className="mt-0.5 flex items-center gap-1"><LockKeyhole className="h-3 w-3" aria-hidden/>Desmarcado: somente equipe</span></span></label><SubmitButton pendingText="Enviando…" icon={Send}>Enviar mensagem</SubmitButton></div></form>}
+            {canWrite && <TaskActionForm embedded={embedded} action={addComment.bind(null,id)} inlineAction={addCommentInline.bind(null,id)} className="space-y-3 border-t border-line pt-3"><Field label="Nova mensagem"><textarea name="body" rows={3} required placeholder="Escreva uma mensagem…" className="input resize-y" aria-label="Mensagem da tarefa"/></Field><div className="flex flex-wrap items-center justify-between gap-3"><label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="client_visible" className="mt-0.5"/><span>Visível ao cliente no portal<span className="mt-0.5 flex items-center gap-1"><LockKeyhole className="h-3 w-3" aria-hidden/>Desmarcado: somente equipe</span></span></label><SubmitButton pendingText="Enviando…" icon={Send}>Enviar mensagem</SubmitButton></div></TaskActionForm>}
           </section>
 
         </>}
@@ -344,7 +345,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
             <div className="mt-2">
 
           <section className="card !p-4"><h2 className="mb-1 text-base font-semibold">Horas</h2><p className="mb-4 text-2xl font-semibold">{fmtMinutes(totalMin)}</p>
-            {canWrite && <form action={logTime.bind(null, id)} className="mb-4 space-y-3"><div className="grid grid-cols-2 gap-2"><Field label="Tempo"><input name="duration" required placeholder="1:30 ou 1,5" className="input" /></Field><Field label="Dia"><input type="date" name="worked_on" defaultValue={todayBR()} className="input" /></Field></div><Field label="Nota"><input name="note" className="input" /></Field><SubmitButton className="btn btn-sm" pendingText="…">Apontar horas</SubmitButton></form>}
+            {canWrite && <TaskActionForm embedded={embedded} action={logTime.bind(null,id)} inlineAction={logTimeInline.bind(null,id)} className="mb-4 space-y-3"><div className="grid grid-cols-2 gap-2"><Field label="Tempo"><input name="duration" required placeholder="1:30 ou 1,5" className="input" /></Field><Field label="Dia"><input type="date" name="worked_on" defaultValue={todayBR()} className="input" /></Field></div><Field label="Nota"><input name="note" className="input" /></Field><SubmitButton className="btn btn-sm" pendingText="…">Apontar horas</SubmitButton></TaskActionForm>}
             <ul className="space-y-2 text-sm">{time?.map((e) => (<li key={e.id} className="flex items-start justify-between gap-2"><span>{fmtMinutes(e.minutes)} · {personName(one(e.who), '—')}<span className="block text-xs text-muted">{e.worked_on.split('-').reverse().join('/')}{e.note ? ` — ${e.note}` : ''}</span></span>{(e.user_id === profile.id || profile.role === 'admin') && <form action={deleteTime.bind(null, id, e.id)}><button className="text-xs text-muted hover:text-danger">remover</button></form>}</li>))}</ul></section>
 
             </div>
