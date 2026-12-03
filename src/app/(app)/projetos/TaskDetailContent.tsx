@@ -8,7 +8,7 @@ import { TaskDetailLayout } from './tarefas/[id]/TaskDetailLayout';
 import { taskDisplayTitle } from '@/lib/projects/task-label';
 import { SubmitButton } from '@/components/SubmitButton';
 import { FileUploader } from './FileUploader';
-import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,addTaskLinkInline,removeTaskLink,removeTaskLinkInline,setTaskContacts,setTaskContactsInline,deleteTaskFile,deleteTaskFileInline,deleteTime,deleteTimeInline,toggleFileVisible,toggleFileVisibleInline,logTime,logTimeInline,removeChecklistItem,removeChecklistItemInline,setTaskStatus,setTaskStatusInline,toggleChecklistItem,toggleChecklistItemInline,updateTask,updateTaskInline,saveTaskTeam,saveTaskTeamInline,saveTaskPlanning,saveTaskPlanningInline } from './actions';
+import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,addTaskLinkInline,removeTaskLink,removeTaskLinkInline,setTaskContacts,setTaskContactsInline,deleteTaskFile,deleteTaskFileInline,deleteTime,deleteTimeInline,toggleFileVisible,toggleFileVisibleInline,logTime,logTimeInline,removeChecklistItem,removeChecklistItemInline,setTaskStatus,setTaskStatusInline,toggleChecklistItem,toggleChecklistItemInline,updateTask,updateTaskInline,saveTaskTeam,saveTaskTeamInline,saveTaskPlanning,saveTaskPlanningInline,saveTaskVisibility,saveTaskVisibilityInline } from './actions';
 import {TaskActionForm} from './TaskActionForm';
 import {TaskTagsCard} from './TaskTagsCard';
 import {TaskStopwatch} from './TaskStopwatch';
@@ -16,7 +16,7 @@ import { PRIORITY, TASK_STATUS, TASK_FLOW, fmtMinutes, todayBR } from '@/lib/dom
 import { dateTimeBR, dateBR } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
 import { CommentConversation } from '@/components/CommentConversation';
-import { MessageCircle, Send, LockKeyhole, CalendarDays, Paperclip, Link2, ChevronDown, CheckCircle2, UsersRound, History, Clock3, Pencil, ArrowRight, Tag, Flag } from 'lucide-react';
+import { MessageCircle, Send, LockKeyhole, CalendarDays, Paperclip, Link2, ChevronDown, CheckCircle2, UsersRound, History, Clock3, Pencil, ArrowRight, Tag, Flag, Sparkles, Building2 } from 'lucide-react';
 
 const EVT: Record<string, string> = { criada: 'Criada', status: 'Status', responsavel: 'Responsável', prazo: 'Prazo', prioridade: 'Prioridade', fora_escopo: 'Escopo' };
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
@@ -26,7 +26,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase, profile } = await requireModule('projetos');
   const canWrite = ['admin', 'comercial', 'designer', 'trafego'].includes(profile.role);
-  const { data: t } = await supabase.from('tasks').select('*, projects(id, name, client_id, clients(name))').eq('id', id).maybeSingle();
+  const { data: t } = await supabase.from('tasks').select('*, projects(id, name, client_id, client_visible, status, clients(name))').eq('id', id).maybeSingle();
   if (!t) notFound();
   const [{ data: people }, { data: items }, { data: comments, error: commentsError }, { data: events }, { data: files }, { data: time }, { data: links }, { data: coRows }, { data: services }, { data: contactsAll }, { data: tcRows }, {data: previousTasks}, {data: nextTasks}, {data: availableTags,error:tagsError}, {data: taggedRows,error:assignedTagsError}] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email').in('role', ['admin', 'comercial', 'designer', 'trafego']).eq('active', true).order('full_name'),
@@ -48,7 +48,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
     supabase.from('workspace_tags').select('id,name,color').eq('module','tarefas').order('name'),
     supabase.from('task_tag_assignments').select('tag_id').eq('task_id',id)
   ]);
-  const proj = one(t.projects) as { id: string; name: string; client_id: string; clients: { name: string } | { name: string }[] | null } | null;
+  const proj = one(t.projects) as { id:string; name:string; client_id:string; client_visible:boolean; status:string; clients:{name:string}|{name:string}[]|null }|null;
   // A tarefa acessa o briefing editorial vivo; não criamos uma cópia desatualizada.
   // Marketing é restrito à administração pelo módulo e pelas políticas RLS.
   const {data:editorial}=profile.role==='admin'
@@ -71,6 +71,9 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
   const totalMin = (time ?? []).reduce((a, e) => a + e.minutes, 0);
   const late = t.due_on && t.due_on < todayBR() && !['entregue', 'aprovado', 'cancelada'].includes(t.status);
   const progressPercent=totalItems?Math.round(completedItems/totalItems*100):0;
+  const canManagePortal=['admin','comercial'].includes(profile.role);
+  const portalVisible=!t.internal&&!!proj?.client_visible&&proj?.status!=='cancelado';
+  const nextPending=(items??[]).find(item=>!item.done);
   const btn = (status: string, label: string, opts: { primary?: boolean; ask?: boolean; confirm?: string } = {}) => (
     <TaskActionForm embedded={embedded} action={setTaskStatus.bind(null,id,status)} inlineAction={setTaskStatusInline.bind(null,id,status)} className="flex flex-wrap items-center gap-2">{opts.ask && <input name="note" placeholder="Observação (opcional)" className="input !w-full !py-2 text-xs" aria-label="Observação" />}
       <SubmitButton className={opts.primary ? 'btn btn-sm btn-primary !h-auto min-h-9 whitespace-normal !py-2' : 'btn btn-sm !h-auto min-h-9 whitespace-normal !py-2'} pendingText="…" confirm={opts.confirm}>{label}</SubmitButton></TaskActionForm>);
@@ -304,6 +307,17 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
 
         </>}
         sidebar={<>
+          <section aria-label="Dados principais da tarefa" className="card !p-4">
+            <h2 className="mb-3 text-[14px] font-semibold">Detalhes da tarefa</h2>
+            <dl className="space-y-2.5 text-[12px]">
+              <div><dt className="text-muted">Cliente</dt>
+                <dd className="mt-0.5 font-semibold">{one(proj?.clients)?.name??'Cliente não definido'}</dd></div>
+              <div><dt className="text-muted">Tipo</dt>
+                <dd className="mt-0.5 font-semibold">{t.category||t.area||'Não informado'}</dd></div>
+              <div><dt className="text-muted">Projeto</dt>
+                <dd className="mt-0.5 font-semibold">{proj?.name??'—'}</dd></div>
+            </dl>
+          </section>
           <section aria-label="Atribuições da tarefa" className="card !p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-[14px] font-semibold"><UsersRound className="h-4 w-4 text-lime" aria-hidden/>Atribuições</h2>
@@ -391,6 +405,36 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
             :<TaskTagsCard taskId={id} tags={availableTags??[]} assignedIds={(taggedRows??[]).map(row=>row.tag_id as string)} canEdit={canWrite}/>}
 
           <TaskStopwatch taskId={id} loggedMinutes={totalMin} canEdit={canWrite}/>
+
+          <section aria-label="Portal do cliente" className="card !p-4">
+            <h3 className="flex items-center gap-2 text-[13px] font-semibold"><Building2 className="h-4 w-4 text-lime" aria-hidden/>Portal do cliente</h3>
+            <p className="mt-2 text-xs font-semibold">{t.internal?'Somente equipe':portalVisible?'Visível no portal':'Liberada na tarefa; projeto não está visível'}</p>
+            <p className="mt-1 text-[11px] leading-5 text-muted">A visualização também depende das configurações do projeto e das permissões do cliente.</p>
+            {canManagePortal&&<TaskActionForm embedded={embedded}
+              action={saveTaskVisibility.bind(null,id)} inlineAction={saveTaskVisibilityInline.bind(null,id)}
+              className="mt-3 border-t border-line pt-3">
+              <input type="hidden" name="visibility" value={t.internal?'portal':'interno'}/>
+              <SubmitButton className="btn btn-sm !w-full"
+                confirm={t.internal
+                  ?'Liberar esta tarefa para o Portal do Cliente? O projeto também precisa estar visível.'
+                  :'Restringir esta tarefa somente à equipe?'} pendingText="Salvando…">
+                {t.internal?'Liberar no portal':'Restringir à equipe'}
+              </SubmitButton>
+            </TaskActionForm>}
+          </section>
+
+          <section aria-label="Resumo operacional da tarefa" className="card !p-4">
+            <h3 className="flex items-center gap-2 text-[13px] font-semibold"><Sparkles className="h-4 w-4 text-lime" aria-hidden/>Resumo operacional</h3>
+            <p className="mt-2 text-[12px] leading-5 text-muted">
+              {totalItems?`${completedItems} de ${totalItems} etapas concluídas (${progressPercent}%).`:'Nenhuma etapa cadastrada.'}
+              {late?' O prazo de entrega está atrasado.':t.due_on?' Entrega prevista para '+dateBR(t.due_on)+'.':' Ainda não há prazo definido.'}
+            </p>
+            {nextPending&&<p className="mt-2 rounded-lg bg-subtle px-3 py-2 text-xs">
+              <span className="block font-semibold">Próxima pendência</span>
+              <span className="mt-1 block text-muted">{nextPending.text}</span>
+            </p>}
+            <p className="mt-2 text-[10px] text-muted">Resumo calculado a partir do checklist e do prazo atuais.</p>
+          </section>
 
           <details className="group">
             <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-[13px] font-semibold hover:bg-subtle/30">
