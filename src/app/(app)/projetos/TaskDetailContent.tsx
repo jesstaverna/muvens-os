@@ -111,7 +111,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
           <strong className={PRIORITY[t.priority]?.tone??'text-fg'}>{PRIORITY[t.priority]?.label??t.priority}</strong>
         </span>
         <span className="inline-flex items-center gap-1.5 text-muted"><UsersRound className="h-3.5 w-3.5" aria-hidden/>
-          <strong className="text-fg">{team.length?team.length+' pessoa(s)':'Sem responsável'}</strong>
+          <strong className="max-w-[210px] truncate text-fg">{team.find(person=>person.role==='Responsável')?.name??'Sem responsável'}{team.length>1?' +'+(team.length-1):''}</strong>
         </span>
         <span className="inline-flex items-center gap-1.5 text-muted"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden/>
           <strong className="text-fg">{totalItems?progressPercent+'%':'Sem checklist'}</strong>
