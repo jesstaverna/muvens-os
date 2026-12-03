@@ -1,6 +1,12 @@
 import {TaskDetailContent} from '../../TaskDetailContent';
 
-/** Rota direta de tarefa continua como página completa. */
-export default async function TarefaPage({params}:{params:Promise<{id:string}>}){
-  return <TaskDetailContent params={params}/>;
+/** URL direta usa página completa; em ficha contextual exibe layout compacto e ações inline. */
+export default async function TarefaPage({
+  params,searchParams
+}:{
+  params:Promise<{id:string}>;
+  searchParams:Promise<{taskOverlay?:string}>;
+}){
+  const query=await searchParams;
+  return <TaskDetailContent params={params} embedded={query.taskOverlay==='1'}/>;
 }
