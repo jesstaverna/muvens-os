@@ -9,9 +9,11 @@ import type {QualificationSaveResult} from './qualification-actions';
  * sem acionar os redirects das páginas tradicionais.
  */
 export function ProspectInlineForm({
- action,children,className
+ embedded,action,inlineAction,children,className
 }:{
- action:(formData:FormData)=>Promise<QualificationSaveResult>;
+ embedded:boolean;
+ action:(formData:FormData)=>Promise<void>;
+ inlineAction:(formData:FormData)=>Promise<QualificationSaveResult>;
  children:ReactNode;
  className?:string;
 }){
@@ -20,13 +22,14 @@ export function ProspectInlineForm({
  async function save(formData:FormData){
   setResult(null);
   try{
-   const next=await action(formData);
+   const next=await inlineAction(formData);
    setResult(next);
    if(next.ok)router.refresh();
   }catch{
    setResult({ok:false,message:'Erro ao salvar. Verifique sua conexão e tente novamente.'});
   }
  }
+ if(!embedded)return <form action={action} className={className}>{children}</form>;
  return <form action={save} className={className}>
   {children}
   {result&&<p role={result.ok?'status':'alert'}
