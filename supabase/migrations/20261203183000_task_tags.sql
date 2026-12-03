@@ -15,24 +15,40 @@ create unique index if not exists workspace_tags_module_normalized_name_idx
 create index if not exists workspace_tags_module_idx on public.workspace_tags(module);
 alter table public.workspace_tags enable row level security;
 revoke all on public.workspace_tags from anon;
-grant select,insert,update,delete on public.workspace_tags to authenticated;
+grant select,insert,delete on public.workspace_tags to authenticated;
+-- Não permite alteração de módulo ou de autoria pela Data API.
+grant update(name,color) on public.workspace_tags to authenticated;
 grant all on public.workspace_tags to service_role;
 drop policy if exists workspace_tags_read on public.workspace_tags;
 drop policy if exists workspace_tags_write on public.workspace_tags;
+drop policy if exists workspace_tags_create on public.workspace_tags;
+drop policy if exists workspace_tags_update on public.workspace_tags;
+drop policy if exists workspace_tags_delete on public.workspace_tags;
 create policy workspace_tags_read on public.workspace_tags for select to authenticated
   using (
     (module in ('tarefas','conteudos') and app.has_role('admin','comercial','designer','trafego'))
     or (module in ('crm','prospeccao') and app.has_role('admin','comercial'))
   );
-create policy workspace_tags_write on public.workspace_tags for all to authenticated
+create policy workspace_tags_create on public.workspace_tags for insert to authenticated
+  with check (
+    created_by=auth.uid() and
+    ((module in ('tarefas','conteudos') and app.has_role('admin','comercial','designer','trafego'))
+    or (module in ('crm','prospeccao') and app.has_role('admin','comercial')))
+  );
+create policy workspace_tags_update on public.workspace_tags for update to authenticated
   using (
-    (module in ('tarefas','conteudos') and app.has_role('admin','comercial','designer','trafego'))
-    or (module in ('crm','prospeccao') and app.has_role('admin','comercial'))
+    (created_by=auth.uid() or app.has_role('admin')) and
+    ((module in ('tarefas','conteudos') and app.has_role('admin','comercial','designer','trafego'))
+    or (module in ('crm','prospeccao') and app.has_role('admin','comercial')))
   )
   with check (
-    (module in ('tarefas','conteudos') and app.has_role('admin','comercial','designer','trafego'))
-    or (module in ('crm','prospeccao') and app.has_role('admin','comercial'))
+    (created_by=auth.uid() or app.has_role('admin')) and
+    ((module in ('tarefas','conteudos') and app.has_role('admin','comercial','designer','trafego'))
+    or (module in ('crm','prospeccao') and app.has_role('admin','comercial')))
   );
+-- Exclusão global de tags pode afetar muitas tarefas: restrita a admin.
+create policy workspace_tags_delete on public.workspace_tags for delete to authenticated
+  using (app.has_role('admin'));
 
 create table if not exists public.task_tag_assignments (
   task_id uuid not null references public.tasks(id) on delete cascade,
