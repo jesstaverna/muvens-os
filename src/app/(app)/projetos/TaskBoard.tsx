@@ -7,7 +7,7 @@ import { taskCode } from '@/lib/projects/task-label';
 import { moveTask } from './actions';
 import { AREAS } from '@/lib/projects/board';
 
-export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number }
+export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number; tags?:{id:string;name:string;color:string}[] }
 const COLS = [['solicitada', 'Solicitadas'], ['aguardando_cliente', 'Aguardando cliente'], ['a_fazer', 'A fazer'], ['em_andamento', 'Em andamento'], ['produzido', 'Produzido'], ['enviado', 'Enviado ao cliente'], ['ajustes', 'Ajustes'], ['aprovado', 'Aprovado'], ['entregue', 'Entregue']] as const;
 const PRI: Record<string, string> = { urgente: 'bg-danger', alta: 'bg-amber-500', media: 'bg-blue-500', baixa: 'bg-muted' };
 
@@ -93,6 +93,15 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
                     <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} /><span className="text-sm font-medium group-hover:text-lime">{taskCode(t.task_number)&&<span className="mr-1.5 font-mono text-[11px] text-muted">{taskCode(t.task_number)}</span>}{t.title}</span></div>
                     <div className="mt-1 text-xs text-muted">{t.client}{t.project ? ` · ${t.project}` : ''}</div>
                     <div className="mt-2 flex items-center justify-between text-xs"><span className={t.late ? 'font-medium text-danger' : 'text-muted'}>{t.due_on ? t.due_on.split('-').reverse().slice(0, 2).join('/') : 'Sem prazo'}{t.late ? ' · atrasada' : ''}</span><span className="text-muted">{[...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].map((n) => n.split(' ')[0]).join(', ') || 'Sem resp.'}</span></div>
+                    {!!t.tags?.length&&<div className="mt-2 flex flex-wrap gap-1" aria-label="Tags da tarefa">
+                      {t.tags.slice(0,3).map(tag=><span key={tag.id}
+                        className="inline-flex items-center gap-1 rounded-md border px-1.5 py-1 text-[10px] font-semibold"
+                        style={{borderColor:tag.color+'66',backgroundColor:tag.color+'22'}}>
+                        <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{backgroundColor:tag.color}}/>
+                        {tag.name}
+                      </span>)}
+                      {t.tags.length>3&&<span className="rounded-md bg-subtle px-1.5 py-1 text-[10px] text-muted">+{t.tags.length-3}</span>}
+                    </div>}
                     {(t.area || t.origin === 'cliente') && <div className="mt-2 flex flex-wrap gap-1">{t.area && <span className="badge">{AREAS[t.area]}</span>}{t.origin === 'cliente' && <span className="badge bg-lime/40">Pedido do cliente</span>}</div>}
                     {t.contacts.length > 0 && <div className="mt-2 text-xs text-muted" title="Contatos do cliente">Cliente: {t.contacts.map((c) => c.name.split(' ')[0]).join(', ')}</div>}
                     {t.out_of_scope && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Fora do escopo contratado</div>}
