@@ -4,7 +4,7 @@ import {ProspectDetailOverlay} from '../../ProspectDetailOverlay';
 import {
   parseProspectModalSource,prospectNeighbors
 } from '@/lib/prospecting/modal-navigation';
-import ProspectoPage from '../../[id]/page';
+import {ProspectDetailContent} from '../../ProspectDetailContent';
 import {MIN_VISIBLE_PROSPECT_SCORE} from '@/lib/prospecting/high-score';
 
 export default async function ProspectInterceptedModal({
@@ -42,6 +42,6 @@ export default async function ProspectInterceptedModal({
     source={source}
     previous={previous}
     next={next}>
-    <ProspectoPage params={Promise.resolve({id})}/>
+    <ProspectDetailContent params={Promise.resolve({id})} embedded/>
   </ProspectDetailOverlay>;
 }
