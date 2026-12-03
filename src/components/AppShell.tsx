@@ -7,10 +7,13 @@ import { usePathname } from 'next/navigation';
 /** Estrutura do sistema: menu lateral (recolhível, preferência salva) + área de conteúdo. */
 export function AppShell({ items, userName, roleLabel, signOut, topBar, children }: { items: NavItem[]; userName: string; roleLabel: string; signOut: () => Promise<void>; topBar: ReactNode; children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [taskOverlay, setTaskOverlay] = useState(false);
   const pathname = usePathname();
   const isHome = pathname === '/dashboard';
+  useEffect(() => { setTaskOverlay(new URLSearchParams(window.location.search).get('taskOverlay') === '1'); }, [pathname]);
   useEffect(() => { try { setCollapsed(localStorage.getItem('muvens-sidebar') === '1'); } catch { /* ignora */ } }, []);
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem('muvens-sidebar', c ? '0' : '1'); } catch { /* ignora */ } return !c; });
+  if (taskOverlay) return <main className="min-h-screen bg-bg px-4 py-4 sm:px-6 sm:py-6" aria-label="Detalhes da tarefa">{children}</main>;
   return (
     <div className="min-h-screen">
       <Sidebar items={items} userName={userName} roleLabel={roleLabel} signOut={signOut} collapsed={collapsed} onToggle={toggle} />
