@@ -8,13 +8,14 @@ import { TaskDetailLayout } from './tarefas/[id]/TaskDetailLayout';
 import { taskDisplayTitle } from '@/lib/projects/task-label';
 import { SubmitButton } from '@/components/SubmitButton';
 import { FileUploader } from './FileUploader';
-import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,addTaskLinkInline,removeTaskLink,removeTaskLinkInline,setTaskContacts,setTaskContactsInline,deleteTaskFile,deleteTaskFileInline,deleteTime,deleteTimeInline,toggleFileVisible,toggleFileVisibleInline,logTime,logTimeInline,removeChecklistItem,setTaskStatus,setTaskStatusInline,toggleChecklistItem,updateTask,updateTaskInline } from './actions';
+import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,addTaskLinkInline,removeTaskLink,removeTaskLinkInline,setTaskContacts,setTaskContactsInline,deleteTaskFile,deleteTaskFileInline,deleteTime,deleteTimeInline,toggleFileVisible,toggleFileVisibleInline,logTime,logTimeInline,removeChecklistItem,setTaskStatus,setTaskStatusInline,toggleChecklistItem,updateTask,updateTaskInline,saveTaskTeam,saveTaskTeamInline,saveTaskPlanning,saveTaskPlanningInline } from './actions';
 import {TaskActionForm} from './TaskActionForm';
+import {TaskTagsCard} from './TaskTagsCard';
 import { PRIORITY, TASK_STATUS, TASK_FLOW, fmtMinutes, todayBR } from '@/lib/domain';
 import { dateTimeBR, dateBR } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
 import { CommentConversation } from '@/components/CommentConversation';
-import { MessageCircle, Send, LockKeyhole, CalendarDays, Paperclip, Link2, ChevronDown, CheckCircle2, UsersRound, History, Clock3, Pencil, ArrowRight } from 'lucide-react';
+import { MessageCircle, Send, LockKeyhole, CalendarDays, Paperclip, Link2, ChevronDown, CheckCircle2, UsersRound, History, Clock3, Pencil, ArrowRight, Tag, Flag } from 'lucide-react';
 
 const EVT: Record<string, string> = { criada: 'Criada', status: 'Status', responsavel: 'Responsável', prazo: 'Prazo', prioridade: 'Prioridade', fora_escopo: 'Escopo' };
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
@@ -26,7 +27,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
   const canWrite = ['admin', 'comercial', 'designer', 'trafego'].includes(profile.role);
   const { data: t } = await supabase.from('tasks').select('*, projects(id, name, client_id, clients(name))').eq('id', id).maybeSingle();
   if (!t) notFound();
-  const [{ data: people }, { data: items }, { data: comments, error: commentsError }, { data: events }, { data: files }, { data: time }, { data: links }, { data: coRows }, { data: services }, { data: contactsAll }, { data: tcRows }, {data: previousTasks}, {data: nextTasks}] = await Promise.all([
+  const [{ data: people }, { data: items }, { data: comments, error: commentsError }, { data: events }, { data: files }, { data: time }, { data: links }, { data: coRows }, { data: services }, { data: contactsAll }, { data: tcRows }, {data: previousTasks}, {data: nextTasks}, {data: availableTags,error:tagsError}, {data: taggedRows,error:assignedTagsError}] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email').in('role', ['admin', 'comercial', 'designer', 'trafego']).eq('active', true).order('full_name'),
     supabase.from('task_checklist_items').select('*').eq('task_id', id).order('position'),
     supabase.from('task_comments').select('id, author_id, body, created_at, from_client, client_visible, author:profiles(full_name, email)').eq('task_id', id).order('created_at', { ascending: false }),
@@ -43,6 +44,8 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
       .lt('created_at',t.created_at).order('created_at',{ascending:false}).limit(1),
     supabase.from('tasks').select('id').eq('project_id',t.project_id).neq('status','cancelada')
       .gt('created_at',t.created_at).order('created_at',{ascending:true}).limit(1),
+    supabase.from('workspace_tags').select('id,name,color').eq('module','tarefas').order('name'),
+    supabase.from('task_tag_assignments').select('tag_id').eq('task_id',id)
   ]);
   const proj = one(t.projects) as { id: string; name: string; client_id: string; clients: { name: string } | { name: string }[] | null } | null;
   // A tarefa acessa o briefing editorial vivo; não criamos uma cópia desatualizada.
@@ -66,6 +69,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
   const totalItems=(items ?? []).length;
   const totalMin = (time ?? []).reduce((a, e) => a + e.minutes, 0);
   const late = t.due_on && t.due_on < todayBR() && !['entregue', 'aprovado', 'cancelada'].includes(t.status);
+  const progressPercent=totalItems?Math.round(completedItems/totalItems*100):0;
   const btn = (status: string, label: string, opts: { primary?: boolean; ask?: boolean; confirm?: string } = {}) => (
     <TaskActionForm embedded={embedded} action={setTaskStatus.bind(null,id,status)} inlineAction={setTaskStatusInline.bind(null,id,status)} className="flex flex-wrap items-center gap-2">{opts.ask && <input name="note" placeholder="Observação (opcional)" className="input !w-full !py-2 text-xs" aria-label="Observação" />}
       <SubmitButton className={opts.primary ? 'btn btn-sm btn-primary !h-auto min-h-9 whitespace-normal !py-2' : 'btn btn-sm !h-auto min-h-9 whitespace-normal !py-2'} pendingText="…" confirm={opts.confirm}>{label}</SubmitButton></TaskActionForm>);
@@ -94,10 +98,24 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
           {nextTasks?.[0]&&<LinkButton href={'/projetos/tarefas/'+nextTasks[0].id} className="btn btn-sm">Próxima →</LinkButton>}
         </>}
       />}
-      {embedded&&<div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-subtle/40 px-4 py-3 text-xs">
-        <span className="text-muted">{[one(proj?.clients)?.name,proj?.name].filter(Boolean).join(' · ')||'Detalhes da tarefa'}</span>
-        <span className={`badge ${st.tone}`}>{st.label}</span>
-      </div>}
+      {embedded&&<section aria-label="Resumo da tarefa" className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-[11px] sm:gap-5">
+        <span className={`inline-flex items-center rounded-lg px-3 py-1.5 font-semibold ${st.tone}`}>{st.label}</span>
+        <span className="inline-flex items-center gap-1.5 text-muted"><CalendarDays className="h-3.5 w-3.5" aria-hidden/>
+          <strong className={late?'text-danger':'text-fg'}>{dateBR(t.due_on)}{late?' · Atrasada':''}</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-muted"><Flag className="h-3.5 w-3.5" aria-hidden/>
+          <strong className={PRIORITY[t.priority]?.tone??'text-fg'}>{PRIORITY[t.priority]?.label??t.priority}</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-muted"><UsersRound className="h-3.5 w-3.5" aria-hidden/>
+          <strong className="text-fg">{team.length?team.length+' pessoa(s)':'Sem responsável'}</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-muted"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden/>
+          <strong className="text-fg">{totalItems?progressPercent+'%':'Sem checklist'}</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-muted"><Clock3 className="h-3.5 w-3.5" aria-hidden/>
+          <strong className="text-fg">{fmtMinutes(totalMin)}</strong>
+        </span>
+      </section>}
       {t.out_of_scope && <div className="mb-4 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-[13px]">
         <strong className="text-warn">Fora do escopo contratado.</strong> {t.out_of_scope_note ?? 'Orçar à parte.'}
       </div>}
@@ -274,6 +292,33 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
 
         </>}
         sidebar={<>
+          <section aria-label="Atribuições da tarefa" className="card !p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-[14px] font-semibold"><UsersRound className="h-4 w-4 text-lime" aria-hidden/>Atribuições</h2>
+              <span className="rounded-md bg-subtle px-2 py-0.5 text-[10px] font-semibold text-muted">{team.length} pessoa(s)</span>
+            </div>
+            {team.length?<ul className="mt-3 space-y-2">
+              {team.map(person=><li key={person.id} className="flex min-w-0 items-center gap-2.5">
+                <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-subtle text-xs font-bold text-lime">
+                  {person.name.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">{person.name}</span>
+                  <span className="block text-[10px] text-muted">{person.role==='Responsável'?'Responsável principal':'Colaborador'}</span>
+                </span>
+                {person.role==='Responsável'&&<span className="rounded-md border border-lime/30 px-1.5 py-0.5 text-[10px] font-semibold text-lime">Principal</span>}
+              </li>)}
+            </ul>:<p className="mt-3 text-xs text-muted">Atribua alguém à tarefa para definir quem acompanha a entrega.</p>}
+            {canWrite&&<details className="mt-3 border-t border-line pt-3">
+              <summary className="cursor-pointer text-xs font-semibold text-lime hover:underline">Editar atribuições</summary>
+              <TaskActionForm embedded={embedded} action={saveTaskTeam.bind(null,id)}
+                inlineAction={saveTaskTeamInline.bind(null,id)} className="mt-3 space-y-3">
+                <AssigneePicker compact people={people??[]} selected={(coRows??[]).map(row=>row.user_id as string)}
+                  primary={t.assignee_id} disabled={!canWrite}/>
+                <SubmitButton className="btn btn-sm" pendingText="Salvando…">Salvar responsáveis</SubmitButton>
+              </TaskActionForm>
+            </details>}
+          </section>
+
           <section className="card !p-4">
             <h2 className="text-[14px] font-semibold">Etapa da tarefa</h2>
             <div className="mt-3"><span className={'inline-flex rounded-lg px-3 py-2 text-[12px] font-semibold '+st.tone}>{st.label}</span></div>
@@ -288,7 +333,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
           </section>
 
           <section className="card !p-4">
-            <h2 className="mb-4 text-[14px] font-semibold">Informações principais</h2>
+            <h2 className="mb-4 text-[14px] font-semibold">Planejamento e progresso</h2>
             <dl className="space-y-3 text-[12px]">
               <div className="flex items-start justify-between gap-3">
                 <dt className="flex items-center gap-2 text-muted"><CalendarDays className="h-4 w-4"/> Entrega</dt>
@@ -299,21 +344,43 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
                 <dd className={'text-right font-semibold '+(PRIORITY[t.priority]?.tone??'')}>{PRIORITY[t.priority]?.label??t.priority}</dd>
               </div>
               <div className="flex items-start justify-between gap-3">
-                <dt className="text-muted">Responsável</dt>
-                <dd className="max-w-[58%] text-right font-medium">{team.find(p=>p.role==='Responsável')?.name??'Não definido'}</dd>
-              </div>
-              <div className="flex items-start justify-between gap-3">
                 <dt className="text-muted">Projeto</dt>
                 <dd className="max-w-[58%] text-right font-medium">
                   {proj?.id?<Link href={'/projetos/'+proj.id} className="underline decoration-line underline-offset-2 hover:decoration-fg">{proj.name}</Link>:'—'}
                 </dd>
               </div>
             </dl>
+            <div className="mt-4 space-y-2 border-t border-line pt-3">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-muted">Progresso do checklist</span>
+                <span className="font-semibold tabular-nums">{totalItems?`${completedItems}/${totalItems} · ${progressPercent}%`:'Sem etapas'}</span>
+              </div>
+              <div role="progressbar" aria-label="Progresso da tarefa"
+                aria-valuenow={totalItems?progressPercent:0} aria-valuemin={0} aria-valuemax={100}
+                className="h-2 overflow-hidden rounded-full bg-subtle">
+                <div className="h-full rounded-full bg-lime" style={{width:progressPercent+'%'}}/>
+              </div>
+            </div>
+            {canWrite&&<details className="mt-3 border-t border-line pt-3">
+              <summary className="cursor-pointer text-xs font-semibold text-lime hover:underline">Alterar prazo ou prioridade</summary>
+              <TaskActionForm embedded={embedded} action={saveTaskPlanning.bind(null,id)}
+                inlineAction={saveTaskPlanningInline.bind(null,id)} className="mt-3 space-y-2.5">
+                <Field label="Entrega"><input type="date" name="due_on" defaultValue={t.due_on??''} className="input" /></Field>
+                <Field label="Prioridade"><select name="priority" defaultValue={t.priority} className="input">
+                  {Object.entries(PRIORITY).map(([value,item])=><option key={value} value={value}>{item.label}</option>)}
+                </select></Field>
+                <SubmitButton className="btn btn-sm" pendingText="Salvando…">Salvar planejamento</SubmitButton>
+              </TaskActionForm>
+            </details>}
           </section>
+
+          {tagsError||assignedTagsError
+            ?<section className="card !p-4 text-xs text-warn">As tags ainda não estão disponíveis neste ambiente. Verifique a migração de banco.</section>
+            :<TaskTagsCard taskId={id} tags={availableTags??[]} assignedIds={(taggedRows??[]).map(row=>row.tag_id as string)} canEdit={canWrite}/>}
 
           <details className="group">
             <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-[13px] font-semibold hover:bg-subtle/30">
-              <span className="flex items-center gap-2"><UsersRound className="h-4 w-4 text-muted"/> Equipe e contatos</span>
+              <span className="flex items-center gap-2"><UsersRound className="h-4 w-4 text-muted"/> Contatos e participantes do cliente</span>
               <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180"/>
             </summary>
             <div className="mt-2 space-y-3">
