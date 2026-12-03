@@ -1,7 +1,8 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { ChevronLeft, ChevronRight, Columns3, X, ExternalLink } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
+import { DetailOverlay } from '@/components/DetailOverlay';
 import { taskCode } from '@/lib/projects/task-label';
 import { moveTask } from './actions';
 import { AREAS } from '@/lib/projects/board';
@@ -14,29 +15,11 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [openTask, setOpenTask] = useState<KTask | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const openerRef = useRef<HTMLButtonElement | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!openTask) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { setOpenTask(null); return; }
-      if (event.key !== 'Tab') return;
-      const dialog=dialogRef.current;
-      if(!dialog)return;
-      const focusable=Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],iframe,[tabindex]:not([tabindex="-1"])')).filter(el=>el.getClientRects().length>0);
-      if(!focusable.length)return;
-      const first=focusable[0],last=focusable[focusable.length-1];
-      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
-      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
-    };
-    window.addEventListener('keydown', key);
-    closeRef.current?.focus();
-    return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', key); openerRef.current?.focus(); router.refresh(); };
-  }, [Boolean(openTask), router]);
-  const openDetails = (task: KTask, element: HTMLButtonElement) => { openerRef.current = element; setOpenTask(task); };
+  const closeDetails = () => {
+    setOpenTask(null);
+    router.refresh();
+  };
+  const openDetails = (task: KTask) => { setOpenTask(task); };
   // Navegação contextual entre cards sem fechar o Kanban.
   const currentIndex = openTask ? tasks.findIndex(task => task.id === openTask.id) : -1;
   const previousTask = currentIndex > 0 ? tasks[currentIndex - 1] : null;
@@ -112,7 +95,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
               <div className="max-h-[min(67vh,680px)] min-h-[90px] space-y-2.5 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]">
                 {items.map((t) => (
                   <article key={t.id} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="cursor-grab rounded-xl border border-line bg-surface p-3.5 transition-shadow hover:shadow-sm active:cursor-grabbing">
-                    <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} /><button type="button" onClick={(event) => openDetails(t, event.currentTarget)} aria-haspopup="dialog" className="text-left text-sm font-medium hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">{taskCode(t.task_number)&&<span className="mr-1.5 font-mono text-[11px] text-muted">{taskCode(t.task_number)}</span>}{t.title}</button></div>
+                    <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} /><button type="button" onClick={() => openDetails(t)} aria-haspopup="dialog" className="text-left text-sm font-medium hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">{taskCode(t.task_number)&&<span className="mr-1.5 font-mono text-[11px] text-muted">{taskCode(t.task_number)}</span>}{t.title}</button></div>
                     <div className="mt-1 text-xs text-muted">{t.client}{t.project ? ` · ${t.project}` : ''}</div>
                     <div className="mt-2 flex items-center justify-between gap-2 text-xs">
                       <span className={t.late ? 'font-medium text-danger' : 'text-muted'}>{t.due_on ? t.due_on.split('-').reverse().slice(0, 2).join('/') : 'Sem prazo'}{t.late ? ' · atrasada' : ''}</span>
@@ -137,22 +120,18 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
             </section>);
         })}
       </div>
-      {openTask && <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-5" role="dialog" aria-modal="true" aria-label={'Tarefa: '+openTask.title}>
-        <button type="button" tabIndex={-1} aria-label="Fechar detalhes" onClick={()=>setOpenTask(null)} className="absolute inset-0 cursor-default bg-black/70 backdrop-blur-[5px]"/>
-        <div ref={dialogRef} className="relative flex h-[100dvh] w-full max-w-[1200px] flex-col overflow-hidden border border-line bg-bg shadow-2xl sm:h-[94dvh] sm:rounded-2xl" overflow-hidden rounded-2xl border border-line bg-bg shadow-2xl">
-          <header className="flex min-h-14 items-center justify-between gap-3 border-b border-line bg-surface px-4">
-            <div className="min-w-0"><span className="mr-2 font-mono text-xs text-muted">{taskCode(openTask.task_number)}</span><span className="truncate text-sm font-semibold">{openTask.title}</span></div>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="hidden text-[11px] tabular-nums text-muted sm:inline" aria-live="polite">{currentIndex+1} de {tasks.length}</span>
-              <button type="button" disabled={!previousTask} onClick={()=>previousTask&&setOpenTask(previousTask)} aria-label="Tarefa anterior" title="Tarefa anterior" className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-35"><ChevronLeft className="h-4 w-4"/></button>
-              <button type="button" disabled={!nextTask} onClick={()=>nextTask&&setOpenTask(nextTask)} aria-label="Próxima tarefa" title="Próxima tarefa" className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-35"><ChevronRight className="h-4 w-4"/></button>
-              <a href={'/projetos/tarefas/'+openTask.id} target="_blank" rel="noopener noreferrer" title="Abrir tarefa em nova guia" aria-label="Abrir em nova guia" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-subtle"><ExternalLink className="h-4 w-4"/></a>
-              <button ref={closeRef} type="button" onClick={()=>setOpenTask(null)} aria-label="Fechar tarefa" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime"><X className="h-5 w-5"/></button>
-            </div>
-          </header>
-          <iframe key={openTask.id} title={'Detalhes de '+openTask.title} src={'/projetos/tarefas/'+openTask.id+'?taskOverlay=1'} className="min-h-0 w-full flex-1 border-0 bg-bg" />
-        </div>
-      </div>}
+      {openTask && <DetailOverlay
+        title={openTask.title}
+        eyebrow={taskCode(openTask.task_number) || 'Tarefa'}
+        subtitle={[openTask.client,openTask.project].filter(Boolean).join(' · ')}
+        fullHref={'/projetos/tarefas/'+openTask.id}
+        onClose={closeDetails}
+        previousAction={previousTask ? () => setOpenTask(previousTask) : undefined}
+        nextAction={nextTask ? () => setOpenTask(nextTask) : undefined}>
+        <iframe key={openTask.id} title={'Detalhes de '+openTask.title}
+          src={'/projetos/tarefas/'+openTask.id+'?taskOverlay=1'}
+          className="h-[calc(94dvh-130px)] min-h-[480px] w-full border-0 bg-bg sm:h-[calc(94dvh-150px)]" />
+      </DetailOverlay>}
     </div>
   );
 }
