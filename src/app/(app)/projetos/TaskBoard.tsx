@@ -6,7 +6,7 @@ import { taskCode } from '@/lib/projects/task-label';
 import { moveTask } from './actions';
 import { AREAS } from '@/lib/projects/board';
 
-export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number }
+export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number; checklistTotal:number; checklistDone:number }
 const COLS = [['solicitada', 'Solicitadas'], ['aguardando_cliente', 'Aguardando cliente'], ['a_fazer', 'A fazer'], ['em_andamento', 'Em andamento'], ['produzido', 'Produzido'], ['enviado', 'Enviado ao cliente'], ['ajustes', 'Ajustes'], ['aprovado', 'Aprovado'], ['entregue', 'Entregue']] as const;
 const PRI: Record<string, string> = { urgente: 'bg-danger', alta: 'bg-amber-500', media: 'bg-blue-500', baixa: 'bg-muted' };
 
@@ -16,11 +16,22 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
   const [openTask, setOpenTask] = useState<KTask | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!openTask) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenTask(null); };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setOpenTask(null); return; }
+      if (event.key !== 'Tab') return;
+      const dialog=dialogRef.current;
+      if(!dialog)return;
+      const focusable=Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],iframe,[tabindex]:not([tabindex="-1"])')).filter(el=>el.getClientRects().length>0);
+      if(!focusable.length)return;
+      const first=focusable[0],last=focusable[focusable.length-1];
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    };
     window.addEventListener('keydown', key);
     closeRef.current?.focus();
     return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', key); openerRef.current?.focus(); router.refresh(); };
@@ -99,7 +110,18 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
                   <article key={t.id} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="cursor-grab rounded-xl border border-line bg-surface p-3.5 transition-shadow hover:shadow-sm active:cursor-grabbing">
                     <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} /><button type="button" onClick={(event) => openDetails(t, event.currentTarget)} aria-haspopup="dialog" className="text-left text-sm font-medium hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">{taskCode(t.task_number)&&<span className="mr-1.5 font-mono text-[11px] text-muted">{taskCode(t.task_number)}</span>}{t.title}</button></div>
                     <div className="mt-1 text-xs text-muted">{t.client}{t.project ? ` · ${t.project}` : ''}</div>
-                    <div className="mt-2 flex items-center justify-between text-xs"><span className={t.late ? 'font-medium text-danger' : 'text-muted'}>{t.due_on ? t.due_on.split('-').reverse().slice(0, 2).join('/') : 'Sem prazo'}{t.late ? ' · atrasada' : ''}</span><span className="text-muted">{[...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].map((n) => n.split(' ')[0]).join(', ') || 'Sem resp.'}</span></div>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+                      <span className={t.late ? 'font-medium text-danger' : 'text-muted'}>{t.due_on ? t.due_on.split('-').reverse().slice(0, 2).join('/') : 'Sem prazo'}{t.late ? ' · atrasada' : ''}</span>
+                      <div className="flex shrink-0 -space-x-1.5" aria-label={'Responsáveis: '+([...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].join(', ')||'Não atribuída')}>
+                        {[...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].slice(0,3).map((name,i)=><span key={name} title={name} className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-subtle text-[10px] font-bold text-fg">{name.trim().split(/\\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span>)}
+                        {([t.assignee,...t.assignees].filter(Boolean).length>3)&&<span title="Outros responsáveis" className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-lime/20 text-[10px] font-bold">+{[...new Set([...(t.assignee?[t.assignee]:[]),...t.assignees])].length-3}</span>}
+                        {!t.assignee&&!t.assignees.length&&<span className="text-[10px] text-muted">Sem resp.</span>}
+                      </div>
+                    </div>
+                    {t.checklistTotal>0&&<div className="mt-2.5" aria-label={t.checklistDone+' de '+t.checklistTotal+' etapas concluídas'}>
+                      <div className="mb-1 flex justify-between text-[10px] text-muted"><span>Etapas</span><span className="tabular-nums">{t.checklistDone}/{t.checklistTotal}</span></div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-subtle"><div className="h-full rounded-full bg-lime transition-[width]" style={{width:(t.checklistDone/t.checklistTotal*100)+'%'}} /></div>
+                    </div>}
                     {(t.area || t.origin === 'cliente') && <div className="mt-2 flex flex-wrap gap-1">{t.area && <span className="badge">{AREAS[t.area]}</span>}{t.origin === 'cliente' && <span className="badge bg-lime/40">Pedido do cliente</span>}</div>}
                     {t.contacts.length > 0 && <div className="mt-2 text-xs text-muted" title="Contatos do cliente">Cliente: {t.contacts.map((c) => c.name.split(' ')[0]).join(', ')}</div>}
                     {t.out_of_scope && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Fora do escopo contratado</div>}
@@ -113,7 +135,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
       </div>
       {openTask && <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-5" role="dialog" aria-modal="true" aria-label={'Tarefa: '+openTask.title}>
         <button type="button" tabIndex={-1} aria-label="Fechar detalhes" onClick={()=>setOpenTask(null)} className="absolute inset-0 cursor-default bg-black/70 backdrop-blur-[5px]"/>
-        <div className="relative flex h-[min(94dvh,1000px)] w-full max-w-[1120px] flex-col overflow-hidden rounded-2xl border border-line bg-bg shadow-2xl">
+        <div ref={dialogRef} className="relative flex h-[min(94dvh,1000px)] w-full max-w-[1120px] flex-col overflow-hidden rounded-2xl border border-line bg-bg shadow-2xl">
           <header className="flex min-h-14 items-center justify-between gap-3 border-b border-line bg-surface px-4">
             <div className="min-w-0"><span className="mr-2 font-mono text-xs text-muted">{taskCode(openTask.task_number)}</span><span className="truncate text-sm font-semibold">{openTask.title}</span></div>
             <div className="flex shrink-0 items-center gap-2">
