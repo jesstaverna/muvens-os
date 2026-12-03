@@ -113,7 +113,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
                     <div className="mt-2 flex items-center justify-between gap-2 text-xs">
                       <span className={t.late ? 'font-medium text-danger' : 'text-muted'}>{t.due_on ? t.due_on.split('-').reverse().slice(0, 2).join('/') : 'Sem prazo'}{t.late ? ' · atrasada' : ''}</span>
                       <div className="flex shrink-0 -space-x-1.5" aria-label={'Responsáveis: '+([...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].join(', ')||'Não atribuída')}>
-                        {[...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].slice(0,3).map((name,i)=><span key={name} title={name} className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-subtle text-[10px] font-bold text-fg">{name.trim().split(/\\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span>)}
+                        {[...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].slice(0,3).map((name,i)=><span key={name} title={name} className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-subtle text-[10px] font-bold text-fg">{name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span>)}
                         {([t.assignee,...t.assignees].filter(Boolean).length>3)&&<span title="Outros responsáveis" className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-lime/20 text-[10px] font-bold">+{[...new Set([...(t.assignee?[t.assignee]:[]),...t.assignees])].length-3}</span>}
                         {!t.assignee&&!t.assignees.length&&<span className="text-[10px] text-muted">Sem resp.</span>}
                       </div>
