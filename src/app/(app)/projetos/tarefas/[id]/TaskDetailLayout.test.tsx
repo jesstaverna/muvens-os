@@ -2,25 +2,31 @@ import {describe,expect,it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {TaskDetailLayout} from './TaskDetailLayout';
 
-describe('Detalhe da tarefa — nova navegação',()=>{
-  it('apresenta as três abas e preserva as ações na lateral',()=>{
+describe('Detalhe da tarefa — estrutura de sete abas',()=>{
+  it('segue a organização da referência com todas as seções e coluna lateral',()=>{
     const html=renderToStaticMarkup(
       <TaskDetailLayout taskId="task-123"
         description={<p>Briefing interno</p>}
-        steps={<p>Checklist da tarefa</p>}
         comments={<p>Conversa da equipe</p>}
-        sidebar={<button type="button">Mover etapa</button>}
-        commentCount={3} stepCount={5} doneCount={2}/>
+        checklist={<p>Etapas da produção</p>}
+        hours={<p>Tempo registrado</p>}
+        files={<p>Arquivos finais</p>}
+        history={<p>Histórico de eventos</p>}
+        approval={<p>Fluxo de aprovação</p>}
+        sidebar={<button type="button">Editar atribuições</button>}
+        commentCount={3} stepCount={5} doneCount={2} fileCount={4} historyCount={6}/>
     );
-    expect(html.match(/role="tab"/g)).toHaveLength(3);
-    expect(html.match(/role="tabpanel"/g)).toHaveLength(3);
-    expect(html).toContain('Descrição');
-    expect(html).toContain('Etapas');
-    expect(html).toContain('Comentários');
+    expect(html.match(/role="tab"/g)).toHaveLength(7);
+    expect(html.match(/role="tabpanel"/g)).toHaveLength(7);
+    for(const label of ['Descrição','Comentários','Checklist','Horas','Arquivos','Histórico','Aprovação']){
+      expect(html).toContain(label);
+    }
     expect(html).toContain('2/5');
-    expect(html).toContain('Mover etapa');
+    expect(html).toContain('Editar atribuições');
     expect(html).toContain('Briefing interno');
     expect(html).toContain('Conversa da equipe');
+    expect(html).toContain('Fluxo de aprovação');
     expect(html).toContain('aria-selected="true"');
+    expect(html).toContain('sticky top-0');
   });
 });
