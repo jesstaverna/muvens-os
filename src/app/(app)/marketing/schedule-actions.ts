@@ -40,7 +40,11 @@ export async function preparePublication(id:string,fd:FormData) {
 export async function cancelPrepared(id:string) {
   const {profile}=await requireModule('marketing');
   if(profile.role!=='admin'||!z.string().uuid().safeParse(id).success) flash(back,'err','Registro inválido.');
-  const {data,error}=await createAdminClient().from('editorial_publish_queue').update({state:'cancelled',updated_at:new Date().toISOString()}).eq('id',id).eq('brand','muvens').eq('state','prepared').select('id').maybeSingle();
-  if(error||!data) flash(back,'err','Não foi possível cancelar.');
+  const {data,error}=await createAdminClient().from('editorial_publish_queue').update({state:'cancelled',updated_at:new Date().toISOString()}).eq('id',id).eq('brand','muvens').eq('platform','instagram').eq('state','prepared')
+    .is('armed_at',null).is('claimed_at',null)
+    .is('container_id',null).is('published_media_id',null)
+    .eq('child_container_ids','{}')
+    .select('id').maybeSingle();
+  if(error||!data) flash(back,'err','Este registro já foi autorizado ou processado, ou a fila foi alterada. Atualize antes de cancelar.');
   revalidatePath('/marketing');flash(back,'ok','Preparação cancelada.');
 }

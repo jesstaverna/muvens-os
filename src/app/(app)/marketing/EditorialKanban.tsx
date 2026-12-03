@@ -3,17 +3,20 @@
 import {useEffect,useRef,useState} from 'react';
 import type {DragEvent,MouseEvent} from 'react';
 import {useRouter} from 'next/navigation';
-import {CalendarDays,ChevronLeft,ChevronRight,Clapperboard,Columns3,Copy,GripVertical,Image as ImageIcon,MoveRight,Pause,Search} from 'lucide-react';
+import Link from 'next/link';
+import {editorialScheduleHref} from '@/lib/editorial-navigation';
+import {CalendarClock,CalendarDays,ChevronLeft,ChevronRight,Clapperboard,Columns3,Copy,GripVertical,Image as ImageIcon,MoveRight,Pause,Search,UserRound} from 'lucide-react';
 import {EDITORIAL_STATES,editorialStatus} from '@/lib/editorial';
 import {EditorialProgress} from './EditorialBriefingTabs';
 import {moveEditorialCard} from './editorial-actions';
 import {EditorialDetailModal} from './EditorialDetailModal';
 import type {ProductionData} from './EditorialProductionLink';
+import type {EditorialStaffMember} from './EditorialOwnerPicker';
 
 export type EditorialBoardCard={
   id:string;title:string;channel:string|null;format:string|null;status:string;
   planned_on:string|null;description:string|null;cta:string|null;destination_url:string|null;
-  task_id:string|null;
+  task_id:string|null;editorial_owner_id:string|null;
 };
 const COLORS:Record<string,string>={
   ideia:'#93999D',planejado:'#5F93DE',em_producao:'#DDA345',
@@ -32,13 +35,14 @@ function detailsUrl(brand:string,month:string,id:string,format?:string){
   return '/marketing?'+params+'#editorial-detail';
 }
 
-export function EditorialKanban({initialCards,brand,month,format,canEdit,production}:{
+export function EditorialKanban({initialCards,brand,month,format,canEdit,production,people,assignmentReady}:{
   initialCards:EditorialBoardCard[];brand:string;month:string;format?:string;canEdit:boolean;
-  production:ProductionData|null;
+  production:ProductionData|null;people:EditorialStaffMember[];assignmentReady:boolean;
 }){
   const router=useRouter();
   const [cards,setCards]=useState(initialCards);
   const [search,setSearch]=useState('');
+  const [ownerFilter,setOwnerFilter]=useState('all');
   const [showPaused,setShowPaused]=useState(false);
   const [dragging,setDragging]=useState<string|null>(null);
   const [dropStage,setDropStage]=useState<string|null>(null);
@@ -60,8 +64,13 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit,product
     ...EDITORIAL_STATES.filter(s=>s.value==='entregue')
   ];
   const query=search.trim().toLocaleLowerCase('pt-BR');
-  const visible=cards.filter(x=>!query||[x.title,x.channel,x.format,formatDate(x.planned_on)]
-    .some(value=>value?.toLocaleLowerCase('pt-BR').includes(query)));
+  const visible=cards.filter(x=>{
+    const matchesSearch=!query||[x.title,x.channel,x.format,formatDate(x.planned_on)]
+      .some(value=>value?.toLocaleLowerCase('pt-BR').includes(query));
+    const matchesOwner=ownerFilter==='all'||(ownerFilter==='unassigned'
+      ?!x.editorial_owner_id:x.editorial_owner_id===ownerFilter);
+    return matchesSearch&&matchesOwner;
+  });
   const selected=cards.find(x=>x.id===selectedId);
 
   function updateArrows(){
@@ -176,7 +185,15 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit,product
           (showPaused?'border-fg/40 bg-subtle':'border-line')}>
         <Pause className="h-3.5 w-3.5"/> {showPaused?'Ocultar pausados':'Pausados'} ({pausedCount})
       </button>
-      {search&&<button type="button" className="text-xs text-muted underline" onClick={()=>setSearch('')}>Limpar</button>}
+      {assignmentReady&&<select aria-label="Filtrar por responsável editorial"
+        value={ownerFilter} onChange={e=>setOwnerFilter(e.target.value)}
+        className="input !w-auto !min-w-[180px] !py-2 !text-xs">
+        <option value="all">Todos os responsáveis</option>
+        <option value="unassigned">Sem responsável</option>
+        {people.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+      </select>}
+      {(search||ownerFilter!=='all')&&<button type="button" className="text-xs text-muted underline"
+        onClick={()=>{setSearch('');setOwnerFilter('all');}}>Limpar filtros</button>}
     </div>
 
     <div ref={board} onScroll={updateArrows} aria-label="Colunas do quadro"
@@ -217,8 +234,24 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit,product
                     <FormatIcon format={c.format}/>{c.format||'Post'}</span>
                   <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3"/>{formatDate(c.planned_on)}</span>
                 </div>
-                {c.task_id&&<span className="mt-2 inline-flex items-center gap-1 rounded-full border border-lime/30 bg-lime/10 px-2 py-1 text-[10px] text-fg">Tarefa vinculada</span>}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className={'inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border px-2 py-1 text-[10px] '+
+                    (c.editorial_owner_id?'border-lime/30 bg-lime/10 text-fg':'border-line bg-subtle text-muted')}
+                    title="Responsável editorial">
+                    <UserRound className="h-3 w-3 shrink-0" aria-hidden/>
+                    <span className="truncate">{c.editorial_owner_id
+                      ?people.find(person=>person.id===c.editorial_owner_id)?.name??'Integrante indisponível'
+                      :'Sem responsável'}</span>
+                  </span>
+                  {c.task_id&&<span className="inline-flex items-center gap-1 rounded-full border border-lime/30 bg-lime/10 px-2 py-1 text-[10px] text-fg">Tarefa vinculada</span>}
+                </div>
                 <EditorialProgress description={c.description}/>
+                {c.status==='aprovado'&&c.channel?.toLowerCase()==='instagram'&&
+                  <Link href={editorialScheduleHref(c.id)}
+                    onDragStart={event=>event.stopPropagation()}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-lime/30 bg-lime/10 px-2 py-1.5 text-[11px] font-semibold text-fg hover:bg-lime/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
+                    <CalendarClock className="h-3.5 w-3.5" aria-hidden/> Ver agendamento
+                  </Link>}
                 {canEdit&&isStage(c.status)&&<details className="mt-3 border-t border-line pt-2">
                   <summary className="flex cursor-pointer list-none items-center gap-1 text-[11px] text-muted hover:text-fg">
                     <MoveRight className="h-3.5 w-3.5"/> Mover para...
@@ -247,6 +280,8 @@ export function EditorialKanban({initialCards,brand,month,format,canEdit,product
       key={selected.id}
       card={selected}
       production={production}
+      people={people}
+      assignmentReady={assignmentReady}
       canEdit={canEdit}
       saving={!!saving}
       onMove={(id,to)=>void move(id,to)}
