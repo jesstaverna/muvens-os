@@ -11,7 +11,19 @@ const securityHeaders = [
 const config: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/(.*)', headers: securityHeaders }];
+    return [
+      { source: '/(.*)', headers: securityHeaders },
+      // Permite SOMENTE que fichas de tarefas sejam exibidas no painel
+      // do próprio Muvens OS. O cabeçalho específico sobrepõe DENY;
+      // páginas de outros módulos seguem protegidas contra iframe.
+      {
+        source: '/projetos/tarefas/:id',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        ],
+      },
+    ];
   },
 };
 
