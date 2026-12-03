@@ -61,7 +61,7 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
           </div>
           <div id="prospect-qualification" className="scroll-mt-4">
             {p.source !== 'inbound'
-              ?<QualificationCard supabase={supabase} id={id} locked={['descartado','convertido'].includes(p.status)}/>
+              ?<QualificationCard supabase={supabase} id={id} locked={['descartado','convertido'].includes(p.status)} embedded={embedded}/>
               :<div className="card text-sm text-muted">Este contato é inbound. A qualificação de prospecção direta não se aplica.</div>}
           </div>
 
