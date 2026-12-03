@@ -7,7 +7,7 @@ import { taskCode } from '@/lib/projects/task-label';
 import { moveTask } from './actions';
 import { AREAS } from '@/lib/projects/board';
 
-export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number; checklistTotal:number; checklistDone:number }
+export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number; checklistTotal:number; checklistDone:number; tags?:{id:string;name:string;color:string}[] }
 const COLS = [['solicitada', 'Solicitadas'], ['aguardando_cliente', 'Aguardando cliente'], ['a_fazer', 'A fazer'], ['em_andamento', 'Em andamento'], ['produzido', 'Produzido'], ['enviado', 'Enviado ao cliente'], ['ajustes', 'Ajustes'], ['aprovado', 'Aprovado'], ['entregue', 'Entregue']] as const;
 const PRI: Record<string, string> = { urgente: 'bg-danger', alta: 'bg-amber-500', media: 'bg-blue-500', baixa: 'bg-muted' };
 
@@ -17,13 +17,18 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
+  const [tagFilter,setTagFilter]=useState('');
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const scrollArea = useRef<HTMLDivElement>(null);
 
+  const allTags=new Map<string,{id:string;name:string;color:string}>();
+  for(const task of tasks)for(const tag of task.tags??[])allTags.set(tag.id,tag);
+  const tagOptions=[...allTags.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  const shownTasks=tagFilter?tasks.filter(task=>(task.tags??[]).some(tag=>tag.id===tagFilter)):tasks;
   // Oculta etapas vazias sem retirar do fluxo: o seletor de cada card oferece todas.
   const visibleColumns = COLS.filter(([key])=>
-    showEmpty || tasks.some(task=>task.status===key) || key==='a_fazer' || key==='em_andamento'
+    showEmpty || shownTasks.some(task=>task.status===key) || key==='a_fazer' || key==='em_andamento'
   );
   function syncScroll(){
     const el=scrollArea.current;
@@ -52,9 +57,17 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-xs text-muted">
           <Columns3 className="h-4 w-4" aria-hidden/>
-          {visibleColumns.length} etapas visíveis · {tasks.length} tarefas
+          {visibleColumns.length} etapas visíveis · {shownTasks.length} de {tasks.length} tarefas
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {tagOptions.length>0&&<label className="flex items-center gap-2 text-[11px] text-muted">
+            <span>Tag</span>
+            <select aria-label="Filtrar tarefas por tag" value={tagFilter} onChange={e=>setTagFilter(e.target.value)}
+              className="rounded-lg border border-line bg-surface px-2 py-2 text-xs text-fg">
+              <option value="">Todas as tags</option>
+              {tagOptions.map(tag=><option key={tag.id} value={tag.id}>{tag.name}</option>)}
+            </select>
+          </label>}
           <button type="button" onClick={()=>setShowEmpty(value=>!value)}
             aria-pressed={showEmpty} className="rounded-lg border border-line px-3 py-2 text-[11px] font-semibold text-muted hover:bg-subtle hover:text-fg">
             {showEmpty?'Ocultar etapas vazias':'Mostrar todas as etapas'}
@@ -76,7 +89,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
         className={`flex gap-3 overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:thin] ${pending ? 'opacity-70' : ''}`}>
 
         {visibleColumns.map(([key, label]) => {
-          const items = tasks.filter((t) => t.status === key);
+          const items = shownTasks.filter((t) => t.status === key);
           return (
             <section key={key} aria-label={label} onDragOver={(e) => { e.preventDefault(); setOver(key); }} onDragLeave={() => setOver(null)}
               onDrop={(e) => { e.preventDefault(); setOver(null); move(e.dataTransfer.getData('text/plain'), key); }}
@@ -103,6 +116,15 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
                     {t.checklistTotal>0&&<div className="mt-2.5" aria-label={t.checklistDone+' de '+t.checklistTotal+' etapas concluídas'}>
                       <div className="mb-1 flex justify-between text-[10px] text-muted"><span>Etapas</span><span className="tabular-nums">{t.checklistDone}/{t.checklistTotal}</span></div>
                       <div className="h-1.5 overflow-hidden rounded-full bg-subtle"><div className="h-full rounded-full bg-lime transition-[width]" style={{width:(t.checklistDone/t.checklistTotal*100)+'%'}} /></div>
+                    </div>}
+                    {!!t.tags?.length&&<div className="mt-2 flex flex-wrap gap-1" aria-label="Tags da tarefa">
+                      {t.tags.slice(0,3).map(tag=><span key={tag.id}
+                        className="inline-flex items-center gap-1 rounded-md border px-1.5 py-1 text-[10px] font-semibold"
+                        style={{borderColor:tag.color+'66',backgroundColor:tag.color+'22'}}>
+                        <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{backgroundColor:tag.color}}/>
+                        {tag.name}
+                      </span>)}
+                      {t.tags.length>3&&<span className="rounded-md bg-subtle px-1.5 py-1 text-[10px] text-muted">+{t.tags.length-3}</span>}
                     </div>}
                     {(t.area || t.origin === 'cliente') && <div className="mt-2 flex flex-wrap gap-1">{t.area && <span className="badge">{AREAS[t.area]}</span>}{t.origin === 'cliente' && <span className="badge bg-lime/40">Pedido do cliente</span>}</div>}
                     {t.contacts.length > 0 && <div className="mt-2 text-xs text-muted" title="Contatos do cliente">Cliente: {t.contacts.map((c) => c.name.split(' ')[0]).join(', ')}</div>}
