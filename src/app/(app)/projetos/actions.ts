@@ -62,17 +62,36 @@ export async function createTask(fd: FormData) {
   flash(`/projetos/tarefas/${data!.id}`, data!.out_of_scope ? 'err' : 'ok', data!.out_of_scope ? 'Tarefa criada, mas EXCEDE a quantidade contratada: marcada como fora do escopo (orçar à parte).' : 'Tarefa criada.');
 }
 
-export async function updateTask(id: string, fd: FormData) {
-  const { supabase, profile } = await requireModule('projetos');
-  const back = `/projetos/tarefas/${id}`;
-  const r = taskSchema.safeParse(Object.fromEntries(fd));
-  if (!r.success) flash(back, 'err', r.error.issues[0].message);
-  const who = resolveAssignees(fd);
-  const { error } = await supabase.from('tasks').update({ ...r.data, assignee_id: who.principal, internal: fd.get('internal') === 'on', briefing_public: String(fd.get('briefing_public') ?? '').trim() || null, out_of_scope: fd.get('out_of_scope') === 'on', out_of_scope_note: String(fd.get('out_of_scope_note') ?? '').trim() || null }).eq('id', id);
-  if (error) dbErr(back, error);
-  await syncOtherAssignees(supabase, id, who.others, profile.id);
-  revalidatePath(back);
-  flash(back, 'ok', 'Tarefa atualizada.');
+export type InlineTaskResult={ok:boolean;message:string};
+const success=(message:string):InlineTaskResult=>({ok:true,message});
+const failure=(message:string):InlineTaskResult=>({ok:false,message});
+
+/** Validação e persistência compartilhadas pela página tradicional e pelo modal. */
+async function persistTaskEdit(id:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  const r=taskSchema.safeParse(Object.fromEntries(fd));
+  if(!r.success)return failure(r.error.issues[0].message);
+  const who=resolveAssignees(fd);
+  const {error}=await supabase.from('tasks').update({
+    ...r.data,
+    assignee_id:who.principal,
+    internal:fd.get('internal')==='on',
+    briefing_public:String(fd.get('briefing_public')??'').trim()||null,
+    out_of_scope:fd.get('out_of_scope')==='on',
+    out_of_scope_note:String(fd.get('out_of_scope_note')??'').trim()||null
+  }).eq('id',id);
+  if(error)return failure(error.code==='42501'?'Sem permissão para editar.':'Não foi possível atualizar a tarefa.');
+  await syncOtherAssignees(supabase,id,who.others,profile.id);
+  revalidatePath('/projetos');
+  revalidatePath('/projetos/tarefas/'+id);
+  return success('Tarefa atualizada.');
+}
+export async function updateTask(id:string,fd:FormData){
+  const result=await persistTaskEdit(id,fd);
+  flash('/projetos/tarefas/'+id,result.ok?'ok':'err',result.message);
+}
+export async function updateTaskInline(id:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistTaskEdit(id,fd);
 }
 
 /** Kanban: devolve mensagem de erro (ou null). As regras do fluxo de aprovação vêm do banco. */
@@ -84,25 +103,42 @@ export async function moveTask(id: string, status: string): Promise<string | nul
   return null;
 }
 
-export async function setTaskStatus(id: string, status: string, fd: FormData) {
-  const { supabase, profile } = await requireModule('projetos');
-  const back = `/projetos/tarefas/${id}`;
-  const note = String(fd.get('note') ?? '').trim();
-  const { error } = await supabase.from('tasks').update({ status }).eq('id', id);
-  if (error) dbErr(back, error);
-  if (note) await supabase.from('task_comments').insert({ task_id: id, author_id: profile.id, body: note });
-  revalidatePath(back);
-  flash(back, 'ok', 'Status atualizado.');
+async function persistTaskStatus(id:string,status:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  const note=String(fd.get('note')??'').trim();
+  const {error}=await supabase.from('tasks').update({status}).eq('id',id);
+  if(error)return failure(error.code==='42501'?'Sem permissão para alterar a etapa.':'Não foi possível atualizar a etapa.');
+  if(note)await supabase.from('task_comments').insert({task_id:id,author_id:profile.id,body:note});
+  revalidatePath('/projetos');
+  revalidatePath('/projetos/tarefas/'+id);
+  return success('Status atualizado.');
+}
+export async function setTaskStatus(id:string,status:string,fd:FormData){
+  const result=await persistTaskStatus(id,status,fd);
+  flash('/projetos/tarefas/'+id,result.ok?'ok':'err',result.message);
+}
+export async function setTaskStatusInline(id:string,status:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistTaskStatus(id,status,fd);
 }
 
-export async function addChecklistItem(taskId: string, fd: FormData) {
-  const { supabase } = await requireModule('projetos');
-  const text = String(fd.get('text') ?? '').trim();
-  if (!text) flash(`/projetos/tarefas/${taskId}`, 'err', 'Escreva o item.');
-  await supabase.from('task_checklist_items').insert({ task_id: taskId, text, position: Date.now() % 1_000_000_000 });
-  revalidatePath(`/projetos/tarefas/${taskId}`);
-  flash(`/projetos/tarefas/${taskId}`, 'ok', 'Item adicionado.');
+async function persistChecklistAdd(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase}=await requireModule('projetos');
+  const text=String(fd.get('text')??'').trim();
+  if(!text)return failure('Escreva o item.');
+  const {error}=await supabase.from('task_checklist_items')
+    .insert({task_id:taskId,text,position:Date.now()%1_000_000_000});
+  if(error)return failure('Não foi possível adicionar o item.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Item adicionado.');
 }
+export async function addChecklistItem(taskId:string,fd:FormData){
+  const result=await persistChecklistAdd(taskId,fd);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function addChecklistItemInline(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistChecklistAdd(taskId,fd);
+}
+
 export async function toggleChecklistItem(taskId: string, itemId: string, done: boolean) {
   const { supabase } = await requireModule('projetos');
   await supabase.from('task_checklist_items').update({ done }).eq('id', itemId);
@@ -114,27 +150,48 @@ export async function removeChecklistItem(taskId: string, itemId: string) {
   revalidatePath(`/projetos/tarefas/${taskId}`);
 }
 
-export async function addComment(taskId: string, fd: FormData) {
-  const { supabase, profile } = await requireModule('projetos');
-  const body = String(fd.get('body') ?? '').trim();
-  if (!body) flash(`/projetos/tarefas/${taskId}`, 'err', 'Escreva o comentário.');
-  const { error } = await supabase.from('task_comments').insert({ task_id: taskId, author_id: profile.id, body, client_visible: fd.get('client_visible') === 'on' });
-  if (error) dbErr(`/projetos/tarefas/${taskId}`, error);
-  revalidatePath(`/projetos/tarefas/${taskId}`);
-  flash(`/projetos/tarefas/${taskId}`, 'ok', fd.get('client_visible') === 'on' ? 'Mensagem enviada ao cliente (visível no portal).' : 'Comentário interno publicado.');
+async function persistTaskComment(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  const body=String(fd.get('body')??'').trim();
+  if(!body)return failure('Escreva o comentário.');
+  const visible=fd.get('client_visible')==='on';
+  const {error}=await supabase.from('task_comments').insert({
+    task_id:taskId,author_id:profile.id,body,client_visible:visible
+  });
+  if(error)return failure('Não foi possível registrar o comentário.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success(visible?'Mensagem enviada ao cliente (visível no portal).':'Comentário interno publicado.');
+}
+export async function addComment(taskId:string,fd:FormData){
+  const result=await persistTaskComment(taskId,fd);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function addCommentInline(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistTaskComment(taskId,fd);
 }
 
-export async function logTime(taskId: string, fd: FormData) {
-  const { supabase, profile } = await requireModule('projetos');
-  const back = `/projetos/tarefas/${taskId}`;
-  const minutes = parseDuration(String(fd.get('duration') ?? ''));
-  if (!minutes) flash(back, 'err', 'Informe o tempo como 1:30 ou 1,5 (horas), até 24h.');
-  const day = String(fd.get('worked_on') ?? '');
-  const { error } = await supabase.from('time_entries').insert({ task_id: taskId, user_id: profile.id, minutes, worked_on: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined, note: String(fd.get('note') ?? '').trim() || null });
-  if (error) dbErr(back, error);
-  revalidatePath(back);
-  flash(back, 'ok', 'Horas registradas.');
+async function persistTaskTime(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  const minutes=parseDuration(String(fd.get('duration')??''));
+  if(!minutes)return failure('Informe o tempo como 1:30 ou 1,5 (horas), até 24h.');
+  const day=String(fd.get('worked_on')??'');
+  const {error}=await supabase.from('time_entries').insert({
+    task_id:taskId,user_id:profile.id,minutes,
+    worked_on:/^\d{4}-\d{2}-\d{2}$/.test(day)?day:undefined,
+    note:String(fd.get('note')??'').trim()||null
+  });
+  if(error)return failure('Não foi possível registrar as horas.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Horas registradas.');
 }
+export async function logTime(taskId:string,fd:FormData){
+  const result=await persistTaskTime(taskId,fd);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function logTimeInline(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistTaskTime(taskId,fd);
+}
+
 export async function deleteTime(taskId: string, entryId: string) {
   const { supabase } = await requireModule('projetos');
   await supabase.from('time_entries').delete().eq('id', entryId);
