@@ -5,6 +5,8 @@ export const META_GMN_SERVICE = 'Google Meu Negócio';
 export const META_GMN_TAG = 'META ADS – GOOGLE MEU NEGÓCIO';
 export const META_GMN_CHANNEL = 'Formulário instantâneo';
 export const META_GMN_FORM_NAME = 'MUVENS | Diagnóstico Google Meu Negócio | V01';
+/** V01 e revisões (V01.1…): a Meta não permite editar um formulário em uso, então mudanças criam uma cópia com sufixo. */
+const META_GMN_FORM_NAME_RE = /^MUVENS \| Diagnóstico Google Meu Negócio \| V\d+(\.\d+)?$/;
 export const META_GMN_WHATSAPP_OPENING = 'Olá! Acabei de solicitar o diagnóstico gratuito da minha empresa no Google e gostaria de saber como melhorar minha presença digital.';
 
 export interface LeadgenChange { leadgenId: string; pageId: string | null; formId: string | null; createdTime: number | null }
@@ -134,5 +136,5 @@ export async function fetchFormName(formId: string, token: string): Promise<stri
 export function formInScope(formId: string | null, formName: string | null, allowlist = process.env.META_GMN_FORM_IDS ?? ''): boolean {
   const ids = allowlist.split(',').map((s) => s.trim()).filter(Boolean);
   if (ids.length) return !!formId && ids.includes(formId);
-  return formName === META_GMN_FORM_NAME;
+  return !!formName && META_GMN_FORM_NAME_RE.test(formName.trim());
 }

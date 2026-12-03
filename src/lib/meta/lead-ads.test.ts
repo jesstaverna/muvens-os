@@ -47,6 +47,8 @@ describe('Meta Lead Ads → CRM', () => {
   });
   it('só aceita o formulário oficial', () => {
     expect(formInScope('1', META_GMN_FORM_NAME, '')).toBe(true);
+    expect(formInScope('1', 'MUVENS | Diagnóstico Google Meu Negócio | V01.1', '')).toBe(true);
+    expect(formInScope('1', 'MUVENS | Diagnóstico Google Meu Negócio | V01 copy', '')).toBe(false);
     expect(formInScope('1', 'Outro formulário', '')).toBe(false);
     expect(formInScope('7', null, '7, 8')).toBe(true);
     expect(formInScope('9', META_GMN_FORM_NAME, '7,8')).toBe(false);
