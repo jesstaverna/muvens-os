@@ -5,7 +5,8 @@ Aproximar a estrutura da ficha de Tarefas da interface de referência, sem repli
 
 ## Organização do detalhe
 - Faixa de resumo compacta abaixo do cabeçalho: status, data de entrega (atraso destacado), prioridade, quantidade de participantes, progresso e horas registradas.
-- Abas do conteúdo principal: **Descrição**, **Etapas**, **Comentários**. Permanecem as ações de checklist, arquivos, links, histórico e aprovação nas seções existentes; não há duplicação de dados.
+- **Sete abas como na referência:** **Descrição, Comentários, Checklist, Horas, Arquivos, Histórico e Aprovação**. Cada seção reutiliza os dados e formulários da tarefa, sem duplicar gravações nem controles.
+- A aba Comentários abre com o bloco de **Informações fixadas** (briefing e materiais do registro), seguido de atividades reais do sistema e conversa por autor.
 - Comentários em formato de conversa, mensagens da pessoa à direita e das demais à esquerda, com data, horário e distinção entre interno/cliente.
 - Barra lateral visível e responsiva (aproximadamente 300–320px no desktop):
   1. **Atribuições**: responsável principal e demais colaboradores, com nome e identificação. Alteração rápida sem sair da janela.
@@ -13,7 +14,9 @@ Aproximar a estrutura da ficha de Tarefas da interface de referência, sem repli
   3. **Planejamento e progresso**: entrega, prioridade, projeto e percentual do checklist; edição rápida do prazo e prioridade.
   4. **Tags**: etiquetas coloridas reutilizáveis no módulo Tarefas; adicionar existentes, criar nome + cor e remover de uma tarefa, sem apagar da biblioteca.
   5. **Cronômetro**: iniciar, pausar, continuar e registrar horas explicitamente; preserva tempo não registrado na aba do navegador.
-  6. Contatos do cliente e histórico de horas, mantidos.
+  6. **Portal do cliente**: status de visibilidade e ação explícita com confirmação, autorizada somente para administração/comercial.
+  7. **Resumo operacional** calculado do progresso e prazo, sem inventar informações ou apresentar IA inexistente.
+  8. Contatos do cliente mantidos; histórico detalhado de horas acessível na aba Horas.
 - Tags aparecem também nos cards do Kanban e na lista, sem interferir no arrastar e soltar.
 
 ## Atribuições
@@ -37,6 +40,8 @@ A migração `20261203183000_task_tags.sql` cria **workspace_tags** (catálogo r
 - [ ] Criar tag, adicionar existente, remover da tarefa e conferir o badge nos cards Kanban/lista.
 - [ ] Usar cronômetro, pausar, registrar em uma **tarefa de teste** e verificar apontamento de horas.
 - [ ] Testar tarefa sem responsáveis, sem checklist e sem tags.
+- [ ] Testar a navegação nas sete abas, informações fixadas, atividades do sistema e aprovação, sem sair da janela.
+- [ ] Confirmar o status no Portal do Cliente; testar a visibilidade apenas em tarefa de homologação com perfil admin/comercial.
 - [ ] Testar com usuário apenas de leitura, com foco de teclado, celular e URL direta.
 - [ ] Testar fluxo de etapas e comentários, sem publicar conteúdo ou enviar mensagem externa.
 - [ ] Confirmação visual em ambiente autenticado antes de fazer merge. Nenhuma PR autoriza deploy de produção sem homologação.
