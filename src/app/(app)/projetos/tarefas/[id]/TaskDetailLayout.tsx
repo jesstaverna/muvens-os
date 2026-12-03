@@ -30,7 +30,8 @@ export function TaskDetailLayout({
   useEffect(()=>{
     const readTab=()=>{
       const fragment=window.location.hash.slice(1);
-      const fromLink=TABS.find(item=>fragment===item.value);
+      const normalized=fragment==='etapas'?'checklist':fragment;
+      const fromLink=TABS.find(item=>normalized===item.value);
       if(fromLink){setTab(fromLink.value);return;}
       try{
         const value=sessionStorage.getItem('muvens-task-active-tab:'+taskId);
