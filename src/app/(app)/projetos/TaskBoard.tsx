@@ -139,7 +139,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
       </div>
       {openTask && <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-5" role="dialog" aria-modal="true" aria-label={'Tarefa: '+openTask.title}>
         <button type="button" tabIndex={-1} aria-label="Fechar detalhes" onClick={()=>setOpenTask(null)} className="absolute inset-0 cursor-default bg-black/70 backdrop-blur-[5px]"/>
-        <div ref={dialogRef} className="relative flex h-[100dvh] w-full max-w-[1200px] flex-col overflow-hidden border border-line bg-bg shadow-2xl sm:h-[94dvh] sm:rounded-2xl" overflow-hidden rounded-2xl border border-line bg-bg shadow-2xl">
+        <div ref={dialogRef} className="relative flex h-[100dvh] w-full max-w-[1200px] flex-col overflow-hidden border border-line bg-bg shadow-2xl sm:h-[94dvh] sm:rounded-2xl">
           <header className="flex min-h-14 items-center justify-between gap-3 border-b border-line bg-surface px-4">
             <div className="min-w-0"><span className="mr-2 font-mono text-xs text-muted">{taskCode(openTask.task_number)}</span><span className="truncate text-sm font-semibold">{openTask.title}</span></div>
             <div className="flex shrink-0 items-center gap-2">
