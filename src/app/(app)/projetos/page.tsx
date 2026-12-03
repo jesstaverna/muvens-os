@@ -64,7 +64,18 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
 
   const { data: waits } = (tasksRaw ?? []).length ? await supabase.from('task_client_wait').select('task_id, client_wait_days').in('task_id', (tasksRaw ?? []).map((t: any) => t.id)) : { data: [] as { task_id: string; client_wait_days: number }[] };
   const waitOf = new Map((waits ?? []).map((w) => [w.task_id, Number(w.client_wait_days)]));
-  const tasks: KTask[] = (tasksRaw ?? []).map((t: any) => ({ client_wait_days: waitOf.get(t.id) ?? 0,
+  // Contagem das etapas por tarefa para oferecer progresso real no Kanban.
+  const checklistIds=(tasksRaw??[]).map((task:any)=>task.id as string);
+  const checklistBatches=Array.from({length:Math.ceil(checklistIds.length/120)},(_,i)=>checklistIds.slice(i*120,(i+1)*120));
+  const checklistRows=await Promise.all(checklistBatches.map(ids=>supabase.from('task_checklist_items').select('task_id,done').in('task_id',ids)));
+  const checklistOf=new Map<string,{total:number;done:number}>();
+  for(const result of checklistRows)for(const item of result.data??[]){
+    const count=checklistOf.get(item.task_id)??{total:0,done:0};
+    count.total+=1;
+    if(item.done)count.done+=1;
+    checklistOf.set(item.task_id,count);
+  }
+  const tasks: KTask[] = (tasksRaw ?? []).map((t: any) => ({ client_wait_days: waitOf.get(t.id) ?? 0, checklistTotal:checklistOf.get(t.id)?.total??0, checklistDone:checklistOf.get(t.id)?.done??0,
     id: t.id, title: t.title, task_number: t.task_number, status: t.status, priority: t.priority, due_on: t.due_on, starts_on: t.starts_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, area: t.area, origin: t.origin, project_id: t.project_id, assignee: (one(t.assignee) ? personName(one(t.assignee)) : null), contacts: (t.tc ?? []).map((x: any) => ({ name: one(x.c)?.name, role: one(x.c)?.role_title ?? null })).filter((c: any) => c.name), assignees: (t.co ?? []).map((c: any) => personName(one(c.who), '')).filter(Boolean),
     client: one(one(t.projects)?.clients)?.name ?? null, project: one(t.projects)?.name ?? null, out_of_scope: t.out_of_scope,
     late: lateness({ status: t.status, due_on: t.due_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, client_wait_days: waitOf.get(t.id) ?? 0 }, today).late,
