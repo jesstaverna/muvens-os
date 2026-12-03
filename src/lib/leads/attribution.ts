@@ -43,6 +43,19 @@ export function persistedAttribution(l: InboundLead) {
       gmn_profile_url: clean(l.extra.gmn_profile_url),
     };
   }
+  if (origin === 'meta_gmn') {
+    const at = clean(l.extra.meta_created_time, 40) ?? new Date().toISOString();
+    return {
+      form_origin: 'meta_gmn', form_name: clean(l.extra.meta_form_name, 200), acquisition_brand_id: MUVENS_BRAND_ID,
+      capture_channel: 'Formulário instantâneo', meta_lead_id: clean(l.extra.meta_lead_id, 64), meta_form_id: clean(l.extra.meta_form_id, 64),
+      campaign_id: clean(l.extra.meta_campaign_id, 64), meta_campaign_name: clean(l.campaign, 200),
+      adset_id: clean(l.extra.meta_adset_id, 64), meta_adset_name: clean(l.extra.meta_adset_name, 200),
+      ad_id: clean(l.extra.meta_ad_id, 64), meta_ad_name: clean(l.ad, 200), meta_platform: clean(l.extra.meta_platform, 40), placement: clean(l.extra.meta_platform, 40),
+      utm_source: 'meta', utm_medium: 'instant_form', utm_campaign: clean(l.campaign, 200), utm_content: clean(l.ad, 200),
+      acquired_at: at, conversion_at: at,
+      segment: clean(l.extra.segmento, 100), cidade_uf: clean(l.extra.cidade_uf, 120), situacao_perfil: clean(l.extra.situacao_perfil, 120),
+    };
+  }
   if (origin !== 'sites' && origin !== 'diagnostico' && origin !== 'other') return {};
   return { form_origin: origin, acquisition_brand_id: MUVENS_BRAND_ID,
     utm_source: clean(l.extra.utm_source), utm_medium: clean(l.extra.utm_medium), utm_campaign: clean(l.campaign),

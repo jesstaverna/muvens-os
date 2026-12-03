@@ -12,7 +12,7 @@ export function commercialPriorities(leads:PriorityLead[],quals:PriorityQualific
   const base={id:l.id,title:l.company?l.name+' · '+l.company:l.name,href:'/crm/'+l.id};
   if(l.next_action_at&&l.next_action&&Date.parse(l.next_action_at)<=now.getTime())items.push({...base,kind:'due',description:l.next_action,at:l.next_action_at});
   else if(q?.fit==='quente'&&typeof q.score==='number'&&q.score>=70&&q.answered_at&&(!contact||Date.parse(contact)<Date.parse(q.answered_at)))items.push({...base,kind:'hot',description:'Questionário respondido · '+q.score+'/100',at:q.answered_at});
-  else if(['sites','diagnostico','gmn'].includes(l.form_origin??'')&&!contact)items.push({...base,kind:'inbound',description:'Novo pedido pelo formulário · aguardando primeiro contato',at:l.created_at});
+  else if(['sites','diagnostico','gmn','meta_gmn'].includes(l.form_origin??'')&&!contact)items.push({...base,kind:'inbound',description:'Novo pedido pelo formulário · aguardando primeiro contato',at:l.created_at});
  }
  const weight={due:0,hot:1,inbound:2};
  return items.sort((a,b)=>weight[a.kind]-weight[b.kind]||a.at.localeCompare(b.at)||a.id.localeCompare(b.id));

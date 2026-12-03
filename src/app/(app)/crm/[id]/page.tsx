@@ -14,6 +14,7 @@ import { SERVICE_LABEL } from '@/lib/proposal-templates';
 import { FormOriginTag, formOrigin, FORM_ORIGIN_LABELS } from '@/components/FormOriginTag';
 import { creativeLabel } from '@/lib/leads/attribution';
 import { LinkButton } from '@/components/LinkButton';
+import { approachMessage, whatsappLink } from '@/lib/meta/lead-ads';
 
 const KIND: Record<string, string> = { nota: 'Nota', ligacao: 'Ligação', whatsapp: 'WhatsApp', email: 'E-mail', reuniao: 'Reunião', sistema: 'Sistema' };
 
@@ -35,12 +36,16 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
   const origin = formOrigin(lead.service_interest, lead.notes, lead.form_origin);
   const gmn = lead.form_origin === 'gmn';
+  const metaGmn = lead.form_origin === 'meta_gmn';
+  const waHref = metaGmn ? whatsappLink(lead.whatsapp ?? lead.phone, approachMessage(lead.name, lead.company)) : null;
+  const metaTracking: [string, string | null | undefined][] = metaGmn ? [['Marca', 'MUVENS'], ['Origem', lead.source], ['Canal', lead.capture_channel], ['ID do lead na Meta', lead.meta_lead_id], ['ID da campanha', lead.campaign_id], ['Campanha', lead.meta_campaign_name], ['ID do conjunto', lead.adset_id], ['Conjunto de anúncios', lead.meta_adset_name], ['ID do anúncio', lead.ad_id], ['Anúncio', lead.meta_ad_name], ['ID do formulário', lead.meta_form_id], ['Formulário', lead.form_name], ['Plataforma', lead.meta_platform], ['Conversão na Meta', lead.conversion_at ? dateTimeBR(lead.conversion_at) : null]] : [];
   const gmnTracking: [string, string | null | undefined][] = gmn ? [["UTM ID", lead.utm_id], ["ID da campanha", lead.campaign_id], ["Grupo de anúncios", lead.adgroup_id], ["ID do anúncio", lead.ad_id], ["ID do conjunto de anúncios", lead.adset_id], ["Posicionamento", lead.placement], ["Correspondência", lead.matchtype], ["Dispositivo", lead.device], ["Rede", lead.network], ["GCLID", lead.gclid], ["GBRAID", lead.gbraid], ["WBRAID", lead.wbraid], ["Referência", lead.referrer_url], ["Consentimento de publicidade", lead.consent_advertising === true ? 'Aceito' : lead.consent_advertising === false ? 'Recusado' : 'Não registrado'], ["Recebimento confirmado no CRM", lead.conversion_at ? dateTimeBR(lead.conversion_at) : null]] : [];
   return (
     <>
       <PageHeader title={lead.name} subtitle={`${lead.company ?? 'Sem empresa'} · etapa: ${st?.name}${lead.lost_reason ? ` · motivo da perda: ${lead.lost_reason}` : ''}`}
         actions={<>
           <FormOriginTag origin={formOrigin(lead.service_interest, lead.notes, lead.form_origin)} />
+          {waHref && <a href={waHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary">Iniciar atendimento no WhatsApp</a>}
           <LinkButton href="/crm" className="btn">← Funil</LinkButton>
           {lead.client_id && <LinkButton href={`/clientes/${lead.client_id}`} className="btn">Ver cliente</LinkButton>}
           <LinkButton href={`/propostas/nova?lead=${lead.id}`} className="btn btn-primary">Criar proposta</LinkButton>
@@ -53,9 +58,10 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <section className="card"><h2 className="mb-3 text-base font-semibold">Origem e rastreamento</h2>
             <p className="mb-4 text-xs text-muted">Dados da primeira captação. Novos contatos ficam registrados no histórico.</p>
             <dl className="space-y-3 text-sm">
-              {([["Canal", lead.source], ["Formulário", origin ? FORM_ORIGIN_LABELS[origin] : null], ["Criativo", creativeLabel(lead.utm_content)], ["UTM source", lead.utm_source], ["UTM medium", lead.utm_medium], ["UTM campaign", lead.utm_campaign], ["UTM content", lead.utm_content], ["UTM term", lead.utm_term], ["Página de origem", lead.landing_page_url], ["FBCLID", lead.fbclid], ["Data da captação", dateTimeBR(lead.acquired_at ?? lead.created_at)], ...gmnTracking] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-all">{value || "—"}</dd></div>)}
+              {([["Canal", lead.source], ["Formulário", origin ? FORM_ORIGIN_LABELS[origin] : null], ["Criativo", creativeLabel(lead.utm_content)], ["UTM source", lead.utm_source], ["UTM medium", lead.utm_medium], ["UTM campaign", lead.utm_campaign], ["UTM content", lead.utm_content], ["UTM term", lead.utm_term], ["Página de origem", lead.landing_page_url], ["FBCLID", lead.fbclid], ["Data da captação", dateTimeBR(lead.acquired_at ?? lead.created_at)], ...gmnTracking, ...metaTracking] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-all">{value || "—"}</dd></div>)}
             </dl></section>
-          {gmn && <section className="card"><h2 className="mb-3 text-base font-semibold">Diagnóstico Google Meu Negócio</h2><dl className="space-y-3 text-sm">{([["Cidade/UF", lead.cidade_uf], ["Situação do perfil", lead.situacao_perfil], ["Link do perfil", lead.gmn_profile_url], ["Objetivo", lead.objetivo]] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-words">{value || '—'}</dd></div>)}</dl></section>}
+          {metaGmn && <section className="card"><h2 className="mb-3 text-base font-semibold">Abordagem pelo WhatsApp</h2><p className="mb-3 text-xs text-muted">Use só se o lead não iniciar a conversa. Nada é enviado automaticamente: confira consentimento e regras do WhatsApp Business antes de enviar.</p><p className="whitespace-pre-wrap rounded-lg border border-line p-3 text-sm">{approachMessage(lead.name, lead.company)}</p><div className="mt-3"><CopyButton text={approachMessage(lead.name, lead.company)} label="Copiar mensagem" /></div></section>}
+          {(gmn || metaGmn) && <section className="card"><h2 className="mb-3 text-base font-semibold">Diagnóstico Google Meu Negócio</h2><dl className="space-y-3 text-sm">{([["Cidade/UF", lead.cidade_uf], ["Situação do perfil", lead.situacao_perfil], ["Link do perfil", lead.gmn_profile_url], ["Objetivo", lead.objetivo]] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-words">{value || '—'}</dd></div>)}</dl></section>}
           {qual && (() => {
             const a = (qual.answers ?? {}) as Record<string, any>; const base = appUrl(); const url = `${base}/qualificar/${qual.token}`;
             const lab = (list: readonly { v: string; l: string }[], v: string) => list.find((x) => x.v === v)?.l ?? '—';

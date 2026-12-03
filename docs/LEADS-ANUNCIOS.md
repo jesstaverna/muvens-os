@@ -30,3 +30,12 @@ Resposta esperada: `{"ok":true,"duplicate":false,"lead_id":"..."}`.
 ## Limites
 - Integração direta com a API do Meta (sem Make/Zapier) não foi construída: exige app no Meta for Developers e revisão de permissões.
 - A pontuação é por regras simples, para triagem.
+
+## 5. Meta Lead Ads direto (Google Meu Negócio, sem Make/Zapier)
+Rota: `GET/POST https://SEU-DOMINIO/api/meta/leadgen` (pública, protegida por assinatura).
+Variáveis na Vercel (Production, só servidor): `META_APP_SECRET` (valida `X-Hub-Signature-256`), `META_LEADGEN_VERIFY_TOKEN` (texto livre usado na verificação do webhook), `META_LEADS_PAGE_ACCESS_TOKEN` (token da Página com `leads_retrieval`), `META_GMN_FORM_IDS` (opcional: IDs do formulário aceitos, separados por vírgula; sem ela só passa o formulário chamado `MUVENS | Diagnóstico Google Meu Negócio | V01`).
+No app da Meta: produto Webhooks → objeto **Page** → campo `leadgen`, URL acima e o mesmo token de verificação; inscreva o app na Página.
+Cada lead vira: marca MUVENS, origem Meta Ads, canal Formulário instantâneo, tag `META ADS – GOOGLE MEU NEGÓCIO`, etapa Novo Lead, e grava em campos próprios `meta_lead_id`, `meta_form_id`, `form_name`, `campaign_id`/`meta_campaign_name`, `adset_id`/`meta_adset_name`, `ad_id`/`meta_ad_name`, `segment`, `cidade_uf`, `situacao_perfil` e `conversion_at`.
+Duplicidade: `meta_lead_events.leadgen_id` e índice único `leads.meta_lead_id`; reenvio do webhook não cria segundo lead. Falha transitória responde 500 para a Meta reenviar; o status fica em `meta_lead_events`.
+No CRM: botão **Iniciar atendimento no WhatsApp** (wa.me) e mensagem de abordagem para copiar. Nada é enviado automaticamente.
+Métricas: Central de Marketing → Anúncios → "Google Meu Negócio · formulário instantâneo" (investimento, CPM, CTR, CPC por anúncio e funil do CRM; o que a Meta não informa aparece como *Indisponível*, diferente de 0). Requer `META_ADS_MUVENS_ACCESS_TOKEN` e `META_ADS_MUVENS_ACCOUNT_ID`.

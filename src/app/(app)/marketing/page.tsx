@@ -12,6 +12,7 @@ import { SchedulingQueue } from './SchedulingQueue';
 import { AutomationWorkspace } from './AutomationWorkspace';
 import { InstagramInbox } from './InstagramInbox';
 import { MetaAdsDashboard } from './MetaAdsDashboard';
+import { MetaGmnPanel } from './MetaGmnPanel';
 import { InstagramAnalytics } from './InstagramAnalytics';
 import { analyticsDays } from '@/lib/instagram/analytics-period';
 
@@ -99,6 +100,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     {section.key === 'automation' && <AutomationWorkspace key={brand} brand={brand}/>}
     {section.key === 'inbox' && <InstagramInbox key={brand} brand={brand} kind={sp.inboxKind} state={sp.inboxState} eventId={sp.inboxEvent}/>}
     {section.key === 'ads' && <MetaAdsDashboard brand={brand} days={days}/>}
+    {section.key === 'ads' && brand === 'muvens' && <MetaGmnPanel supabase={supabase} days={days}/>}
     {!section.ready && <section className="card"><h3 className="font-semibold">Em desenvolvimento</h3><p className="mt-2 text-sm text-muted">{section.description} Esta área ainda não executa ações nem apresenta dados simulados.</p></section>}
   </>;
 }
