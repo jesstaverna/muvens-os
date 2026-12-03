@@ -43,3 +43,24 @@ export async function setIndustrialWeekly(fd:FormData){
  if(error||!data?.length)return flash(path,'err','Prepare as campanhas desta cidade primeiro.');
  revalidatePath(path);revalidatePath('/prospeccao');return flash(path,'ok',enable?'Cidade habilitada na rotação semanal.':'Pesquisa semanal desta cidade pausada.');
 }
+
+import {advanceSequence,readIndustrialSequence} from '@/lib/prospecting/industrial-sequence';
+import {readIndustrialReview,savedIndustrialDrafts} from '@/lib/prospecting/industrial-review';
+import {isSuppressed,type RadarRow,type Suppression} from '@/lib/prospecting/consultative';
+export async function recordIndustrialContact(id:string,fd:FormData){
+ const {supabase,profile}=await requireModule('prospeccao');
+ const back='/prospeccao/'+id;
+ if(!/^[0-9a-f-]{36}$/i.test(id)||!['admin','comercial'].includes(profile.role))return flash(path,'err','Acesso inválido.');
+ const [p,q,b]=await Promise.all([supabase.from('prospects').select('*,prospect_campaigns(name)').eq('id',id).maybeSingle(),supabase.from('prospect_qualifications').select('score_evidence,fit,interest,next_action').eq('prospect_id',id).maybeSingle(),supabase.from('suppression_list').select('email,domain,phone').limit(1000)]);
+ const campaign=Array.isArray(p.data?.prospect_campaigns)?p.data?.prospect_campaigns[0]:p.data?.prospect_campaigns;
+ if(p.error||!p.data||!isIndustrialCampaign(campaign?.name)||q.error||!q.data)return flash(back,'err','Registro industrial indisponível.');
+ const action=String(fd.get('action')??''),channel=String(fd.get('channel')??'');
+ const blocked=!!b.error||(b.data??[]).length>=1000||!!p.data.lead_id||!['novo','analisado','aprovado','contatado'].includes(p.data.status)||isSuppressed(p.data as RadarRow,(b.data??[]) as Suppression[])||q.data.fit==='poor'||['not_now','not_interested','interested'].includes(q.data.interest??'')||q.data.next_action==='none';
+ if(action!=='stop'&&(blocked||!savedIndustrialDrafts(p.data.name,readIndustrialReview(q.data.score_evidence),blocked).length||fd.get('confirmed')!=='on'))return flash(back,'err','Confirme que o contato foi efetivamente realizado em canal permitido e que não houve resposta ou descadastro.');
+ const before=readIndustrialSequence(q.data.score_evidence);
+ const next=advanceSequence(before,action,channel,blocked);if(!next)return flash(back,'err','Etapa indisponível, já registrada ou fora do prazo.');
+ let conflict=false;
+ const saved=await patchQualification(supabase,id,profile.id,{},previous=>{if(JSON.stringify(readIndustrialSequence(previous))!==JSON.stringify(before)){conflict=true;return previous;}return {...previous,industrialSequence:next};});
+ if(!saved||conflict)return flash(back,'err','Registro alterado simultaneamente; recarregue.');
+ revalidatePath(back);revalidatePath(path);return flash(back,'ok',action==='stop'?'Sequência interrompida.':'Contato registrado. Nenhuma mensagem foi enviada pelo sistema.');
+}
