@@ -140,10 +140,10 @@ export function EditorialDetailModal({
     document.addEventListener('keydown',trapFocus);
     return ()=>document.removeEventListener('keydown',trapFocus);
   },[]);
-  return <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#080B08]/65 p-0 backdrop-blur-[3px] sm:p-3 lg:p-6"
+  return <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/75 p-0 backdrop-blur-[6px] sm:p-4"
     onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="editorial-full-title" tabIndex={-1}
-      className="mx-auto flex h-[100dvh] w-full max-w-[1200px] flex-col overflow-hidden border border-line bg-surface shadow-[0_30px_110px_rgba(0,0,0,.35)] outline-none sm:h-[calc(100dvh-1.5rem)] sm:rounded-2xl lg:h-[calc(100dvh-3rem)]">
+      className="mx-auto flex h-[100dvh] w-full max-w-[1080px] flex-col overflow-hidden border border-line bg-surface shadow-[0_30px_110px_rgba(0,0,0,.35)] outline-none sm:h-[min(92dvh,940px)] sm:rounded-2xl">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3 sm:px-7">
         <div className="flex min-w-0 items-center gap-2 text-[11px] font-medium text-muted">
           <span>Central de Marketing</span>
