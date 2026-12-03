@@ -79,7 +79,14 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
 
   useEffect(()=>{
     const current=groups.find(group=>group.items.some(item=>isActive(item)));
-    setExpanded(current?.name??'Meu trabalho');
+    // A seção que contém a página ativa tem prioridade; fora dela,
+    // restaura a última seção escolhida pelo usuário.
+    let remembered='Meu trabalho';
+    try {
+      const stored=localStorage.getItem('muvens-nav-expanded');
+      if(stored&&GROUP_ORDER.includes(stored))remembered=stored;
+    } catch { /* preferências indisponíveis */ }
+    setExpanded(current?.name??remembered);
     setShowMarketingLinks(pathname.startsWith('/marketing'));
     setMobileOpen(false);
   },[pathname]);
@@ -148,12 +155,12 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
           <button type="button" title={'Abrir '+group.name} aria-label={'Abrir '+group.name}
             className={'mx-auto grid h-10 w-10 place-items-center rounded-xl transition-colors '+
               (active?'bg-lime/20 text-fg':'text-muted hover:bg-subtle hover:text-fg')}
-            onClick={()=>{setExpanded(group.name);onToggle();}}>
+            onClick={()=>{setExpanded(group.name);try{localStorage.setItem('muvens-nav-expanded',group.name);}catch{}onToggle();}}>
             <IconComponent className="h-[19px] w-[19px]" aria-hidden/>
           </button>
         :<>
           <button type="button" aria-expanded={open} aria-controls={menuId}
-            onClick={()=>setExpanded(open?null:group.name)}
+            onClick={()=>{const next=open?null:group.name;setExpanded(next);try{if(next)localStorage.setItem('muvens-nav-expanded',next);}catch{}}}
             className={'flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors '+
               (active?'text-fg':'text-muted hover:bg-subtle hover:text-fg')}>
             <IconComponent className="h-[17px] w-[17px] shrink-0" aria-hidden/>
