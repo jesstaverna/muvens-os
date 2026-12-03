@@ -15,6 +15,10 @@
     {
       "path": "/api/industrial-radar",
       "schedule": "0 12 * * 1"
+    },
+    {
+      "path": "/api/industrial-whatsapp",
+      "schedule": "0 15 * * 1-5"
     }
   ]
 }

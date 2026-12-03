@@ -57,10 +57,32 @@ export async function recordIndustrialContact(id:string,fd:FormData){
  const action=String(fd.get('action')??''),channel=String(fd.get('channel')??'');
  const blocked=!!b.error||(b.data??[]).length>=1000||!!p.data.lead_id||!['novo','analisado','aprovado','contatado'].includes(p.data.status)||isSuppressed(p.data as RadarRow,(b.data??[]) as Suppression[])||q.data.fit==='poor'||['not_now','not_interested','interested'].includes(q.data.interest??'')||q.data.next_action==='none';
  if(action!=='stop'&&(blocked||!savedIndustrialDrafts(p.data.name,readIndustrialReview(q.data.score_evidence),blocked).length||fd.get('confirmed')!=='on'))return flash(back,'err','Confirme que o contato foi efetivamente realizado em canal permitido e que não houve resposta ou descadastro.');
+ if(action!=='stop'&&readIndustrialWhatsapp(q.data.score_evidence)?.enabled)return flash(back,'err','Pause o fluxo automático antes de registrar contatos manuais.');
  const before=readIndustrialSequence(q.data.score_evidence);
  const next=advanceSequence(before,action,channel,blocked);if(!next)return flash(back,'err','Etapa indisponível, já registrada ou fora do prazo.');
  let conflict=false;
  const saved=await patchQualification(supabase,id,profile.id,{},previous=>{if(JSON.stringify(readIndustrialSequence(previous))!==JSON.stringify(before)){conflict=true;return previous;}return {...previous,industrialSequence:next};});
  if(!saved||conflict)return flash(back,'err','Registro alterado simultaneamente; recarregue.');
  revalidatePath(back);revalidatePath(path);return flash(back,'ok',action==='stop'?'Sequência interrompida.':'Contato registrado. Nenhuma mensagem foi enviada pelo sistema.');
+}
+
+import {consentRecord,readIndustrialWhatsapp} from '@/lib/prospecting/industrial-whatsapp';
+export async function saveIndustrialWhatsapp(id:string,fd:FormData){
+ const {supabase,profile}=await requireModule('prospeccao');const back='/prospeccao/'+id;
+ if(profile.role!=='admin'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(id))return flash(path,'err','Apenas administradores podem configurar o envio.');
+ const {data:p,error}=await supabase.from('prospects').select('id,status,lead_id,prospect_campaigns(name)').eq('id',id).maybeSingle();
+ const c=Array.isArray(p?.prospect_campaigns)?p?.prospect_campaigns[0]:p?.prospect_campaigns;
+ if(error||!p||!isIndustrialCampaign(c?.name))return flash(back,'err','Prospecto industrial indisponível.');
+ const mode=String(fd.get('mode')??'');const fresh=mode==='consent'&&fd.get('confirmed')==='on'?consentRecord(String(fd.get('phone')??''),String(fd.get('evidence')??'')):null;
+ let valid=false;
+ const saved=await patchQualification(supabase,id,profile.id,{},previous=>{
+ const old=readIndustrialWhatsapp(previous),seq=readIndustrialSequence(previous);
+ if(mode==='consent'&&fresh&&!old&&(!seq||seq.channel==='whatsapp')&&!p.lead_id&&['novo','analisado','aprovado'].includes(p.status)){valid=true;return {...previous,industrialWhatsapp:fresh};}
+ if(mode==='enable'&&old&&!old.repliedAt&&!old.revokedAt&&!old.claim&&!seq&&fd.get('confirmed')==='on'&&!p.lead_id&&['novo','analisado','aprovado'].includes(p.status)){valid=true;return {...previous,industrialWhatsapp:{...old,enabled:true}};}
+ if(mode==='pause'&&old){valid=true;return {...previous,industrialWhatsapp:{...old,enabled:false}};}
+ if(mode==='revoke'&&old){valid=true;return {...previous,industrialWhatsapp:{...old,enabled:false,revokedAt:new Date().toISOString()}};}
+ return previous;
+ });
+ if(!valid||!saved)return flash(back,'err','Ação não permitida ou registro alterado. Confira autorização, status e sequência.');
+ revalidatePath(back);revalidatePath(path);return flash(back,'ok','Configuração de WhatsApp registrada. Nenhum envio iniciado nesta ação.');
 }
