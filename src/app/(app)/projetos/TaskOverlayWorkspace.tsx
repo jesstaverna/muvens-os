@@ -7,6 +7,14 @@ import {DetailOverlay} from '@/components/DetailOverlay';
 type OpenTask={id:string;title:string};
 const taskPath=/^\/projetos\/tarefas\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
 
+export function taskIdForOverlay(href:string,currentUrl:string):string|null{
+  try{
+    const url=new URL(href,currentUrl);
+    if(url.origin!==new URL(currentUrl).origin)return null;
+    return taskPath.exec(url.pathname)?.[1]??null;
+  }catch{return null;}
+}
+
 /**
  * Sempre mantém o quadro de Projetos/Tarefas renderizado.
  * A interceptação do Next.js é mantida para URLs externas e acesso direto,
@@ -27,17 +35,15 @@ export function TaskOverlayWorkspace({children,modal}:{children:ReactNode;modal:
     if(!(element instanceof Element))return;
     const link=element.closest<HTMLAnchorElement>('a[href]');
     if(!link||!workspace.current?.contains(link)||link.target==='_blank'||link.hasAttribute('download'))return;
-    const url=new URL(link.href,window.location.href);
-    if(url.origin!==window.location.origin)return;
-    const match=taskPath.exec(url.pathname);
-    if(!match)return;
+    const id=taskIdForOverlay(link.href,window.location.href);
+    if(!id)return;
     event.preventDefault();
     event.stopPropagation();
     const card=link.closest('article,li,tr');
     const header=card?.querySelector<HTMLElement>('h2,h3,[data-task-title]');
     const title=(link.getAttribute('aria-label')?.replace(/^Abrir detalhes (da tarefa |de )/i,'')
       ||header?.textContent||link.textContent||'Detalhes da tarefa').trim();
-    setTask({id:match[1],title});
+    setTask({id,title});
   };
 
   return <>
