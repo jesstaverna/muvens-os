@@ -31,7 +31,9 @@ export function DetailOverlay({
   const panel=useRef<HTMLDivElement>(null);
   const closeButton=useRef<HTMLButtonElement>(null);
   const lastFocus=useRef<HTMLElement|null>(null);
-  const close=useCallback(()=>{if(onClose)onClose();else router.back();},[onClose,router]);
+  const onCloseRef=useRef(onClose);
+  onCloseRef.current=onClose;
+  const close=useCallback(()=>{if(onCloseRef.current)onCloseRef.current();else router.back();},[router]);
 
   useEffect(()=>{
     lastFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
