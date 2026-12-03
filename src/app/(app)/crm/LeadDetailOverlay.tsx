@@ -95,7 +95,7 @@ export function LeadDetailOverlay({
     className="fixed inset-0 z-[90] flex items-center justify-center overflow-hidden p-0 sm:p-4">
     <div className="absolute inset-0 bg-black/75 backdrop-blur-[5px]" aria-hidden="true"/>
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId}
-      className="relative z-10 flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-line bg-surface shadow-2xl sm:h-[min(94dvh,1000px)] sm:w-[min(96vw,1280px)] sm:rounded-2xl">
+      className="relative z-10 flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-line bg-surface shadow-2xl sm:h-[min(94dvh,1000px)] sm:w-[min(94vw,1080px)] sm:rounded-2xl">
       <header className="shrink-0 border-b border-line bg-surface">
         <div className="flex min-w-0 items-center justify-between gap-2 px-3 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
