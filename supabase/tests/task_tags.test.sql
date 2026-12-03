@@ -29,8 +29,18 @@ select pg_temp.expect_failure(
   '23505'
 );
 select pg_temp.expect_failure(
-  $$insert into public.workspace_tags(module,name,color) values ('tarefas','Teste','red')$$,
+  $insert into public.workspace_tags(module,name,color) values ('tarefas','Teste','red')$,
   '23514'
+);
+select pg_temp.expect_failure(
+  $insert into public.workspace_tags(module,name,color,created_by) values
+    ('tarefas','Autoria indevida','#4AA3FF','00000000-0000-0000-0000-0000000000a1')$,
+  '42501'
+);
+select pg_temp.expect_failure(
+  $update public.workspace_tags set module='crm'
+    where id='baaaaaaa-1111-4111-8111-111111111111'$,
+  '42501'
 );
 reset role;
 
