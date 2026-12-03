@@ -50,6 +50,7 @@ export function TaskOverlayWorkspace({children,modal}:{children:ReactNode;modal:
       fullHref={'/projetos/tarefas/'+task.id}
       onClose={close}
       panelClassName="sm:h-[90dvh] sm:w-[86vw] sm:max-w-[1240px]"
+      backdropClassName="bg-black/55 backdrop-blur-[4px]"
       bodyClassName="min-h-0 flex-1 overflow-hidden bg-bg">
       <iframe
         key={task.id}
