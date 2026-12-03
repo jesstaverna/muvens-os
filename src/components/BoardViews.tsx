@@ -18,7 +18,7 @@ export function Card({ t, href, today, viewer, showProject }: { t: BoardTask; hr
   const waiting = t.status === 'aguardando_cliente' || t.status === 'enviado';
   return (
     <article className={`rounded-xl border bg-surface p-3.5 ${waiting && viewer === 'cliente' ? 'border-amber-500/50' : 'border-line'}`}>
-      <Link href={href} className="text-sm font-medium hover:underline">{t.title}</Link>
+      <Link href={href} scroll={viewer==='equipe'?false:undefined} className="text-sm font-medium hover:underline">{t.title}</Link>
       {showProject && <div className="mt-0.5 text-xs text-muted">{t.project}</div>}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {t.service && <span className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted">{t.service}</span>}
