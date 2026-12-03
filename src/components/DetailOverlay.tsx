@@ -51,7 +51,7 @@ export function DetailOverlay({
       }
       if(event.key!=='Tab')return;
       const focusable=Array.from(panel.current?.querySelectorAll<HTMLElement>(
-        'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+        'a[href],button:not([disabled]),iframe,input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
       )??[]).filter(el=>el.getClientRects().length>0&&el.getAttribute('aria-disabled')!=='true');
       if(!focusable.length){
         event.preventDefault();
