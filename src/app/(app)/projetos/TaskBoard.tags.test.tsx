@@ -18,6 +18,7 @@ const task:KTask={
   review_due_on:null,changes_due_on:null,area:'social_media',
   origin:'interno',project_id:'dd5b9e8e-ef1a-4857-9d19-9bb0837ca680',
   client_wait_days:0,
+  checklistTotal:3,checklistDone:2,
   tags:[{id:'tag-1',name:'Revisão de arte',color:'#B6A2F6'}]
 };
 
