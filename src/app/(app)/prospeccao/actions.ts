@@ -133,14 +133,35 @@ export async function setProspectStatus(id: string, status: string) {
   flash(`${B}/${id}`, 'ok', status === 'respondeu' ? 'Marcado como respondeu — follow-ups cancelados.' : status === 'descartado' ? 'Prospecto descartado — mensagens pendentes canceladas.' : 'Status atualizado.');
 }
 
-export async function saveMessage(id: string, prospectId: string, fd: FormData) {
-  const { supabase } = await requireModule('prospeccao');
-  const body = String(fd.get('body') ?? '').trim();
-  if (body.length < 10) flash(`${B}/${prospectId}`, 'err', 'A mensagem está muito curta.');
-  const { error } = await supabase.from('outreach_messages').update({ subject: opt(fd, 'subject'), body, ...(fd.get('keep') === 'on' ? {} : { status: 'rascunho', approved_by: null, approved_at: null }) }).eq('id', id).in('status', ['rascunho', 'aprovada', 'falhou']);
-  if (error) dbErr(`${B}/${prospectId}`, error);
+export type ProspectInlineActionResult={ok:boolean;message:string};
+
+/** Apenas edição do texto do rascunho. Aprovação e envio mantêm ações separadas. */
+async function persistMessageDraft(id:string,prospectId:string,fd:FormData):Promise<ProspectInlineActionResult>{
+  const {supabase}=await requireModule('prospeccao');
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if(!uuid.test(id)||!uuid.test(prospectId))
+    return {ok:false,message:'Identificador do rascunho inválido.'};
+  const body=String(fd.get('body')??'').trim();
+  if(body.length<10)return {ok:false,message:'A mensagem está muito curta.'};
+  const {data,error}=await supabase.from('outreach_messages')
+    .update({subject:opt(fd,'subject'),body,
+      ...(fd.get('keep')==='on'?{}:{status:'rascunho',approved_by:null,approved_at:null})})
+    .eq('id',id).eq('prospect_id',prospectId)
+    .in('status',['rascunho','aprovada','falhou'])
+    .select('id').maybeSingle();
+  if(error||!data)return {ok:false,message:'Não foi possível salvar este rascunho.'};
   revalidatePath(`${B}/${prospectId}`);
-  flash(`${B}/${prospectId}`, 'ok', 'Mensagem salva (volta para rascunho: aprove novamente).');
+  revalidatePath(B);
+  return {ok:true,message:'Mensagem salva como rascunho. Confira antes de aprovar.'};
+}
+
+export async function saveMessage(id:string,prospectId:string,fd:FormData){
+  const result=await persistMessageDraft(id,prospectId,fd);
+  flash(`${B}/${prospectId}`,result.ok?'ok':'err',result.message);
+}
+
+export async function saveMessageInline(id:string,prospectId:string,fd:FormData):Promise<ProspectInlineActionResult>{
+  return persistMessageDraft(id,prospectId,fd);
 }
 
 export async function approveMessage(id: string, prospectId: string) {
