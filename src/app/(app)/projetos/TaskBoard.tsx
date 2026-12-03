@@ -17,13 +17,18 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
+  const [tagFilter,setTagFilter]=useState('');
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const scrollArea = useRef<HTMLDivElement>(null);
 
+  const allTags=new Map<string,{id:string;name:string;color:string}>();
+  for(const task of tasks)for(const tag of task.tags??[])allTags.set(tag.id,tag);
+  const tagOptions=[...allTags.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  const shownTasks=tagFilter?tasks.filter(task=>(task.tags??[]).some(tag=>tag.id===tagFilter)):tasks;
   // Oculta etapas vazias sem retirar do fluxo: o seletor de cada card oferece todas.
   const visibleColumns = COLS.filter(([key])=>
-    showEmpty || tasks.some(task=>task.status===key) || key==='a_fazer' || key==='em_andamento'
+    showEmpty || shownTasks.some(task=>task.status===key) || key==='a_fazer' || key==='em_andamento'
   );
   function syncScroll(){
     const el=scrollArea.current;
@@ -52,9 +57,17 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-xs text-muted">
           <Columns3 className="h-4 w-4" aria-hidden/>
-          {visibleColumns.length} etapas visíveis · {tasks.length} tarefas
+          {visibleColumns.length} etapas visíveis · {shownTasks.length} de {tasks.length} tarefas
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {tagOptions.length>0&&<label className="flex items-center gap-2 text-[11px] text-muted">
+            <span>Tag</span>
+            <select aria-label="Filtrar tarefas por tag" value={tagFilter} onChange={e=>setTagFilter(e.target.value)}
+              className="rounded-lg border border-line bg-surface px-2 py-2 text-xs text-fg">
+              <option value="">Todas as tags</option>
+              {tagOptions.map(tag=><option key={tag.id} value={tag.id}>{tag.name}</option>)}
+            </select>
+          </label>}
           <button type="button" onClick={()=>setShowEmpty(value=>!value)}
             aria-pressed={showEmpty} className="rounded-lg border border-line px-3 py-2 text-[11px] font-semibold text-muted hover:bg-subtle hover:text-fg">
             {showEmpty?'Ocultar etapas vazias':'Mostrar todas as etapas'}
@@ -76,7 +89,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
         className={`flex gap-3 overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:thin] ${pending ? 'opacity-70' : ''}`}>
 
         {visibleColumns.map(([key, label]) => {
-          const items = tasks.filter((t) => t.status === key);
+          const items = shownTasks.filter((t) => t.status === key);
           return (
             <section key={key} aria-label={label} onDragOver={(e) => { e.preventDefault(); setOver(key); }} onDragLeave={() => setOver(null)}
               onDrop={(e) => { e.preventDefault(); setOver(null); move(e.dataTransfer.getData('text/plain'), key); }}
