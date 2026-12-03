@@ -192,11 +192,19 @@ export async function logTimeInline(taskId:string,fd:FormData):Promise<InlineTas
   return persistTaskTime(taskId,fd);
 }
 
-export async function deleteTime(taskId: string, entryId: string) {
-  const { supabase } = await requireModule('projetos');
-  await supabase.from('time_entries').delete().eq('id', entryId);
-  revalidatePath(`/projetos/tarefas/${taskId}`);
-  flash(`/projetos/tarefas/${taskId}`, 'ok', 'Lançamento removido.');
+async function persistDeleteTime(taskId:string,entryId:string):Promise<InlineTaskResult>{
+  const {supabase}=await requireModule('projetos');
+  const {error}=await supabase.from('time_entries').delete().eq('id',entryId).eq('task_id',taskId);
+  if(error)return failure('Não foi possível remover o lançamento.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Lançamento removido.');
+}
+export async function deleteTime(taskId:string,entryId:string){
+  const r=await persistDeleteTime(taskId,entryId);
+  flash('/projetos/tarefas/'+taskId,r.ok?'ok':'err',r.message);
+}
+export async function deleteTimeInline(taskId:string,entryId:string,_fd:FormData):Promise<InlineTaskResult>{
+  return persistDeleteTime(taskId,entryId);
 }
 
 /** Upload direto ao Storage (o navegador envia o arquivo; evita o limite de corpo das funções serverless). */
@@ -216,12 +224,24 @@ export async function registerTaskFile(taskId: string, path: string, name: strin
   revalidatePath(`/projetos/tarefas/${taskId}`);
   return null;
 }
-export async function deleteTaskFile(taskId: string, fileId: string) {
-  const { supabase } = await requireModule('projetos');
-  const { data } = await supabase.from('task_files').select('path').eq('id', fileId).maybeSingle();
-  if (data) { await supabase.storage.from('task-files').remove([data.path]); await supabase.from('task_files').delete().eq('id', fileId); }
-  revalidatePath(`/projetos/tarefas/${taskId}`);
-  flash(`/projetos/tarefas/${taskId}`, 'ok', 'Arquivo removido.');
+async function persistDeleteTaskFile(taskId:string,fileId:string):Promise<InlineTaskResult>{
+  const {supabase}=await requireModule('projetos');
+  const {data,error:lookup}=await supabase.from('task_files')
+    .select('path').eq('id',fileId).eq('task_id',taskId).maybeSingle();
+  if(lookup||!data)return failure('Arquivo não encontrado ou sem permissão.');
+  const {error:storageError}=await supabase.storage.from('task-files').remove([data.path]);
+  if(storageError)return failure('Não foi possível remover o arquivo do armazenamento.');
+  const {error}=await supabase.from('task_files').delete().eq('id',fileId).eq('task_id',taskId);
+  if(error)return failure('Não foi possível concluir a remoção do arquivo.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Arquivo removido.');
+}
+export async function deleteTaskFile(taskId:string,fileId:string){
+  const result=await persistDeleteTaskFile(taskId,fileId);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function deleteTaskFileInline(taskId:string,fileId:string,_fd:FormData):Promise<InlineTaskResult>{
+  return persistDeleteTaskFile(taskId,fileId);
 }
 
 export async function createPlan(fd: FormData) {
@@ -247,32 +267,58 @@ export async function saveRate(fd: FormData) {
   flash('/projetos?view=rentabilidade', 'ok', 'Custo/hora salvo.');
 }
 
-export async function toggleFileVisible(taskId: string, fileId: string, visible: boolean) {
-  const { supabase } = await requireModule('projetos');
-  await supabase.from('task_files').update({ client_visible: visible }).eq('id', fileId);
-  revalidatePath(`/projetos/tarefas/${taskId}`);
-  flash(`/projetos/tarefas/${taskId}`, 'ok', visible ? 'Arquivo visível ao cliente (aparece na aprovação e, depois de aprovado, nos documentos).' : 'Arquivo oculto do cliente.');
+async function persistFileVisibility(taskId:string,fileId:string,visible:boolean):Promise<InlineTaskResult>{
+  const {supabase}=await requireModule('projetos');
+  const {error}=await supabase.from('task_files')
+    .update({client_visible:visible}).eq('id',fileId).eq('task_id',taskId);
+  if(error)return failure('Não foi possível alterar a visibilidade.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success(visible?'Arquivo visível ao cliente (aparece na aprovação e, depois de aprovado, nos documentos).':'Arquivo oculto do cliente.');
+}
+export async function toggleFileVisible(taskId:string,fileId:string,visible:boolean){
+  const result=await persistFileVisibility(taskId,fileId,visible);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function toggleFileVisibleInline(taskId:string,fileId:string,visible:boolean,_fd:FormData):Promise<InlineTaskResult>{
+  return persistFileVisibility(taskId,fileId,visible);
 }
 
-export async function addTaskLink(taskId: string, fd: FormData) {
-  const { supabase, profile } = await requireModule('projetos');
-  const back = `/projetos/tarefas/${taskId}`;
-  const url = String(fd.get('url') ?? '').trim();
-  if (!/^https?:\/\//i.test(url) || url.length > 1000) flash(back, 'err', 'O link precisa começar com http:// ou https://');
-  const kind = ['conteudo', 'referencia', 'entrega'].includes(String(fd.get('kind'))) ? String(fd.get('kind')) : 'entrega';
-  const { error } = await supabase.from('task_links').insert({ task_id: taskId, kind, label: String(fd.get('label') ?? '').trim().slice(0, 120) || null, url, client_visible: fd.get('client_visible') === 'on', added_by: profile.id });
-  if (error) dbErr(back, error);
-  revalidatePath(back);
-  flash(back, 'ok', 'Link adicionado.');
+async function persistTaskLink(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  const url=String(fd.get('url')??'').trim();
+  if(!/^https?:\/\//i.test(url)||url.length>1000)
+    return failure('O link precisa começar com http:// ou https://');
+  const kind=['conteudo','referencia','entrega'].includes(String(fd.get('kind')))
+    ?String(fd.get('kind')):'entrega';
+  const {error}=await supabase.from('task_links').insert({
+    task_id:taskId,kind,label:String(fd.get('label')??'').trim().slice(0,120)||null,
+    url,client_visible:fd.get('client_visible')==='on',added_by:profile.id
+  });
+  if(error)return failure('Não foi possível adicionar o link.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Link adicionado.');
+}
+export async function addTaskLink(taskId:string,fd:FormData){
+  const result=await persistTaskLink(taskId,fd);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function addTaskLinkInline(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistTaskLink(taskId,fd);
 }
 
-export async function removeTaskLink(taskId: string, linkId: string) {
-  const { supabase } = await requireModule('projetos');
-  const back = `/projetos/tarefas/${taskId}`;
-  const { error } = await supabase.from('task_links').delete().eq('id', linkId).eq('task_id', taskId);
-  if (error) dbErr(back, error);
-  revalidatePath(back);
-  flash(back, 'ok', 'Link removido.');
+async function persistRemoveTaskLink(taskId:string,linkId:string):Promise<InlineTaskResult>{
+  const {supabase}=await requireModule('projetos');
+  const {error}=await supabase.from('task_links').delete().eq('id',linkId).eq('task_id',taskId);
+  if(error)return failure('Não foi possível remover o link.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Link removido.');
+}
+export async function removeTaskLink(taskId:string,linkId:string){
+  const result=await persistRemoveTaskLink(taskId,linkId);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function removeTaskLinkInline(taskId:string,linkId:string,_fd:FormData):Promise<InlineTaskResult>{
+  return persistRemoveTaskLink(taskId,linkId);
 }
 
 export async function saveBoardSettings(fd: FormData) {
@@ -295,15 +341,32 @@ async function syncOtherAssignees(supabase: Awaited<ReturnType<typeof requireMod
   if (add.length) await supabase.from('task_assignees').insert(add.map((user_id) => ({ task_id: taskId, user_id, added_by: by })));
 }
 
-export async function setTaskContacts(taskId: string, fd: FormData) {
-  const { supabase, profile } = await requireModule('projetos');
-  const back = `/projetos/tarefas/${taskId}`;
-  const want = new Set(fd.getAll('contact').map(String).filter((u) => /^[0-9a-f-]{36}$/.test(u)));
-  const { data: cur } = await supabase.from('task_contacts').select('contact_id').eq('task_id', taskId);
-  const have = new Set((cur ?? []).map((c) => c.contact_id as string));
-  const add = [...want].filter((u) => !have.has(u)), del = [...have].filter((u) => !want.has(u));
-  if (del.length) { const { error } = await supabase.from('task_contacts').delete().eq('task_id', taskId).in('contact_id', del); if (error) dbErr(back, error); }
-  if (add.length) { const { error } = await supabase.from('task_contacts').insert(add.map((contact_id) => ({ task_id: taskId, contact_id, added_by: profile.id }))); if (error) dbErr(back, error); }
-  revalidatePath(back); revalidatePath('/projetos');
-  flash(back, 'ok', 'Contatos do cliente atualizados.');
+async function persistTaskContacts(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  const want=new Set(fd.getAll('contact').map(String).filter(u=>/^[0-9a-f-]{36}$/.test(u)));
+  const {data:cur,error:lookup}=await supabase.from('task_contacts').select('contact_id').eq('task_id',taskId);
+  if(lookup)return failure('Não foi possível consultar os contatos atuais.');
+  const have=new Set((cur??[]).map(c=>c.contact_id as string));
+  const add=[...want].filter(u=>!have.has(u));
+  const del=[...have].filter(u=>!want.has(u));
+  if(del.length){
+    const {error}=await supabase.from('task_contacts').delete().eq('task_id',taskId).in('contact_id',del);
+    if(error)return failure('Não foi possível remover um contato da tarefa.');
+  }
+  if(add.length){
+    const {error}=await supabase.from('task_contacts').insert(
+      add.map(contact_id=>({task_id:taskId,contact_id,added_by:profile.id}))
+    );
+    if(error)return failure('Não foi possível incluir os contatos selecionados.');
+  }
+  revalidatePath('/projetos');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Contatos do cliente atualizados.');
+}
+export async function setTaskContacts(taskId:string,fd:FormData){
+  const result=await persistTaskContacts(taskId,fd);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
+}
+export async function setTaskContactsInline(taskId:string,fd:FormData):Promise<InlineTaskResult>{
+  return persistTaskContacts(taskId,fd);
 }
