@@ -26,7 +26,8 @@ O painel ocupa quase toda a área disponível, sem ficar estreito: **94vw, máxi
 - Componente reutilizável `src/components/DetailOverlay.tsx`, não acoplado a nenhuma tabela.
 - Primeiro módulo: Tarefas, com `/projetos/@modal/(.)tarefas/[id]`.
 - `TaskDetailContent` é a mesma fonte de dados da página direta e do modal. Mantém `TaskDetailLayout` com abas e coluna lateral.
-- Formulários com feedback inline no modal: editar tarefa, etapa, checklist, comentários, apontamento de horas.
+- Formulários com feedback inline no modal: editar tarefa, etapa, checklist, comentários, apontamento de horas, links, contatos do cliente, visibilidade e remoção de arquivos, exclusão de apontamentos.
+- Upload de arquivos usa a integração de Storage já existente; abrir ou fechar o modal não envia nada.
 
 ## Próximos módulos (não incluídos na PR de Tarefas)
 1. **CRM e Leads:** aproveitar o trabalho da PR #59, resolvendo o rebase antes de integrar o componente padrão e preservando origem/UTMs.
@@ -40,6 +41,6 @@ O painel ocupa quase toda a área disponível, sem ficar estreito: **94vw, máxi
 - [ ] Abre a ficha pelo card do Kanban e pela lista; mantém filtros, scroll horizontal e posicionamento após fechar.
 - [ ] Abas, histórico, arquivos, datas e sidebar legíveis e sem overflow no celular.
 - [ ] Alterar título/etapa, enviar comentário interno, adicionar checklist e registrar horas em **tarefa de teste**; não sair do modal.
-- [ ] Verificar as ações legadas ainda não migradas (links, anexos, visibilidade, remoções, contatos e exclusão de horas); atualizar antes de concluir adoção integral.
+- [ ] Testar ações de links, anexos, visibilidade, remoções, contatos e horas com uma tarefa de homologação, incluindo erros e atualização de dados.
 - [ ] Confirmar que a versão direta mantém salvamento e navegação anteriores.
 - [ ] RLS e confirmações de ações externas preservados.
