@@ -11,6 +11,7 @@ import { FileUploader } from './FileUploader';
 import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,addTaskLinkInline,removeTaskLink,removeTaskLinkInline,setTaskContacts,setTaskContactsInline,deleteTaskFile,deleteTaskFileInline,deleteTime,deleteTimeInline,toggleFileVisible,toggleFileVisibleInline,logTime,logTimeInline,removeChecklistItem,setTaskStatus,setTaskStatusInline,toggleChecklistItem,updateTask,updateTaskInline,saveTaskTeam,saveTaskTeamInline,saveTaskPlanning,saveTaskPlanningInline } from './actions';
 import {TaskActionForm} from './TaskActionForm';
 import {TaskTagsCard} from './TaskTagsCard';
+import {TaskStopwatch} from './TaskStopwatch';
 import { PRIORITY, TASK_STATUS, TASK_FLOW, fmtMinutes, todayBR } from '@/lib/domain';
 import { dateTimeBR, dateBR } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
@@ -377,6 +378,8 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
           {tagsError||assignedTagsError
             ?<section className="card !p-4 text-xs text-warn">As tags ainda não estão disponíveis neste ambiente. Verifique a migração de banco.</section>
             :<TaskTagsCard taskId={id} tags={availableTags??[]} assignedIds={(taggedRows??[]).map(row=>row.tag_id as string)} canEdit={canWrite}/>}
+
+          <TaskStopwatch taskId={id} loggedMinutes={totalMin} canEdit={canWrite}/>
 
           <details className="group">
             <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-[13px] font-semibold hover:bg-subtle/30">
