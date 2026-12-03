@@ -25,6 +25,7 @@ import { groupCampaigns, slug } from '@/lib/prospecting/groups';
 import { ConsultativeRadar } from './ConsultativeRadar';
 import { MarketRecommendations } from './MarketRecommendations';
 import {PriorityNiches} from './PriorityNiches';
+import {prospectModalHref} from '@/lib/prospecting/modal-navigation';
 import {highScore,MIN_VISIBLE_PROSPECT_SCORE} from '@/lib/prospecting/high-score';
 import { ProspectKanban } from './ProspectKanban';
 import { CommercialResults } from './CommercialResults';
@@ -202,7 +203,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
           {!shown.length ? <Empty title="Nenhum prospecto com esses filtros" text="Ajuste os filtros ou rode a busca da campanha novamente." /> : (
             <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Empresa</th><th className="th">Oportunidade</th><th className="th">Serviço sugerido</th><th className="th">Contato</th><th className="th">Status</th></tr></thead>
               <tbody>{shown.map((p: any) => (<tr key={p.id} className="border-b border-line last:border-0 hover:bg-subtle/60">
-                <td className="td"><Link href={`/prospeccao/${p.id}`} className="font-medium hover:underline">{p.name}</Link><div className="text-xs text-muted">{p.category ?? '—'}</div></td>
+                <td className="td"><Link href={prospectModalHref(p.id,'prospectos')} scroll={false} className="font-medium hover:underline">{p.name}</Link><div className="text-xs text-muted">{p.category ?? '—'}</div></td>
                 <td className="td">{p.score == null ? <span className="text-muted">—</span> : <span className={`font-semibold ${p.score > 60 ? 'text-ok' : ''}`}>{p.score}/100</span>}</td>
                 <td className="td">{SERVICE_LABEL[p.recommended_service ?? ''] ?? '—'}<div className="mt-1 flex flex-wrap gap-1">{matchesFocus(p, 'sites') && <span className="badge text-[10px]">Site</span>}{matchesFocus(p, 'recorrentes') && <span className="badge text-[10px]">Recorrente</span>}{matchesFocus(p, 'local') && <span className="badge text-[10px]">Google</span>}</div></td><td className="td"><div className="mb-1.5 text-xs text-muted">{[p.phone, p.email].filter(Boolean).join(' · ') || 'sem contato'}</div><ChannelBadges email={p.email} emailFromSite={p.email_src === 'site'} phone={p.phone} siteNumbers={p.site_numbers} linkedin={p.linkedin} people={p.people} analyzed={!!p.analyzed_at} /></td>
                 <td className="td"><span className={`badge ${PROSPECT_STATUS[p.status].tone}`}>{PROSPECT_STATUS[p.status].label}</span></td></tr>))}</tbody></table></div>)}
@@ -296,7 +297,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
           <h3 className="mb-2 mt-5 text-sm font-semibold">WhatsApp para fazer hoje ({waDue.length})</h3>
           {!waDue.length ? <p className="text-sm text-muted">Nada pendente. Aparecem aqui os prospectos que receberam o e-mail há {settings?.whatsapp_after_days ?? 3}+ dia(s), ainda sem resposta e com WhatsApp.</p> : (
             <ul className="space-y-2">{waDue.map((m: any) => { const p = one(m.prospects) as any; const num = whatsappNumber(p); const link = whatsappLink(num, m.body); return (
-              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm"><span><Link href={`/prospeccao/${m.prospect_id}`} className="font-medium hover:underline">{p.name}</Link><span className="ml-2 text-xs text-muted">{num}</span></span>
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm"><span><Link href={prospectModalHref(m.prospect_id,'fila')} scroll={false} className="font-medium hover:underline">{p.name}</Link><span className="ml-2 text-xs text-muted">{num}</span></span>
                 <span className="flex gap-2">{link && <a className="btn btn-sm btn-primary" href={link} target="_blank" rel="noreferrer noopener">Abrir no WhatsApp</a>}<form action={markWhatsappDone.bind(null, m.id, m.prospect_id)}><SubmitButton className="btn btn-sm" pendingText="…">Já enviei</SubmitButton></form></span></li>); })}</ul>)}
         </section>)}
 
@@ -309,7 +310,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
 
       {tab === 'fila' && (!queue?.length ? <Empty title="Nenhum e-mail na fila" text="As mensagens aparecem aqui quando um prospecto é analisado. Aprove no detalhe do prospecto." /> : (
         <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Prospecto</th><th className="th">Passo</th><th className="th">Assunto</th><th className="th">Status</th><th className="th">Enviado em</th></tr></thead>
-          <tbody>{queue.map((m: any) => (<tr key={m.id} className="border-b border-line last:border-0"><td className="td"><Link href={`/prospeccao/${m.prospect_id}`} className="font-medium hover:underline">{one(m.prospects)?.name}</Link><div className="text-xs text-muted">{one(m.prospects)?.email}</div></td>
+          <tbody>{queue.map((m: any) => (<tr key={m.id} className="border-b border-line last:border-0"><td className="td"><Link href={prospectModalHref(m.prospect_id,'fila')} scroll={false} className="font-medium hover:underline">{one(m.prospects)?.name}</Link><div className="text-xs text-muted">{one(m.prospects)?.email}</div></td>
             <td className="td">{m.step === 1 ? '1º contato' : `Follow-up ${m.step - 1}`}</td><td className="td max-w-xs truncate">{m.subject}</td><td className="td"><span className="badge">{MESSAGE_STATUS[m.status]}</span>{m.error && <div className="mt-1 text-xs text-danger">{m.error}</div>}</td><td className="td whitespace-nowrap">{m.sent_at ? dateTimeBR(m.sent_at) : '—'}</td></tr>))}</tbody></table></div>))}
 
       {tab === 'novo' && (
