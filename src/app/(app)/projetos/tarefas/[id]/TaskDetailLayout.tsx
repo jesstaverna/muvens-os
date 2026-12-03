@@ -58,7 +58,7 @@ export function TaskDetailLayout({
     buttons.current[next]?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   const content:Record<TaskTab,ReactNode>={
-    descricao:description,comentarios:comments,checklist,hours,arquivos:files,
+    descricao:description,comentarios:comments,checklist,horas:hours,arquivos:files,
     historico:history,aprovacao:approval
   };
   const badges:Record<TaskTab,string>={
