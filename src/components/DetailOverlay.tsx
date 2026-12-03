@@ -10,6 +10,11 @@ import {ChevronLeft,ChevronRight,ExternalLink,X} from 'lucide-react';
  * Use route interception no módulo e mantenha a URL direta tradicional.
  */
 export interface DetailOverlayProps{
+  onClose?:()=>void;
+  /** Layouts complexos podem usar rolagem própria sem duplicar padding. */
+  bodyClassName?:string;
+  previousAction?:{label:string;onClick:()=>void};
+  nextAction?:{label:string;onClick:()=>void};
   title:string;
   eyebrow:string;
   subtitle?:string|null;
@@ -19,14 +24,16 @@ export interface DetailOverlayProps{
   children:ReactNode;
 }
 export function DetailOverlay({
-  title,eyebrow,subtitle,fullHref,previous,next,children,
+  title,eyebrow,subtitle,fullHref,previous,next,previousAction,nextAction,onClose,bodyClassName,children,
 }:DetailOverlayProps){
   const router=useRouter();
   const headingId=useId();
   const panel=useRef<HTMLDivElement>(null);
   const closeButton=useRef<HTMLButtonElement>(null);
   const lastFocus=useRef<HTMLElement|null>(null);
-  const close=useCallback(()=>router.back(),[router]);
+  const onCloseRef=useRef(onClose);
+  onCloseRef.current=onClose;
+  const close=useCallback(()=>{if(onCloseRef.current)onCloseRef.current();else router.back();},[router]);
 
   useEffect(()=>{
     lastFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -83,7 +90,11 @@ export function DetailOverlay({
               className="hidden items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-[11px] font-semibold text-muted hover:bg-subtle hover:text-fg sm:inline-flex">
               <ExternalLink className="h-3.5 w-3.5" aria-hidden/> Página completa
             </a>
-            {previous?<Link href={previous.href} replace scroll={false} prefetch={false}
+            {previousAction?<button type="button" onClick={previousAction.onClick}
+              title={'Anterior: '+previousAction.label} aria-label={'Anterior: '+previousAction.label}
+              className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle">
+              <ChevronLeft className="h-4 w-4" aria-hidden/>
+            </button>:previous?<Link href={previous.href} replace scroll={false} prefetch={false}
               title={'Anterior: '+previous.label} aria-label={'Anterior: '+previous.label}
               className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle">
               <ChevronLeft className="h-4 w-4" aria-hidden/>
@@ -91,7 +102,11 @@ export function DetailOverlay({
               className="grid h-9 w-9 place-items-center rounded-lg border border-line text-muted opacity-30">
               <ChevronLeft className="h-4 w-4" aria-hidden/>
             </span>}
-            {next?<Link href={next.href} replace scroll={false} prefetch={false}
+            {nextAction?<button type="button" onClick={nextAction.onClick}
+              title={'Próxima: '+nextAction.label} aria-label={'Próxima: '+nextAction.label}
+              className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle">
+              <ChevronRight className="h-4 w-4" aria-hidden/>
+            </button>:next?<Link href={next.href} replace scroll={false} prefetch={false}
               title={'Próxima: '+next.label} aria-label={'Próxima: '+next.label}
               className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle">
               <ChevronRight className="h-4 w-4" aria-hidden/>
@@ -107,7 +122,7 @@ export function DetailOverlay({
           </div>
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">
+      <div className={bodyClassName??'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5'}>
         {children}
       </div>
     </div>

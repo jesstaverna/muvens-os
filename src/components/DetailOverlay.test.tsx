@@ -31,6 +31,18 @@ describe('Padrão global Muvens OS de detalhe contextual',()=>{
     expect(html).toContain(props.next.href);
     expect(html).toContain('Página completa');
   });
+  it('supports state-driven cards, controlled closing and custom scroll layout',()=>{
+    const html=renderToStaticMarkup(<DetailOverlay {...props} onClose={vi.fn()}
+      previousAction={{label:'Anterior',onClick:vi.fn()}}
+      nextAction={{label:'Seguinte',onClick:vi.fn()}}
+      bodyClassName="min-h-0 flex-1 overflow-y-auto">
+      <p>Conteúdo editorial</p>
+    </DetailOverlay>);
+    expect(html).toContain('Anterior: Anterior');
+    expect(html).toContain('Próxima: Seguinte');
+    expect(html).toContain('Conteúdo editorial');
+    expect(html).toContain('min-h-0 flex-1 overflow-y-auto');
+  });
   it('desativa atalhos inexistentes sem criar links para registros ausentes',()=>{
     const html=renderToStaticMarkup(<DetailOverlay {...props} previous={null} next={null}><div/></DetailOverlay>);
     expect(html).toContain('Anterior indisponível');
