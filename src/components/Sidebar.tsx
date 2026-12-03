@@ -84,7 +84,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
     let remembered='Meu trabalho';
     try {
       const stored=localStorage.getItem('muvens-nav-expanded');
-      if(stored&&GROUP_ORDER.includes(stored))remembered=stored;
+      if(stored&&GROUP_ORDER.some(group=>group===stored))remembered=stored;
     } catch { /* preferências indisponíveis */ }
     setExpanded(current?.name??remembered);
     setShowMarketingLinks(pathname.startsWith('/marketing'));
