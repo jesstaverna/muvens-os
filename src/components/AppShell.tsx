@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Sidebar, type NavItem } from './Sidebar';
 import { MobileBottomNav } from './MobileBottomNav';
+import { TaskOverlayWorkspace } from '@/app/(app)/projetos/TaskOverlayWorkspace';
 import { usePathname } from 'next/navigation';
 
 /** Estrutura do sistema: menu lateral (recolhível, preferência salva) + área de conteúdo. */
@@ -15,6 +16,7 @@ export function AppShell({ items, userName, roleLabel, signOut, topBar, children
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem('muvens-sidebar', c ? '0' : '1'); } catch { /* ignora */ } return !c; });
   if (taskOverlay) return <main className="min-h-screen bg-bg px-4 py-4 sm:px-6 sm:py-6" aria-label="Detalhes da tarefa">{children}</main>;
   return (
+    <TaskOverlayWorkspace modal={null}>
     <div className="min-h-screen">
       <Sidebar items={items} userName={userName} roleLabel={roleLabel} signOut={signOut} collapsed={collapsed} onToggle={toggle} />
       <div className={`transition-[padding] ${collapsed ? 'lg:pl-[68px]' : 'lg:pl-64'}`}>
@@ -25,5 +27,6 @@ export function AppShell({ items, userName, roleLabel, signOut, topBar, children
       </div>
       <MobileBottomNav items={items} />
     </div>
+    </TaskOverlayWorkspace>
   );
 }

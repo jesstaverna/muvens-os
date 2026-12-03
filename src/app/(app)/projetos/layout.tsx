@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 
-/** O quadro permanece montado enquanto a ficha é interceptada em @modal. */
+/** Rotas interceptadas continuam disponíveis; o overlay de cliques é global no AppShell. */
 export default function ProjectsLayout({children,modal}:{children:ReactNode;modal:ReactNode}){
   return <>{children}{modal}</>;
 }

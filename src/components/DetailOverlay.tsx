@@ -13,6 +13,9 @@ export interface DetailOverlayProps{
   onClose?:()=>void;
   /** Layouts complexos podem usar rolagem própria sem duplicar padding. */
   bodyClassName?:string;
+  /** Largura/altura personalizada para preservar mais do painel de fundo. */
+  panelClassName?:string;
+  backdropClassName?:string;
   previousAction?:{label:string;onClick:()=>void};
   nextAction?:{label:string;onClick:()=>void};
   title:string;
@@ -24,7 +27,7 @@ export interface DetailOverlayProps{
   children:ReactNode;
 }
 export function DetailOverlay({
-  title,eyebrow,subtitle,fullHref,previous,next,previousAction,nextAction,onClose,bodyClassName,children,
+  title,eyebrow,subtitle,fullHref,previous,next,previousAction,nextAction,onClose,bodyClassName,panelClassName,backdropClassName,children,
 }:DetailOverlayProps){
   const router=useRouter();
   const headingId=useId();
@@ -49,7 +52,7 @@ export function DetailOverlay({
       }
       if(event.key!=='Tab')return;
       const focusable=Array.from(panel.current?.querySelectorAll<HTMLElement>(
-        'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+        'a[href],button:not([disabled]),iframe,input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
       )??[]).filter(el=>el.getClientRects().length>0&&el.getAttribute('aria-disabled')!=='true');
       if(!focusable.length){
         event.preventDefault();
@@ -75,9 +78,9 @@ export function DetailOverlay({
 
   return <div data-detail-overlay="true"
     className="fixed inset-0 z-[110] flex items-center justify-center p-0 sm:p-3 lg:p-5">
-    <div aria-hidden="true" className="absolute inset-0 bg-black/75 backdrop-blur-[5px]"/>
+    <div aria-hidden="true" className={"absolute inset-0 "+(backdropClassName??"bg-black/75 backdrop-blur-[5px]")}/>
     <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={headingId}
-      className="relative z-10 flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-line bg-surface shadow-[0_28px_100px_rgba(0,0,0,.45)] sm:h-[94dvh] sm:w-[94vw] sm:max-w-[1440px] sm:rounded-2xl">
+      className={"relative z-10 flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-line bg-surface shadow-[0_28px_100px_rgba(0,0,0,.45)] sm:rounded-2xl "+(panelClassName??"sm:h-[94dvh] sm:w-[94vw] sm:max-w-[1440px]")}>
       <header className="shrink-0 border-b border-line bg-surface px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center justify-between gap-3">
           <div className="min-w-0">
