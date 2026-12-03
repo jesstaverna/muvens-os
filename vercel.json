@@ -11,6 +11,10 @@
     {
       "path": "/api/market-sync",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/industrial-radar",
+      "schedule": "0 12 * * 1"
     }
   ]
 }

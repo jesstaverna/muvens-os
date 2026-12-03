@@ -32,3 +32,14 @@ export async function saveIndustrialReview(id:string,fd:FormData){
  if(!saved)return flash(back,'err','Não foi possível salvar; pode haver uma edição simultânea. Reabra e tente novamente.');
  revalidatePath(back);revalidatePath(path);return flash(back,'ok','Evidências industriais salvas. Nenhum envio iniciado.');
 }
+
+export async function setIndustrialWeekly(fd:FormData){
+ const {supabase,profile}=await requireModule('prospeccao');
+ if(profile.role!=='admin')return flash(path,'err','Somente administradores podem alterar a recorrência.');
+ const city=String(fd.get('city')??'');const enable=fd.get('enable')==='on';
+ let names:string[];try{names=industrialCampaigns(city).map(c=>c.name);}catch{return flash(path,'err','Cidade inválida.');}
+ if(enable&&fd.get('ack')!=='on')return flash(path,'err','Confirme o custo de até três consultas por semana.');
+ const {data,error}=await supabase.from('prospect_campaigns').update({auto_weekly:enable}).in('name',names).eq('city',city).select('id');
+ if(error||!data?.length)return flash(path,'err','Prepare as campanhas desta cidade primeiro.');
+ revalidatePath(path);revalidatePath('/prospeccao');return flash(path,'ok',enable?'Cidade habilitada na rotação semanal.':'Pesquisa semanal desta cidade pausada.');
+}
