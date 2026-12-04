@@ -36,3 +36,14 @@ describe('Kanban: abrir ficha sem atrapalhar ações dos cards',()=>{
   expect(board).toContain('relative z-10 text-xs underline');
  });
 });
+
+ it('CRM separa navegação do quadro e arraste dos leads',()=>{
+ const board=source('crm/KanbanBoard.tsx');
+ expect(board).toContain('onPointerDown={beginPan}');
+ expect(board).toContain('el.setPointerCapture(e.pointerId)');
+ expect(board).toContain('el.scrollLeft=p.left-dx');
+ expect(board).toContain(".closest('article,a,button,input,select,textarea,summary,details')");
+ expect(board).toContain('overflow-y-auto overscroll-y-contain');
+ expect(board).toContain('Colunas anteriores');
+ expect(board).toContain('Próximas colunas');
+ });

@@ -69,24 +69,25 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
 
   return (
     <>
-      <PageHeader title="CRM e Leads" subtitle="Funil comercial da Muvens." actions={<>{profile.role==='admin'&&<form action={syncMetaNow}><SubmitButton className="btn" pendingText="Sincronizando Meta…">Sincronizar Meta</SubmitButton></form>}<LinkButton href="/configuracoes#funil" className="btn">Personalizar etapas</LinkButton><LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton></>} />
+      <div className="crm-workspace min-w-0 [&>header]:!mb-3 [&>header]:gap-2 [&>header_.h1]:text-2xl [&>nav]:!mb-2 [&>form]:!mb-3 [&>form]:!p-2">
+      <PageHeader title="CRM e Leads" subtitle="Funil comercial da Muvens." actions={<>{profile.role==='admin'&&<form action={syncMetaNow}><SubmitButton className="btn btn-sm" pendingText="Sincronizando Meta…">Sincronizar Meta</SubmitButton></form>}<LinkButton href="/configuracoes#funil" className="btn btn-sm">Personalizar etapas</LinkButton><LinkButton href="/crm/novo" className="btn btn-primary btn-sm">Novo lead</LinkButton></>} />
 
-      <section className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="mb-3 grid grid-cols-2 gap-2 xl:grid-cols-4 [&_.card]:!rounded-xl [&_.card]:!p-3 [&_.card>div:nth-child(2)]:!mt-1 [&_.card>div:nth-child(2)]:!text-xl [&_.card>div:first-child]:!text-[11px]">
         <Stat label="Leads no mês" value={c.total ?? 0} />
         <Stat label="Taxa de conversão (mês)" value={c.total ? pct((c.won / c.total) * 100) : '—'} hint={`${c.won ?? 0} fechados · ${c.lost ?? 0} perdidos · ${c.open ?? 0} abertos`} />
         <Stat label="Valor fechado (mês)" value={money(c.won_value)} />
         <Stat label="Sem acompanhamento" value={stale} tone={stale ? 'danger' : undefined} hint="Abertos há 3+ dias sem contato" />
       </section>
 
-      {['admin','comercial'].includes(profile.role)&&<CommercialPriorities supabase={supabase} compact/>}
+      {['admin','comercial'].includes(profile.role)&&<CommercialPriorities supabase={supabase} compact collapsed/>}
       {scoreResult.error&&<p className="text-xs text-warn mb-2">Pontuações de questionários indisponíveis.</p>}
       <Tabs current={view} items={[{ key: 'kanban', label: 'Kanban', href: href('kanban') }, { key: 'lista', label: 'Lista', href: href('lista') }, { key: 'calendario', label: 'Calendário', href: href('calendario') }]} />
       <FilterPanel ariaLabel="Filtrar leads" className="flex flex-wrap items-center gap-2"><input type="hidden" name="view" value={view} />
-          <input name="q" defaultValue={q} maxLength={80} placeholder="Buscar nome, empresa, e-mail" className="input min-w-0 flex-[2_1_190px] !py-2.5" aria-label="Buscar leads" />
-          <select name="owner" defaultValue={sp.owner ?? ''} className="input min-w-0 flex-[1_1_145px] !py-2.5" aria-label="Responsável"><option value="">Todos</option>{owners?.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</select>
-          <select name="origin" defaultValue={origin} className="input min-w-0 flex-[1_1_160px] !py-2.5" aria-label="Origem do formulário"><option value="">Todas as origens</option><option value="sites">LP SITE CONTABILIDADE</option><option value="diagnostico">DIAGNÓSTICO SITE</option><option value="gmn">LP GOOGLE MEU NEGÓCIO</option><option value="meta_gmn">META ADS – GOOGLE MEU NEGÓCIO</option></select>
-          <select name="channel" defaultValue={channel} className="input min-w-0 flex-[1_1_145px] !py-2.5" aria-label="Canal de aquisição"><option value="">Todos os canais</option>{channels.map(c => <option key={c} value={c}>{c}</option>)}</select>
-          <button className="btn btn-primary">Aplicar</button>
+          <input name="q" defaultValue={q} maxLength={80} placeholder="Buscar nome, empresa, e-mail" className="input min-w-0 flex-[2_1_190px] !py-1.5" aria-label="Buscar leads" />
+          <select name="owner" defaultValue={sp.owner ?? ''} className="input min-w-0 flex-[1_1_145px] !py-1.5" aria-label="Responsável"><option value="">Todos</option>{owners?.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</select>
+          <select name="origin" defaultValue={origin} className="input min-w-0 flex-[1_1_160px] !py-1.5" aria-label="Origem do formulário"><option value="">Todas as origens</option><option value="sites">LP SITE CONTABILIDADE</option><option value="diagnostico">DIAGNÓSTICO SITE</option><option value="gmn">LP GOOGLE MEU NEGÓCIO</option><option value="meta_gmn">META ADS – GOOGLE MEU NEGÓCIO</option></select>
+          <select name="channel" defaultValue={channel} className="input min-w-0 flex-[1_1_145px] !py-1.5" aria-label="Canal de aquisição"><option value="">Todos os canais</option>{channels.map(c => <option key={c} value={c}>{c}</option>)}</select>
+          <button className="btn btn-primary btn-sm">Aplicar</button>
           {(q||sp.owner||origin||channel)&&<Link href={'/crm?view='+view} className="px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">Limpar filtros</Link>}
       </FilterPanel>
 
@@ -113,6 +114,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
                 <li key={i} className="flex items-center justify-between gap-3 text-sm"><span><span className="text-muted">{dateTimeBR(e.when).slice(-5)}</span> — {e.label}</span><Link href={leadModalHref(e.id,modalFilters)} scroll={false} className="underline">{e.lead}</Link></li>))}</ul></section>))}</div>
         ) : <Empty title="Agenda vazia" text="Defina a próxima ação ou crie lembretes nos leads para vê-los aqui." />
       )}
+      </div>
     </>
   );
 }
