@@ -1,7 +1,9 @@
-import {describe,expect,it} from 'vitest';
+import {describe,expect,it,vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {taskIdForOverlay} from './TaskOverlayWorkspace';
+
+vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn(),back:vi.fn()})}));
 
 describe('Nova tarefa não deve virar ID inválido',()=>{
   it('mantém uma rota estática interceptada para criar tarefa sem 404',()=>{
