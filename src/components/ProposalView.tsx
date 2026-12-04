@@ -7,58 +7,26 @@ export interface ProposalViewData {
   items: { description: string; details?: string | null; billing: 'pontual' | 'mensal'; quantity: number; unit_price: number; line_total: number }[];
 }
 
-const List = ({ items }: { items: string[] }) => (
-  <ul className="space-y-2.5">{items.filter(Boolean).map((t, i) => <li key={i} className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-lime" />{t}</li>)}</ul>
-);
-const Section = ({ n, title, children }: { n: string; title: string; children: React.ReactNode }) => (
-  <section className="border-t border-white/10 py-12 sm:py-16"><div className="mb-6 flex items-baseline gap-4"><span className="text-sm text-lime">{n}</span><h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2></div><div className="max-w-3xl whitespace-pre-line text-base leading-relaxed text-white/75">{children}</div></section>
-);
+import {ArrowRight,CheckCircle2,ClipboardList,Target,PackageCheck,CalendarDays} from 'lucide-react';
 
-/** Visual da proposta (landing page exclusiva). Mesmo componente para preview interno e link público. */
-export function ProposalView({ p }: { p: ProposalViewData }) {
-  const c = normalizeContent(p.content);
-  const oneTime = p.items.filter((i) => i.billing === 'pontual'), monthly = p.items.filter((i) => i.billing === 'mensal');
-  let n = 0; const num = () => String(++n).padStart(2, '0');
-  return (
-    <article className="bg-black text-white" style={{ colorScheme: 'dark' }}>
-      <div className="mx-auto max-w-5xl px-5 sm:px-8">
-        <header className="flex min-h-[70vh] flex-col justify-between py-10 print:min-h-0">
-          <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-lime font-bold text-black">M</span><b className="tracking-wide">MUVENS AGÊNCIA</b></span><span className="text-white/50">Proposta #{p.number}</span></div>
-          <div className="py-16"><p className="mb-5 text-sm uppercase tracking-[0.2em] text-lime">Proposta comercial</p>
-            <h1 className="max-w-4xl text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">{p.title}</h1>
-            <p className="mt-6 text-lg text-white/60">Preparada para <span className="text-white">{p.client_name}</span></p></div>
-          <div className="flex flex-wrap gap-x-10 gap-y-2 text-sm text-white/50">{p.valid_until && <span>Válida até {dateBR(p.valid_until)}</span>}<span className="h-1.5 w-20 self-center rounded-full bg-lime" /></div>
-        </header>
-
-        <Section n={num()} title="Sobre a Muvens">{c.intro || 'A Muvens é uma agência de marketing, design, branding, desenvolvimento web e tráfego pago, focada em transformar presença digital em resultado para o seu negócio.'}</Section>
-        {c.sobre_cliente && <Section n={num()} title={`Sobre ${p.client_name}`}>{c.sobre_cliente}</Section>}
-        {c.expectativas && <Section n={num()} title="O que você espera">{c.expectativas}</Section>}
-        {c.diagnostico && <Section n={num()} title="Contexto e diagnóstico">{c.diagnostico}</Section>}
-        {c.objetivos.some(Boolean) && <Section n={num()} title="Objetivos"><List items={c.objetivos} /></Section>}
-        {c.resultados.some(Boolean) && <Section n={num()} title="Resultados que vamos entregar"><List items={c.resultados} /></Section>}
-        {c.solucao && <Section n={num()} title="A solução">{c.solucao}</Section>}
-        {p.items.length > 0 && <Section n={num()} title="Serviços incluídos"><ul className="space-y-4">{p.items.map((i, k) => <li key={k}><div className="font-medium text-white">{i.description}</div>{i.details && <div className="text-sm text-white/55">{i.details}</div>}</li>)}</ul></Section>}
-        {c.escopo.some(Boolean) && <Section n={num()} title="Escopo detalhado"><List items={c.escopo} /></Section>}
-        {c.entregaveis.some(Boolean) && <Section n={num()} title="Entregáveis"><List items={c.entregaveis} /></Section>}
-        {c.etapas.some((e) => e.title) && <Section n={num()} title="Etapas de execução"><ol className="space-y-5">{c.etapas.filter((e) => e.title).map((e, i) => <li key={i} className="flex gap-4"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-lime text-xs text-lime">{i + 1}</span><div><div className="font-medium text-white">{e.title}</div>{e.description && <div className="text-sm text-white/55">{e.description}</div>}</div></li>)}</ol></Section>}
-        {c.cronograma && <Section n={num()} title="Cronograma">{c.cronograma}</Section>}
-
-        <section className="border-t border-white/10 py-12 sm:py-16">
-          <div className="mb-8 flex items-baseline gap-4"><span className="text-sm text-lime">{num()}</span><h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Investimento</h2></div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {oneTime.length > 0 && <div className="rounded-2xl border border-white/10 p-6"><div className="text-xs uppercase tracking-wider text-white/50">Pagamento pontual</div><div className="mt-2 text-3xl font-semibold">{money(p.subtotal_one_time)}</div>
-              <ul className="mt-4 space-y-1 text-sm text-white/60">{oneTime.map((i, k) => <li key={k} className="flex justify-between gap-4"><span>{i.quantity !== 1 ? `${i.quantity}× ` : ''}{i.description}</span><span>{money(i.line_total)}</span></li>)}</ul></div>}
-            {monthly.length > 0 && <div className="rounded-2xl border border-white/10 p-6"><div className="text-xs uppercase tracking-wider text-white/50">Mensalidade · {p.contract_months} meses</div><div className="mt-2 text-3xl font-semibold">{money(p.subtotal_monthly)}<span className="text-base font-normal text-white/50"> /mês</span></div>
-              <ul className="mt-4 space-y-1 text-sm text-white/60">{monthly.map((i, k) => <li key={k} className="flex justify-between gap-4"><span>{i.description}</span><span>{money(i.line_total)}</span></li>)}</ul></div>}
-          </div>
-          {p.discount_value > 0 && <p className="mt-5 text-sm text-lime">Desconto aplicado: − {money(p.discount_value)}</p>}
-          <div className="mt-6 rounded-2xl bg-lime p-6 text-black"><div className="text-xs uppercase tracking-wider text-black/60">Valor total do contrato</div><div className="mt-1 text-4xl font-semibold">{money(p.total_value)}</div></div>
-          <div className="mt-8 grid gap-6 text-sm text-white/70 sm:grid-cols-2">
-            <div><div className="mb-1 text-xs uppercase tracking-wider text-white/40">Condições de pagamento</div><p className="whitespace-pre-line">{p.payment_terms || (p.installments > 1 ? `Parte pontual em ${p.installments} parcelas.` : 'Conforme combinado.')}</p></div>
-            <div><div className="mb-1 text-xs uppercase tracking-wider text-white/40">Validade</div><p>{p.valid_until ? `Esta proposta é válida até ${dateBR(p.valid_until)}.` : 'Sem prazo de validade definido.'}</p></div>
-          </div>
-        </section>
-      </div>
-    </article>
-  );
+const panel='rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6';
+const Heading=({n,title}:{n:string;title:string})=><div className="mb-5"><p className="text-xs font-semibold uppercase tracking-widest text-neutral-500">{n}</p><h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2></div>;
+const Items=({items}:{items:string[]})=><ul className="grid gap-3 sm:grid-cols-2">{items.filter(Boolean).map((t,i)=><li key={i} className={panel+' flex items-start gap-3'}><CheckCircle2 aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-neutral-700"/><span className="whitespace-pre-line text-sm leading-relaxed">{t}</span></li>)}</ul>;
+export function ProposalView({p}:{p:ProposalViewData}){
+ const c=normalizeContent(p.content);
+ const oneTime=p.items.filter(i=>i.billing==='pontual'),monthly=p.items.filter(i=>i.billing==='mensal');
+ const terms=p.payment_terms||(p.installments>1?'Parte pontual em '+p.installments+' parcelas.':'Conforme combinado.');
+ const context=[['Sobre '+p.client_name,c.sobre_cliente],['Expectativas',c.expectativas],['Contexto e diagnóstico',c.diagnostico],['Solução proposta',c.solucao]].filter(x=>x[1]);
+ return <article data-proposal-view className="bg-[#F7F7F4] text-neutral-900" style={{fontFamily:'"Helvetica Neue", Helvetica, Arial, sans-serif',colorScheme:'light'}}>
+ <header className="bg-black text-white"><div className="mx-auto max-w-5xl px-5 py-6 sm:px-8"><div className="flex flex-wrap items-center justify-between gap-3 text-sm"><span className="flex items-center gap-3"><img src="/logo-muvens.svg" alt="Muvens" className="h-8 w-auto"/><b className="tracking-widest">MUVENS AGÊNCIA</b></span><span className="text-white/60">Proposta #{p.number}</span></div>
+ <div className="grid gap-8 py-10 sm:py-14 lg:grid-cols-[1.6fr_1fr] lg:items-center"><div><p className="text-xs font-semibold uppercase tracking-widest text-[#DCEA1E]">Proposta comercial personalizada</p><h1 className="mt-4 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{p.title}</h1><p className="mt-4 text-lg text-white/75">Preparada para <span className="text-white">{p.client_name}</span></p><a href="#investimento" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#DCEA1E] px-5 py-3 text-sm font-semibold text-black">Ver investimento <ArrowRight className="h-4 w-4"/></a></div>
+ <div className="rounded-2xl border border-white/15 bg-white/5 p-6"><p className="text-xs uppercase tracking-widest text-white/65">Investimento total do contrato</p><p className="mt-2 text-4xl font-semibold text-[#DCEA1E]">{money(p.total_value)}</p>{oneTime.length>0&&<p className="mt-3 text-sm text-white/80">Pontual: {money(p.subtotal_one_time)}</p>}{monthly.length>0&&<p className="mt-2 text-sm text-white/80">Mensalidade: {money(p.subtotal_monthly)} × {p.contract_months} meses</p>}{p.valid_until&&<p className="mt-4 border-t border-white/15 pt-3 text-sm text-white/70">Válida até {dateBR(p.valid_until)}</p>}</div></div></div></header>
+ <main className="mx-auto max-w-5xl space-y-10 px-5 py-8 sm:px-8 sm:py-12">
+ {context.length>0&&<section><Heading n="01 — Contexto" title="O próximo passo para sua empresa"/><div className="grid gap-3 md:grid-cols-2">{context.map(([t,d])=><div className={panel} key={t}><h3 className="font-semibold">{t}</h3><p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-neutral-700">{d}</p></div>)}</div></section>}
+ {(c.objetivos.length>0||c.resultados.length>0)&&<section><Heading n="02 — Objetivos" title="O que queremos alcançar"/>{c.objetivos.length>0&&<Items items={c.objetivos}/ >}{c.resultados.length>0&&<div className="mt-4"><h3 className="mb-3 font-semibold">Resultados que vamos entregar</h3><Items items={c.resultados}/></div>}</section>}
+ <section><Heading n="03 — Escopo" title="O que está incluído"/>{p.items.length>0&&<div className="grid gap-3 sm:grid-cols-2">{p.items.map((i,k)=><div className={panel} key={k}><ClipboardList className="h-6 w-6"/><h3 className="mt-3 font-semibold">{i.description}</h3>{i.details&&<p className="mt-2 whitespace-pre-line text-sm text-neutral-700">{i.details}</p>}</div>)}</div>}{c.escopo.length>0&&<div className="mt-4"><Items items={c.escopo}/></div>}{c.entregaveis.length>0&&<div className="mt-5 rounded-2xl bg-black p-6 text-white"><h3 className="flex items-center gap-2 font-semibold text-[#DCEA1E]"><PackageCheck className="h-5 w-5"/>Entregáveis</h3><ul className="mt-3 space-y-2 text-sm">{c.entregaveis.map((t,i)=><li key={i} className="flex gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#DCEA1E]"/>{t}</li>)}</ul></div>}</section>
+ {(c.etapas.length>0||c.cronograma)&&<section><Heading n="04 — Execução" title="Como vamos trabalhar"/><ol className="space-y-3">{c.etapas.filter(e=>e.title).map((e,i)=><li key={i} className={panel+' flex items-start gap-4'}><span className="rounded-lg bg-[#DCEA1E] px-3 py-2 font-semibold">{String(i+1).padStart(2,'0')}</span><div><h3 className="font-semibold">{e.title}</h3>{e.description&&<p className="mt-1 whitespace-pre-line text-sm text-neutral-700">{e.description}</p>}</div></li>)}</ol>{c.cronograma&&<div className="mt-4 flex gap-3 rounded-xl border border-neutral-200 p-4 text-sm"><CalendarDays className="h-5 w-5 shrink-0"/><div><b>Cronograma</b><p className="mt-1 whitespace-pre-line">{c.cronograma}</p></div></div>}</section>}
+ <section id="investimento" className="scroll-mt-16 rounded-2xl bg-black p-6 text-white sm:p-8"><p className="text-xs font-semibold uppercase tracking-widest text-[#DCEA1E]">05 — Investimento</p><h2 className="mt-2 text-3xl font-semibold">Valores e condições</h2><div className="mt-6 grid gap-3 sm:grid-cols-2">{[[oneTime,'Pagamento pontual',p.subtotal_one_time],[monthly,'Mensalidade',p.subtotal_monthly]].map(([group,title,value],k)=>{const items=group as ProposalViewData['items'];return items.length>0?<div key={k} className="rounded-xl border border-white/20 p-5"><p className="text-sm text-white/70">{String(title)}{k===1?' · '+p.contract_months+' meses':''}</p><p className="mt-2 text-2xl font-semibold">{money(Number(value))}{k===1?' /mês':''}</p><ul className="mt-3 space-y-2 text-sm text-white/80">{items.map((i,j)=><li key={j} className="flex justify-between gap-3"><span>{i.quantity!==1?i.quantity+'× ':''}{i.description}</span><span className="shrink-0">{money(i.line_total)}</span></li>)}</ul></div>:null;})}</div>{p.discount_value>0&&<p className="mt-4 text-sm text-[#DCEA1E]">Desconto aplicado: − {money(p.discount_value)}</p>}<div className="mt-5 rounded-xl bg-[#DCEA1E] p-5 text-black"><p className="text-xs uppercase tracking-wider">Valor total do contrato</p><p className="mt-1 text-4xl font-semibold">{money(p.total_value)}</p></div><div className="mt-5 grid gap-4 text-sm sm:grid-cols-2"><div><h3 className="font-semibold">Condições de pagamento</h3><p className="mt-2 whitespace-pre-line text-white/75">{terms}</p></div><div><h3 className="font-semibold">Validade</h3><p className="mt-2 text-white/75">{p.valid_until?dateBR(p.valid_until):'Sem prazo definido.'}</p></div></div></section>
+ <section className={panel}><Heading n="06 — Muvens" title="Estratégia digital com foco comercial"/><p className="text-sm leading-relaxed text-neutral-700">A Muvens conecta design, marketing e tecnologia para ajudar empresas a serem encontradas e escolhidas.</p>{c.intro&&<p className="mt-3 whitespace-pre-line text-sm text-neutral-700">{c.intro}</p>}</section>
+ </main></article>;
 }
