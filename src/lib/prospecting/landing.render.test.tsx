@@ -28,3 +28,16 @@ it('auditoria do Google: dados observados, o que vemos na auditoria, preço e co
   const h = renderToString(<Audit name="Clínica Sorriso" category="Clínica odontológica" website="https://x.com" rating={4.8} reviews={4} hasPhone fromGoogle site={null} observations={[]} analyzed email="a@b.com" price={{ from: 700, unit: 'unico' }} />);
   for (const t of ['Como está o perfil de', 'Clínica Sorriso', '4,8', 'Avaliações no Google (4', 'Fotos e vídeos', 'O que analisamos no seu perfil', 'a partir de', 'sem garantia de posição', 'mailto:a@b.com']) expect(h).toContain(t);
 });
+
+
+it('indicadores animados preservam valores no HTML e navegação acessível',()=>{
+ const h=renderToString(<Landing name="Empresa X" website={null} site={null} analyzed={true} observations={[]} rating={4.9} reviews={14}/>);
+ expect(h).toContain('4,9');
+ expect(h).toContain('Avaliações registradas');
+ expect(h).toContain('aria-hidden="true"');
+ expect(h).toContain('aria-current="location"');
+ expect(h).toContain('href="#oportunidades"');
+ expect(h).toContain('lucide-star');
+ expect(h).toContain('lucide-message-square-text');
+ expect(h).toContain('lucide-triangle-alert');
+});

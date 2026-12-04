@@ -1,6 +1,6 @@
-.heroEntry {animation: entrance .48s cubic-bezier(.2,.65,.3,1) both;}
+.heroEntry {animation: entrance .48s cubic-bezier(.2,.65,.3,1) backwards;}
 @keyframes entrance {from {opacity:0;transform:translateY(8px)} to {opacity:1;transform:translateY(0)}}
-.metric {min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding:12px 14px;border:1px solid rgba(255,255,255,.10);border-radius:14px;background:rgba(255,255,255,.035);animation:entrance .52s cubic-bezier(.2,.65,.3,1) both;transition:background .2s ease,border-color .2s ease,transform .2s ease;}
+.metric {min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding:12px 14px;border:1px solid rgba(255,255,255,.10);border-radius:14px;background:rgba(255,255,255,.035);animation:entrance .52s cubic-bezier(.2,.65,.3,1) backwards;transition:background .2s ease,border-color .2s ease,transform .2s ease;}
 .metric:nth-child(1){animation-delay:220ms}.metric:nth-child(2){animation-delay:280ms}.metric:nth-child(3){animation-delay:340ms}.metric:nth-child(4){animation-delay:400ms}
 .metricIcon{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:rgba(220,234,30,.10);color:#DCEA1E;border:1px solid rgba(220,234,30,.16);}
 .cta{transition:transform .2s ease,opacity .2s ease,box-shadow .2s ease;}
