@@ -1,6 +1,8 @@
 import type { InboundLead } from './normalize';
 import { GMN_FORM, GMN_CAMPAIGN_KEYS } from './gmn-request';
 
+import { QUOTE_FORM, QUOTE_CAMPAIGN_KEYS } from './quote-request';
+
 const clean = (value: unknown, limit = 500): string | null => typeof value === 'string' ? value.trim().slice(0, limit) || null : null;
 const keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'] as const;
 const MUVENS_BRAND_ID = '7f12f038-a259-4287-b549-5e5e8c7f6ee9';
@@ -23,6 +25,23 @@ export function publicAttribution(body: Record<string, unknown>, origin: string,
 /** First-touch fields, set on insertion only; duplicates retain the original acquisition. */
 export function persistedAttribution(l: InboundLead) {
   const origin = l.extra.capture_origin;
+  if (origin === 'other' && l.extra.origem_formulario === QUOTE_FORM) {
+    const advertising = l.extra.quote_consent_advertising === 'true';
+    const campaign = Object.fromEntries(QUOTE_CAMPAIGN_KEYS.map(k => [k, clean(l.extra['quote_' + k], 200)]));
+    const at = new Date().toISOString();
+    return {
+      ...campaign, campaign_id: campaign.campaign_id ?? campaign.utm_id,
+      form_origin: 'other', form_name: QUOTE_FORM, acquisition_brand_id: MUVENS_BRAND_ID,
+      utm_source: clean(l.extra.utm_source,200), utm_medium: clean(l.extra.utm_medium,200),
+      utm_campaign: clean(l.campaign,200), utm_content: clean(l.ad,200), utm_term: clean(l.extra.utm_term,200),
+      fbclid: advertising ? clean(l.extra.quote_fbclid,200) : null,
+      gclid: advertising ? clean(l.extra.quote_gclid,200) : null,
+      gbraid: advertising ? clean(l.extra.quote_gbraid,200) : null,
+      wbraid: advertising ? clean(l.extra.quote_wbraid,200) : null,
+      consent_advertising: advertising, landing_page_url: clean(l.extra.pagina),
+      acquired_at: at, conversion_at: at,
+    };
+  }
   if (origin === 'gmn') {
     const advertising = l.extra.gmn_consent_advertising === 'true';
     const at = new Date().toISOString();
