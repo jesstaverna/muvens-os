@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {useCallback,useEffect,useId,useRef,type ReactNode} from 'react';
+import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight,ExternalLink,X} from 'lucide-react';
 
 /**
@@ -11,6 +11,7 @@ import {ChevronLeft,ChevronRight,ExternalLink,X} from 'lucide-react';
  */
 export interface DetailOverlayProps{
   onClose?:()=>void;
+  sections?:readonly {id:string;label:string}[];
   /** Layouts complexos podem usar rolagem própria sem duplicar padding. */
   bodyClassName?:string;
   /** Largura/altura personalizada para preservar mais do painel de fundo. */
@@ -27,11 +28,14 @@ export interface DetailOverlayProps{
   children:ReactNode;
 }
 export function DetailOverlay({
-  title,eyebrow,subtitle,fullHref,previous,next,previousAction,nextAction,onClose,bodyClassName,panelClassName,backdropClassName,children,
+  title,eyebrow,subtitle,fullHref,previous,next,previousAction,nextAction,onClose,bodyClassName,panelClassName,backdropClassName,sections,children,
 }:DetailOverlayProps){
   const router=useRouter();
   const headingId=useId();
   const panel=useRef<HTMLDivElement>(null);
+  const viewport=useRef<HTMLDivElement>(null);
+  const [active,setActive]=useState(sections?.[0]?.id??'');
+  function goToSection(id:string){const target=viewport.current?.querySelector<HTMLElement>('#'+id);if(!target||!viewport.current)return;if(target instanceof HTMLDetailsElement)target.open=true;setActive(id);viewport.current.scrollTo({top:viewport.current.scrollTop+target.getBoundingClientRect().top-viewport.current.getBoundingClientRect().top-12,behavior:'smooth'});}
   const closeButton=useRef<HTMLButtonElement>(null);
   const lastFocus=useRef<HTMLElement|null>(null);
   const onCloseRef=useRef(onClose);
@@ -124,8 +128,9 @@ export function DetailOverlay({
             </button>
           </div>
         </div>
+        {sections?.length?<nav aria-label="Seções da ficha" className="flex gap-1 overflow-x-auto pt-3">{sections.map(s=><button key={s.id} type="button" aria-current={active===s.id?'location':undefined} onClick={()=>goToSection(s.id)} className={'shrink-0 rounded-lg px-3 py-2 text-[11px] font-semibold '+(active===s.id?'bg-lime text-black':'text-muted hover:bg-subtle hover:text-fg')}>{s.label}</button>)}</nav>:null}
       </header>
-      <div className={bodyClassName??'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5'}>
+      <div ref={viewport} className={bodyClassName??'min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5'}>
         {children}
       </div>
     </div>

@@ -52,9 +52,9 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
         <span className="text-muted">{[p.category,p.address].filter(Boolean).join(' · ')||'Detalhes e diagnóstico'}</span>
         <span className={`badge ${st.tone}`}>{st.label}</span>
       </div>}
-      <div className="mb-4"><ProspectQuickActions score={p.score} service={SERVICE_LABEL[p.recommended_service??""]} phone={p.phone} email={p.email} website={p.website} whatsapp={siteNumbers} token={p.analyzed_at&&p.status!=="descartado"?p.report_token:null}/></div><div className="grid gap-6 xl:grid-cols-3">
+      <div id="prospect-summary" className="mb-4 scroll-mt-4"><ProspectQuickActions score={p.score} service={SERVICE_LABEL[p.recommended_service??""]} phone={p.phone} email={p.email} website={p.website} whatsapp={siteNumbers} token={p.analyzed_at&&p.status!=="descartado"?p.report_token:null}/></div><div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          <section id="prospect-summary" className="card scroll-mt-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-medium uppercase tracking-wider text-muted">Score técnico (triagem)</div><div className="mt-1 text-4xl font-semibold">{p.score ?? '—'}<span className="text-base font-normal text-muted">/100</span></div><div className="mt-1 text-sm">Serviço sugerido: <b>{SERVICE_LABEL[p.recommended_service ?? ''] ?? '—'}</b></div></div>
+          <section className="card scroll-mt-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-medium uppercase tracking-wider text-muted">Score técnico (triagem)</div><div className="mt-1 text-4xl font-semibold">{p.score ?? '—'}<span className="text-base font-normal text-muted">/100</span></div><div className="mt-1 text-sm">Serviço sugerido: <b>{SERVICE_LABEL[p.recommended_service ?? ''] ?? '—'}</b></div></div>
             <div className="flex flex-wrap gap-2"><form action={analyzeNow.bind(null, id)}><SubmitButton className="btn btn-sm" pendingText="Analisando…">{p.analyzed_at ? 'Reanalisar' : 'Analisar agora'}</SubmitButton></form>
               {!locked && <form action={convertToLead.bind(null, id)}><SubmitButton className="btn btn-sm btn-primary" pendingText="…">Converter em lead</SubmitButton></form>}</div></div>
             {an && <div className="mt-5 border-t border-line pt-4"><h2 className="mb-2 text-sm font-semibold">O que observamos (dados públicos)</h2><ul className="list-disc space-y-1 pl-5 text-sm">{an.observations.map((o) => <li key={o}>{o}</li>)}{!an.observations.length && <li className="list-none text-muted">Nada a destacar.</li>}</ul>
@@ -63,6 +63,9 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
             {p.analysis_error && <p className="mt-3 text-sm text-danger">Erro na última análise: {p.analysis_error}</p>}</section>
 
           {p.email&&!validContactEmail(p.email)&&<p className="card text-sm text-warn">E-mail cadastrado precisa de revisão: formato inválido ou provável placeholder. O endereço original foi preservado; confirme outro contato publicado antes de usar.</p>}
+          <div id="prospect-approach" className="scroll-mt-4">
+            {industrial ? (!locked && <IndustrialReview supabase={supabase} prospect={p}/>) : <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>}
+          </div>
           <div id="prospect-diagnostic" className="scroll-mt-4">
             <DiagnosticEvidence website={p.website} site={site} analyzed={!!p.analyzed_at} error={p.analysis_error}/>
           </div>
@@ -94,9 +97,6 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
                   <div className="mt-4 text-sm"><span className="label">Redes sociais encontradas no site</span>{Object.keys(site.socials).length ? <ul className="space-y-1">{Object.entries(site.socials).map(([k, v]) => <li key={k}><a className="underline" href={v} target="_blank" rel="noreferrer noopener">{k}</a></li>)}</ul> : <span className="text-muted">nenhuma</span>}</div></>)}
               <p className="mt-4 rounded-xl bg-subtle p-3 text-xs text-muted"><Pending>Identidade visual</Pending> {an?.visual?.note}</p></section>)}
 
-          <div id="prospect-approach" className="scroll-mt-4">
-            {industrial ? (!locked && <IndustrialReview supabase={supabase} prospect={p}/>) : <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>}
-          </div>
           <section id="prospect-history" className="space-y-4 scroll-mt-4"><h2 className="text-base font-semibold">Mensagens existentes</h2>
             {!msgs?.length && <p className="text-sm text-muted">Nenhuma mensagem ainda. Analise o prospecto para gerar os rascunhos.</p>}
             {msgs?.map((m) => (

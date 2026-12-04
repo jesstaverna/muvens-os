@@ -3,18 +3,18 @@
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
-import {ChevronLeft,ChevronRight,ClipboardList,ExternalLink,X} from 'lucide-react';
+import {ChevronLeft,ChevronRight,ClipboardList,ExternalLink,X,MessageSquare,FileText,Users,CheckCircle2,Clock} from 'lucide-react';
 import {
   prospectModalHref,prospectBoardHref,type ProspectModalSource,type ProspectNavItem
 } from '@/lib/prospecting/modal-navigation';
 
 const sections=[
-  {id:'prospect-summary',label:'Resumo'},
-  {id:'prospect-qualification',label:'Qualificação'},
-  {id:'prospect-diagnostic',label:'Diagnóstico'},
-  {id:'prospect-approach',label:'Abordagem'},
-  {id:'prospect-history',label:'Histórico'},
-  {id:'prospect-contacts',label:'Contato e ações'}
+  {id:'prospect-summary',label:'Resumo',icon:ClipboardList},
+  {id:'prospect-contacts',label:'Contatos',icon:Users},
+  {id:'prospect-approach',label:'Mensagens e follow-ups',icon:MessageSquare},
+  {id:'prospect-diagnostic',label:'Diagnóstico',icon:FileText},
+  {id:'prospect-qualification',label:'Qualificação',icon:CheckCircle2},
+  {id:'prospect-history',label:'Histórico',icon:Clock}
 ] as const;
 
 export function ProspectDetailOverlay({
@@ -87,6 +87,7 @@ export function ProspectDetailOverlay({
     const viewport=scrollRef.current;
     const target=viewport?.querySelector<HTMLElement>('#'+section);
     if(!viewport||!target)return;
+    if(target instanceof HTMLDetailsElement)target.open=true;
     setActive(section);
     const offset=target.getBoundingClientRect().top-viewport.getBoundingClientRect().top;
     viewport.scrollTo({top:viewport.scrollTop+offset-16,behavior:'smooth'});
@@ -147,7 +148,7 @@ export function ProspectDetailOverlay({
             aria-current={active===section.id?'location':undefined}
             className={'shrink-0 rounded-lg px-3 py-2 text-[11px] font-semibold transition-colors '+
               (active===section.id?'bg-lime text-black':'text-muted hover:bg-subtle hover:text-fg')}>
-            {section.label}
+            <section.icon className="inline h-3.5 w-3.5 mr-1.5" aria-hidden/>{section.label}
           </button>)}
         </nav>
       </header>
