@@ -16,6 +16,7 @@ import { SERVICE_LABEL } from '@/lib/proposal-templates';
 import { FormOriginTag, formOrigin, FORM_ORIGIN_LABELS } from '@/components/FormOriginTag';
 import { creativeLabel } from '@/lib/leads/attribution';
 import { LinkButton } from '@/components/LinkButton';
+import { reportSharePath } from '@/lib/prospecting/short-report';
 import { approachMessage, whatsappLink } from '@/lib/meta/lead-ads';
 
 /** Server-side wrapper: traditional page redirects, modal stays in place. */
@@ -38,13 +39,14 @@ export async function LeadDetailContent({ params,embedded=false }: { params: Pro
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase, profile } = await requireModule('crm');
-  const [{ data: lead }, { data: stages }, { data: owners }, { data: inter }, { data: rem }, { data: props }, { data: qual }] = await Promise.all([
+  const [{ data: lead }, { data: stages }, { data: owners }, { data: inter }, { data: rem }, { data: props }, { data: reports }, { data: qual }] = await Promise.all([
     supabase.from('leads').select('*, pipeline_stages(name, kind)').eq('id', id).maybeSingle(),
     supabase.from('pipeline_stages').select('id, name').eq('active', true).order('position'),
     supabase.from('profiles').select('id, full_name').in('role', ['admin', 'comercial']).eq('active', true),
     supabase.from('lead_interactions').select('id, kind, content, created_at, profiles(full_name)').eq('lead_id', id).order('created_at', { ascending: false }),
     supabase.from('lead_reminders').select('id, title, due_at, done_at').eq('lead_id', id).order('due_at'),
     supabase.from('proposals').select('id, number, title, status, total_value').eq('lead_id', id).order('number', { ascending: false }),
+    supabase.from('prospects').select('id, name, report_token, report_views, analyzed_at').eq('lead_id', id).not('analysis','is',null).order('analyzed_at',{ascending:false}),
     supabase.from('lead_qualifications').select('token, status, answers, score, fit, services, answered_at').eq('lead_id', id).maybeSingle(),
   ]);
   if (!lead) notFound();
@@ -78,6 +80,7 @@ export async function LeadDetailContent({ params,embedded=false }: { params: Pro
             </dl></section>
           {metaGmn && <section className="card"><h2 className="mb-3 text-base font-semibold">Abordagem pelo WhatsApp</h2><p className="mb-3 text-xs text-muted">Use só se o lead não iniciar a conversa. Nada é enviado automaticamente: confira consentimento e regras do WhatsApp Business antes de enviar.</p><p className="whitespace-pre-wrap rounded-lg border border-line p-3 text-sm">{approachMessage(lead.name, lead.company)}</p><div className="mt-3"><CopyButton text={approachMessage(lead.name, lead.company)} label="Copiar mensagem" /></div></section>}
           {(gmn || metaGmn) && <section className="card"><h2 className="mb-3 text-base font-semibold">Diagnóstico Google Meu Negócio</h2><dl className="space-y-3 text-sm">{([["Cidade/UF", lead.cidade_uf], ["Situação do perfil", lead.situacao_perfil], ["Link do perfil", lead.gmn_profile_url], ["Objetivo", lead.objetivo]] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-words">{value || '—'}</dd></div>)}</dl></section>}
+          <section className="card"><h2 className="mb-3 text-base font-semibold">Diagnósticos vinculados</h2>{reports?.length ? <div className="space-y-3">{reports.map(report => { const url=appUrl()+reportSharePath(report.report_token); return <div key={report.id} className="rounded-lg border border-line p-3"><p className="text-sm font-medium">{report.name}</p><p className="mt-1 text-xs text-muted">{report.report_views ?? 0} visualizações · revise antes de enviar</p><div className="mt-3 flex flex-wrap gap-2"><a href={url+'?p=1'} target="_blank" rel="noopener noreferrer" className="btn btn-sm">Visualizar diagnóstico</a><CopyButton text={url} label="Copiar link"/>{(lead.whatsapp || lead.phone) && (()=>{const href=whatsappLink(lead.whatsapp ?? lead.phone, 'Olá! Segue seu diagnóstico da Muvens: '+url);return href?<a href={href} target="_blank" rel="noopener noreferrer" className="btn btn-sm">Enviar via WhatsApp</a>:null;})()}</div></div>;})}</div>:<p className="text-sm text-muted">Nenhum diagnóstico vinculado.</p>}</section>
           <div id="lead-qualification" className="scroll-mt-4">{qual && (() => {
             const a = (qual.answers ?? {}) as Record<string, any>; const base = appUrl(); const url = `${base}/qualificar/${qual.token}`;
             const lab = (list: readonly { v: string; l: string }[], v: string) => list.find((x) => x.v === v)?.l ?? '—';
