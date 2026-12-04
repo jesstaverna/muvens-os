@@ -22,7 +22,7 @@ import {patchQualification} from '@/lib/prospecting/qualification-store';
 export async function saveIndustrialReview(id:string,fd:FormData){
  const {supabase,profile}=await requireModule('prospeccao');
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return flash(path,'err','Prospecto inválido.');
- const back='/prospeccao/'+id;
+ const back=fd.get('radar_overlay')==='1'?path+'?empresa='+encodeURIComponent(id):'/prospeccao/'+id;
  if(!['admin','comercial'].includes(profile.role))return flash(back,'err','Sem permissão para qualificar.');
  const {data:p,error}=await supabase.from('prospects').select('id,source,status,lead_id,prospect_campaigns(name)').eq('id',id).maybeSingle();
  const campaign=Array.isArray(p?.prospect_campaigns)?p?.prospect_campaigns[0]:p?.prospect_campaigns;
@@ -30,7 +30,7 @@ export async function saveIndustrialReview(id:string,fd:FormData){
  const parsed=readIndustrialForm(fd);if(!parsed.success)return flash(back,'err',parsed.error.issues[0]?.message??'Dados inválidos.');
  const saved=await patchQualification(supabase,id,profile.id,{},previous=>({...previous,industrial:parsed.data}));
  if(!saved)return flash(back,'err','Não foi possível salvar; pode haver uma edição simultânea. Reabra e tente novamente.');
- revalidatePath(back);revalidatePath(path);return flash(back,'ok','Evidências industriais salvas. Nenhum envio iniciado.');
+ revalidatePath('/prospeccao/'+id);revalidatePath(path);return flash(back,'ok','Evidências industriais salvas. Nenhum envio iniciado.');
 }
 
 export async function setIndustrialWeekly(fd:FormData){
@@ -49,7 +49,7 @@ import {readIndustrialReview,savedIndustrialDrafts} from '@/lib/prospecting/indu
 import {isSuppressed,type RadarRow,type Suppression} from '@/lib/prospecting/consultative';
 export async function recordIndustrialContact(id:string,fd:FormData){
  const {supabase,profile}=await requireModule('prospeccao');
- const back='/prospeccao/'+id;
+ const back=fd.get('radar_overlay')==='1'?path+'?empresa='+encodeURIComponent(id):'/prospeccao/'+id;
  if(!/^[0-9a-f-]{36}$/i.test(id)||!['admin','comercial'].includes(profile.role))return flash(path,'err','Acesso inválido.');
  const [p,q,b]=await Promise.all([supabase.from('prospects').select('*,prospect_campaigns(name)').eq('id',id).maybeSingle(),supabase.from('prospect_qualifications').select('score_evidence,fit,interest,next_action').eq('prospect_id',id).maybeSingle(),supabase.from('suppression_list').select('email,domain,phone').limit(1000)]);
  const campaign=Array.isArray(p.data?.prospect_campaigns)?p.data?.prospect_campaigns[0]:p.data?.prospect_campaigns;
@@ -63,12 +63,12 @@ export async function recordIndustrialContact(id:string,fd:FormData){
  let conflict=false;
  const saved=await patchQualification(supabase,id,profile.id,{},previous=>{if(JSON.stringify(readIndustrialSequence(previous))!==JSON.stringify(before)){conflict=true;return previous;}const w=readIndustrialWhatsapp(previous);if(action!=='stop'&&(w?.enabled||w?.repliedAt||w?.revokedAt||w?.claim&&w.claim.state!=='accepted')){conflict=true;return previous;}return {...previous,industrialSequence:next,...(action==='stop'&&w?{industrialWhatsapp:{...w,enabled:false}}:{})};});
  if(!saved||conflict)return flash(back,'err','Registro alterado simultaneamente; recarregue.');
- revalidatePath(back);revalidatePath(path);return flash(back,'ok',action==='stop'?'Sequência interrompida.':'Contato registrado. Nenhuma mensagem foi enviada pelo sistema.');
+ revalidatePath('/prospeccao/'+id);revalidatePath(path);return flash(back,'ok',action==='stop'?'Sequência interrompida.':'Contato registrado. Nenhuma mensagem foi enviada pelo sistema.');
 }
 
 import {consentRecord,readIndustrialWhatsapp} from '@/lib/prospecting/industrial-whatsapp';
 export async function saveIndustrialWhatsapp(id:string,fd:FormData){
- const {supabase,profile}=await requireModule('prospeccao');const back='/prospeccao/'+id;
+ const {supabase,profile}=await requireModule('prospeccao');const back=fd.get('radar_overlay')==='1'?path+'?empresa='+encodeURIComponent(id):'/prospeccao/'+id;
  if(profile.role!=='admin'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(id))return flash(path,'err','Apenas administradores podem configurar o envio.');
  const {data:p,error}=await supabase.from('prospects').select('id,status,lead_id,prospect_campaigns(name)').eq('id',id).maybeSingle();
  const c=Array.isArray(p?.prospect_campaigns)?p?.prospect_campaigns[0]:p?.prospect_campaigns;
@@ -84,5 +84,5 @@ export async function saveIndustrialWhatsapp(id:string,fd:FormData){
  return previous;
  });
  if(!valid||!saved)return flash(back,'err','Ação não permitida ou registro alterado. Confira autorização, status e sequência.');
- revalidatePath(back);revalidatePath(path);return flash(back,'ok','Configuração de WhatsApp registrada. Nenhum envio iniciado nesta ação.');
+ revalidatePath('/prospeccao/'+id);revalidatePath(path);return flash(back,'ok','Configuração de WhatsApp registrada. Nenhum envio iniciado nesta ação.');
 }
