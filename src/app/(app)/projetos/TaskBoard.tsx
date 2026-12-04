@@ -97,7 +97,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
               <header className="mb-3 flex items-baseline justify-between px-1.5"><h3 className="text-sm font-semibold">{label}</h3><span className="text-xs text-muted">{items.length}</span></header>
               <div className="max-h-[min(67vh,680px)] min-h-[90px] space-y-2.5 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]">
                 {items.map((t) => (
-                  <article key={t.id} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 transition hover:border-lime/50 hover:shadow-sm active:cursor-grabbing">
+                  <article key={t.id} data-task-card data-task-id={t.id} data-task-title={t.title} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 transition hover:border-lime/50 hover:shadow-sm active:cursor-grabbing">
                     <Link href={`/projetos/tarefas/${t.id}`} scroll={false} draggable={false}
                       aria-label={'Abrir detalhes da tarefa '+t.title}
                       className="absolute inset-0 z-0 rounded-xl outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
