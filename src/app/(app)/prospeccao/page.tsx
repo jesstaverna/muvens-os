@@ -112,7 +112,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." actions={<Link href={nav('novo')} className="btn btn-sm btn-primary"><Plus className="h-4 w-4"/> Nova empresa</Link>} />
+      <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." actions={<a href={nav('novo')} className="btn btn-sm btn-primary"><Plus className="h-4 w-4"/> Nova empresa</a>} />
       <section className="mb-5 space-y-3" aria-label="Funcionalidades de prospecção">
         <div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-sm">Central de prospecção</h2><p className="text-xs text-muted">Escolha uma área para trabalhar</p></div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -121,7 +121,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
             {label:'Radar Industrial',description:'Fabricantes B2B · qualificação e ranking Top 5',href:'/prospeccao/industrial',icon:Factory,active:false},
             {label:'Piloto Automático',description:'Rotinas de pesquisa e acompanhamento',href:'/prospeccao/piloto',icon:Bot,active:false},
             {label:'Inteligência de Mercado',description:'Nichos, demanda e regiões promissoras',href:'/inteligencia-mercado',icon:ChartNoAxesCombined,active:false},
-          ].map(({label,description,href,icon:Icon,active})=><Link key={href} href={href} aria-current={active?'page':undefined} className={'group flex min-w-0 gap-3 rounded-xl border p-4 transition hover:border-lime/60 '+(active?'border-lime/60 bg-lime/5':'border-line bg-card')}><span className={'grid h-10 w-10 shrink-0 place-items-center rounded-lg '+(active?'bg-lime text-black':'bg-subtle text-fg')}><Icon className="h-5 w-5" strokeWidth={1.7}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{label}</span><span className="mt-1 block text-xs leading-relaxed text-muted">{description}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-muted group-hover:text-fg"/></Link>)}
+          ].map(({label,description,href,icon:Icon,active})=><a key={href} href={href} aria-current={active?'page':undefined} className={'group flex min-w-0 gap-3 rounded-xl border p-4 transition hover:border-lime/60 '+(active?'border-lime/60 bg-lime/5':'border-line bg-card')}><span className={'grid h-10 w-10 shrink-0 place-items-center rounded-lg '+(active?'bg-lime text-black':'bg-subtle text-fg')}><Icon className="h-5 w-5" strokeWidth={1.7}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{label}</span><span className="mt-1 block text-xs leading-relaxed text-muted">{description}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-muted group-hover:text-fg"/></a>)}
         </div>
         <div className="flex flex-wrap gap-2 rounded-xl border border-line bg-card p-3" aria-label="Operação comercial">
           {[
@@ -133,8 +133,8 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
             {label:'Funil',href:nav('funil'),icon:Filter,active:tab==='funil'},
             {label:'Fila de e-mails',href:nav('fila'),icon:Mail,active:tab==='fila'},
             {label:'Configurações',href:nav('config'),icon:Settings,active:tab==='config'},
-          ].map(({label,href,icon:Icon,active})=><Link key={href} href={href} aria-current={active?'page':undefined} className={'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition '+(active?'bg-lime text-black':'text-muted hover:bg-subtle hover:text-fg')}><Icon className="h-4 w-4"/>{label}</Link>)}
-          <details className="relative"><summary className="cursor-pointer list-none rounded-lg px-3 py-2 text-xs font-medium text-muted hover:bg-subtle">Mais opções</summary><div className="absolute right-0 top-full z-20 mt-1 min-w-48 rounded-xl border border-line bg-card p-2 shadow-xl"><Link href={nav('resumo')} className="block rounded-lg px-3 py-2 text-xs hover:bg-subtle">Resumo por período</Link><Link href={nav('bloqueios')} className="block rounded-lg px-3 py-2 text-xs hover:bg-subtle">Lista de bloqueio</Link></div></details>
+          ].map(({label,href,icon:Icon,active})=><a key={href} href={href} aria-current={active?'page':undefined} className={'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition '+(active?'bg-lime text-black':'text-muted hover:bg-subtle hover:text-fg')}><Icon className="h-4 w-4"/>{label}</a>)}
+          <details className="relative"><summary className="cursor-pointer list-none rounded-lg px-3 py-2 text-xs font-medium text-muted hover:bg-subtle">Mais opções</summary><div className="absolute right-0 top-full z-20 mt-1 min-w-48 rounded-xl border border-line bg-card p-2 shadow-xl"><a href={nav('resumo')} className="block rounded-lg px-3 py-2 text-xs hover:bg-subtle">Resumo por período</a><a href={nav('bloqueios')} className="block rounded-lg px-3 py-2 text-xs hover:bg-subtle">Lista de bloqueio</a></div></details>
         </div>
       </section>
       {tab==='radar'&&<MarketRecommendations supabase={supabase}/>}
