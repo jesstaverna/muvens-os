@@ -216,7 +216,7 @@ export async function syncMetaNow(){
 export async function saveGmnDiagnostic(id:string,fd:FormData):Promise<InlineLeadActionResult>{
  const {supabase,profile}=await requireModule('crm');
  if(!z.string().uuid().safeParse(id).success||!['admin','comercial'].includes(profile.role))return {ok:false,message:'Sem permissão para criar diagnóstico.'};
- const schema=z.object({situation:z.string().trim().min(5).max(500),findings:z.string().trim().min(5).max(2000),recommendations:z.string().trim().min(5).max(2000),profileUrl:z.union([z.literal(''),z.string().url().max(1000)]).refine(v=>!v||/^https?:\\/\\//i.test(v),'Link inválido.')});
+ const schema=z.object({situation:z.string().trim().min(5).max(500),findings:z.string().trim().min(5).max(2000),recommendations:z.string().trim().min(5).max(2000),profileUrl:z.union([z.literal(''),z.string().url().max(1000)]).refine(v=>!v||v.startsWith('https://')||v.startsWith('http://'),'Link inválido.')});
  const parsed=schema.safeParse({situation:fd.get('situation'),findings:fd.get('findings'),recommendations:fd.get('recommendations'),profileUrl:fd.get('profileUrl')??''});
  if(!parsed.success)return {ok:false,message:'Preencha a situação, análise e recomendações. Confira o link do perfil.'};
  const {data:lead,error:le}=await supabase.from('leads').select('id,name,company,segment,cidade_uf,form_origin,service_interest').eq('id',id).maybeSingle();
