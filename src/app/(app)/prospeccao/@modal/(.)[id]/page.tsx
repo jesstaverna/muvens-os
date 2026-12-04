@@ -14,8 +14,10 @@ export default async function ProspectInterceptedModal({
   searchParams:Promise<{from?:string}>;
 }){
   const {id}=await params;
+  // Static module routes can also match the intercepted dynamic slot on soft navigation.
+  // The main route owns its own 404; never replace a valid dashboard with a slot 404.
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
-    notFound();
+    return null;
 
   const {supabase}=await requireModule('prospeccao');
   const {data:prospect}=await supabase.from('prospects')
