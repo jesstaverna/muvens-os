@@ -41,3 +41,16 @@ it('indicadores animados preservam valores no HTML e navegação acessível',()=
  expect(h).toContain('lucide-message-square-text');
  expect(h).toContain('lucide-triangle-alert');
 });
+
+it('GMN usa template exclusivo sem dimensões genéricas ou métricas inventadas',()=>{
+ const h=renderToString(<Landing name="Empresa Local" service="google_meu_negocio" site={null} observations={['Possui perfil, mas relata poucos contatos.','Revisar informações comerciais.']} analyzed whatsapp="5541999998888"/>);
+ for(const t of ['data-diagnostic-template="gmn"','Possui perfil, mas relata poucos contatos.','Revisar informações comerciais.','Visibilidade nas buscas locais','Pontos essenciais do perfil no Google','Quero melhorar meu perfil no Google','wa.me/5541999998888'])expect(h).toContain(t);
+ for(const t of ['Raio-X digital','Jornada do cliente','Site institucional','Não avaliado','Nota registrada','Avaliações registradas'])expect(h).not.toContain(t);
+});
+it('GMN apresenta métricas registradas e mantém outros serviços no template genérico',()=>{
+ const h=renderToString(<Landing name="Empresa Local" service="google_meu_negocio" site={null} observations={[]} analyzed fromGoogle rating={4.8} reviews={21}/>);
+ for(const t of ['Perfil encontrado','4,8','Nota registrada','Avaliações registradas'])expect(h).toContain(t);
+ const generic=renderToString(<Landing name="Empresa Local" service="site_institucional" site={null} observations={[]} analyzed/>);
+ expect(generic).not.toContain('data-diagnostic-template="gmn"');
+ expect(generic).toContain('Raio-X digital');
+});
