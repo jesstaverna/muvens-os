@@ -21,10 +21,10 @@ export function industrialDrafts(name:string, fact:string, observation:string) {
  const company=clean(name).slice(0,80), detail=clean(fact).slice(0,110), finding=clean(observation).slice(0,180);
  if (!company||!detail||!finding) return [];
  return [
-  {label:'LinkedIn · conexão',text:`Olá! Conheci a ${company} e vi ${detail}. Gostaria de acompanhar o trabalho de vocês por aqui. Podemos nos conectar?`},
-  {label:'LinkedIn · após aceite',text:`Obrigado pela conexão! Vi ${detail} na ${company}.\nSou da Muvens e posso preparar um diagnóstico gratuito de uma página sobre a presença digital da empresa.\nPosso compartilhar com você?`},
-  {label:'WhatsApp ou e-mail · primeiro contato',text:`Olá! Aqui é da Muvens. Ao conhecer a ${company}, observei: ${finding}.\nPosso preparar um diagnóstico gratuito de uma página com sugestões de melhoria.\nFaz sentido enviar para vocês?`},
-  {label:'D+3 · se não houver resposta',text:`Olá! Retomando meu contato sobre o diagnóstico gratuito da ${company}. Posso enviar as sugestões para avaliação?`},
-  {label:'D+7 · se não houver resposta',text:`Olá! Estou encerrando meu contato por aqui. Caso faça sentido receber o diagnóstico da ${company}, fico à disposição. Obrigado!`}
+  {label:'LinkedIn · primeira mensagem',text:'Olá, tudo bem?'},
+  {label:'LinkedIn · após resposta à saudação',text:`Obrigado pela conexão! Vi ${detail} na ${company}.\nSou da Muvens e posso preparar um diagnóstico gratuito de uma página sobre a presença digital da empresa.\nPosso compartilhar com você?`},
+  {label:'WhatsApp · primeira mensagem',text:'Olá, tudo bem?'},
+  {label:'D+3 · após abordagem comercial sem resposta',text:`Olá! Retomando meu contato sobre o diagnóstico gratuito da ${company}. Posso enviar as sugestões para avaliação?`},
+  {label:'D+7 · após abordagem comercial sem resposta',text:`Olá! Estou encerrando meu contato por aqui. Caso faça sentido receber o diagnóstico da ${company}, fico à disposição. Obrigado!`}
  ];
 }

@@ -60,7 +60,8 @@ export function whatsappLink(phone: string | null | undefined, text: string) {
   return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
 }
 
-export const WHATSAPP_INTRO = (name: string, sender: string) => `Olá! Aqui é ${sender}, da Muvens Agência. Vi a ${name} e analisei a presença online de vocês. Posso enviar uma análise rápida e gratuita? Se não quiser receber contato, é só avisar.`;
+export const WHATSAPP_GREETING = 'Olá, tudo bem?';
+export const WHATSAPP_INTRO = (_name: string, _sender: string) => WHATSAPP_GREETING;
 
 /** Rascunho para LEAD DE ANÚNCIO (relacionamento, não é abordagem fria): agradece, apresenta e convida a responder perguntas rápidas. */
 export function draftInboundEmail(p: { name: string; company?: string | null }, s: Sender, qualifyUrl: string) {
