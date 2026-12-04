@@ -94,5 +94,14 @@ export async function qualifyIndustrialNow(){
  if(profile.role!=='admin')return flash(path,'err','Somente administradores podem executar o agente.');
  let result:Awaited<ReturnType<typeof runIndustrialAgent>>;
  try{result=await runIndustrialAgent(createAdminClient(),3);}catch{return flash(path,'err','Não foi possível executar a qualificação automática.');}
- revalidatePath(path);return flash(path,'ok',result.updated+' fichas atualizadas · '+result.failed+' falhas · '+result.remaining+' na fila. Nenhuma mensagem enviada.');
+ revalidatePath(path);return flash(path,'ok',result.updated+' fichas atualizadas · '+result.diagnostics+' diagnósticos · '+result.failed+' falhas · '+result.remaining+' na fila. Nenhuma mensagem enviada.');
+}
+
+export async function diagnoseIndustrialNow(id:string){
+ const {profile}=await requireModule('prospeccao');
+ if(profile.role!=='admin'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(id))return flash(path,'err','Acesso inválido.');
+ const back=path+'?empresa='+encodeURIComponent(id);
+ let result:Awaited<ReturnType<typeof runIndustrialAgent>>;
+ try{result=await runIndustrialAgent(createAdminClient(),1,new Date(),id);}catch{return flash(back,'err','Não foi possível executar o diagnóstico.');}
+ revalidatePath('/prospeccao/'+id);revalidatePath(path);return flash(back,result.diagnostics?'ok':'err',result.diagnostics?'Diagnóstico atualizado. Nenhuma mensagem enviada.':'Diagnóstico ainda pendente ou empresa indisponível. Confira as evidências.');
 }
