@@ -6,6 +6,7 @@ import { extractPeople, type Person } from './people';
 // Regra de redação: só afirmamos o que foi observado ("não encontramos X"), nunca inferimos além disso.
 
 export interface SiteFindings {
+  industrialPages?: {url:string;text:string}[]; // transitório; apenas análise industrial
   reachable: boolean;
   https: boolean;
   finalUrl?: string;

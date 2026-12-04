@@ -2,7 +2,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 type Patch=Record<string,unknown>;
 /** Share the existing internal RLS-protected qualification row. Use a compare-and-swap
  * to prevent concurrent commercial and industrial forms from losing each other's fields. */
-export async function patchQualification(db:SupabaseClient,id:string,userId:string,patch:Patch,merge:(previous:Patch)=>Patch){
+export async function patchQualification(db:SupabaseClient,id:string,userId:string|null,patch:Patch,merge:(previous:Patch)=>Patch){
  const {data:old,error}=await db.from('prospect_qualifications').select('updated_at,score_evidence').eq('prospect_id',id).maybeSingle();
  if(error)return false;
  const raw=old?.score_evidence;

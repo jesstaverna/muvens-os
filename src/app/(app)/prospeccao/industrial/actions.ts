@@ -86,3 +86,13 @@ export async function saveIndustrialWhatsapp(id:string,fd:FormData){
  if(!valid||!saved)return flash(back,'err','Ação não permitida ou registro alterado. Confira autorização, status e sequência.');
  revalidatePath('/prospeccao/'+id);revalidatePath(path);return flash(back,'ok','Configuração de WhatsApp registrada. Nenhum envio iniciado nesta ação.');
 }
+
+import {createAdminClient} from '@/lib/supabase/admin';
+import {runIndustrialAgent} from '@/lib/prospecting/industrial-agent-run';
+export async function qualifyIndustrialNow(){
+ const {profile}=await requireModule('prospeccao');
+ if(profile.role!=='admin')return flash(path,'err','Somente administradores podem executar o agente.');
+ let result:Awaited<ReturnType<typeof runIndustrialAgent>>;
+ try{result=await runIndustrialAgent(createAdminClient(),3);}catch{return flash(path,'err','Não foi possível executar a qualificação automática.');}
+ revalidatePath(path);return flash(path,'ok',result.updated+' fichas atualizadas · '+result.failed+' falhas · '+result.remaining+' na fila. Nenhuma mensagem enviada.');
+}

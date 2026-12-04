@@ -3,6 +3,7 @@ import { classifyEmail, extractEmails } from '@/lib/prospecting/emails';
 import { pickContactLinks } from '@/lib/prospecting/contacts';
 import { extractPeople } from '@/lib/prospecting/people';
 import { extractWhatsappNumbers } from '@/lib/prospecting/phone';
+import {pageText} from '@/lib/prospecting/industrial-agent';
 import { safeFetchText, type SafeFetchOptions } from './net-safe';
 
 /** PageSpeed Insights (API do Google; chave opcional). Não testado contra a API real nesta entrega. */
@@ -17,7 +18,7 @@ export async function pageSpeedScore(url: string, apiKey = process.env.GOOGLE_PA
   } catch { return undefined; }
 }
 
-export async function analyzeSite(website: string, opts: SafeFetchOptions & { withPageSpeed?: boolean; deep?: boolean } = {}): Promise<SiteFindings> {
+export async function analyzeSite(website: string, opts: SafeFetchOptions & { withPageSpeed?: boolean; deep?: boolean; industrial?: boolean } = {}): Promise<SiteFindings> {
   try {
     const { html, finalUrl } = await safeFetchText(website, opts);
     const f = analyzeHtml(html, finalUrl);
@@ -25,6 +26,7 @@ export async function analyzeSite(website: string, opts: SafeFetchOptions & { wi
     const pages = opts.deep === false ? [] : pickContactLinks(html, finalUrl, 3);
     const extra = await Promise.all(pages.map((u) => safeFetchText(u, { ...opts, timeoutMs: Math.min(opts.timeoutMs ?? 8000, 6000), maxBytes: 600_000 }).then((r) => ({ u, html: r.html })).catch(() => null)));
     const all = [{ u: finalUrl, html }, ...extra.filter((x): x is { u: string; html: string } => !!x)];
+    if(opts.industrial)f.industrialPages=all.map(p=>({url:p.u,text:pageText(p.html)}));
     const seen = new Map<string, string>();
     for (const pg of all) for (const e of extractEmails(pg.html)) if (!seen.has(e)) seen.set(e, pg.u);
     f.contacts = [...seen].map(([email, page]) => ({ email, kind: classifyEmail(email), page })).slice(0, 15);
