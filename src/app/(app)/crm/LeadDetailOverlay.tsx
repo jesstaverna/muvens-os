@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight,ExternalLink,Handshake,X} from 'lucide-react';
-import {leadModalHref,type LeadModalFilters} from '@/lib/leads/modal-navigation';
+import {leadModalHref,leadBoardHref,type LeadModalFilters} from '@/lib/leads/modal-navigation';
 
 const sections=[
   {id:'lead-details',label:'Dados do lead'},
@@ -30,7 +30,10 @@ export function LeadDetailOverlay({
   const closeRef=useRef<HTMLButtonElement>(null);
   const scrollRef=useRef<HTMLDivElement>(null);
   const [active,setActive]=useState<string>('lead-details');
-  const close=useCallback(()=>router.back(),[router]);
+  const close=useCallback(()=>{
+    if(window.history.length>1)router.back();
+    else router.replace(leadBoardHref(filters),{scroll:false});
+  },[router,filters]);
 
   useEffect(()=>{
     const lastFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
