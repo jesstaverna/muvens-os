@@ -21,6 +21,7 @@ import {validContactEmail} from '@/lib/prospecting/emails';
 import { DiagnosticEvidence } from './DiagnosticEvidence';
 import { ConsultativeDrafts } from './ConsultativeDrafts';
 import { isIndustrialCampaign } from '@/lib/prospecting/industrial';
+import {ProspectQuickActions} from './ProspectQuickActions';
 import { IndustrialReview } from './industrial/IndustrialReview';
 
 export const maxDuration=60;
@@ -51,7 +52,7 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
         <span className="text-muted">{[p.category,p.address].filter(Boolean).join(' · ')||'Detalhes e diagnóstico'}</span>
         <span className={`badge ${st.tone}`}>{st.label}</span>
       </div>}
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="mb-4"><ProspectQuickActions score={p.score} service={SERVICE_LABEL[p.recommended_service??""]} phone={p.phone} email={p.email} website={p.website} whatsapp={siteNumbers} token={p.analyzed_at&&p.status!=="descartado"?p.report_token:null}/></div><div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <section id="prospect-summary" className="card scroll-mt-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-medium uppercase tracking-wider text-muted">Score técnico (triagem)</div><div className="mt-1 text-4xl font-semibold">{p.score ?? '—'}<span className="text-base font-normal text-muted">/100</span></div><div className="mt-1 text-sm">Serviço sugerido: <b>{SERVICE_LABEL[p.recommended_service ?? ''] ?? '—'}</b></div></div>
             <div className="flex flex-wrap gap-2"><form action={analyzeNow.bind(null, id)}><SubmitButton className="btn btn-sm" pendingText="Analisando…">{p.analyzed_at ? 'Reanalisar' : 'Analisar agora'}</SubmitButton></form>
