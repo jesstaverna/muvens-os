@@ -28,11 +28,11 @@ export function KanbanBoard({ stages, leads, modalFilters }: { stages: KStage[];
   const updateBounds=()=>{const el=boardRef.current;if(el)setBounds({left:el.scrollLeft>2,right:el.scrollLeft+el.clientWidth<el.scrollWidth-2});};
   useEffect(()=>{
     const el=boardRef.current;if(!el)return;
-    const measure=()=>{setHeight(Math.max(300,Math.floor(window.innerHeight-el.getBoundingClientRect().top-24)));updateBounds();};
+    const measure=()=>{setHeight(Math.max(300,Math.floor(window.innerHeight-el.getBoundingClientRect().top-window.scrollY-(window.innerWidth>=1024?24:104))));updateBounds();};
     measure();const ro=new ResizeObserver(measure);
     const workspace=el.closest('.crm-workspace');if(workspace)ro.observe(workspace);
-    ro.observe(el);window.addEventListener('resize',measure);window.addEventListener('scroll',measure,{passive:true});
-    return()=>{ro.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure);cancelAnimationFrame(edgeFrame.current);};
+    ro.observe(el);window.addEventListener('resize',measure);
+    return()=>{ro.disconnect();window.removeEventListener('resize',measure);cancelAnimationFrame(edgeFrame.current);};
   },[]);
   useEffect(()=>{updateBounds();},[stages.length,leads.length,height]);
   function beginPan(e:ReactPointerEvent<HTMLDivElement>){
@@ -40,6 +40,8 @@ export function KanbanBoard({ stages, leads, modalFilters }: { stages: KStage[];
     if(!el||e.pointerType!=='mouse'||e.button!==0||e.defaultPrevented||dragId.current||(e.target as Element).closest('article,a,button,input,select,textarea,summary,details'))return;
     // A barra nativa continua utilizável: não capturar o ponteiro no trilho.
     if(e.clientY>=el.getBoundingClientRect().top+el.clientHeight)return;
+    const target=e.target as HTMLElement;
+    if(target.scrollHeight>target.clientHeight&&target.offsetWidth>target.clientWidth&&e.clientX>=target.getBoundingClientRect().left+target.clientLeft+target.clientWidth)return;
     pan.current={pointer:e.pointerId,x:e.clientX,left:el.scrollLeft,moved:false};
     el.setPointerCapture(e.pointerId);
   }
@@ -107,7 +109,7 @@ export function KanbanBoard({ stages, leads, modalFilters }: { stages: KStage[];
                     className={'group relative cursor-grab select-none rounded-lg border border-line bg-surface p-2.5 transition hover:border-lime/50 hover:shadow-sm active:cursor-grabbing '+(dragging===l.id?'opacity-40':'')}>
                     <div className="flex items-start gap-2">
                       <GripVertical aria-hidden className="h-4 w-4 shrink-0 text-muted"/>
-                      <Link draggable={false} onDragStart={e=>e.preventDefault()} onClick={e=>{if(suppressClick.current)e.preventDefault();}} href={modalFilters?leadModalHref(l.id,modalFilters):'/crm/'+l.id} scroll={false}
+                      <Link draggable={false} onDragStart={e=>e.preventDefault()} onClick={e=>{if(suppressClick.current&&e.detail!==0)e.preventDefault();}} href={modalFilters?leadModalHref(l.id,modalFilters):'/crm/'+l.id} scroll={false}
                         title={l.name} className="min-w-0 flex-1 line-clamp-2 text-[13px] leading-snug font-semibold group-hover:text-lime hover:underline">{l.name}</Link>
                     </div>{l.origin && <div className="mt-1"><FormOriginTag origin={l.origin} /></div>}
                     {l.questionnaire&&<div className={'mt-2 rounded-md px-2 py-1 text-[11px] font-medium '+(l.questionnaire.priority?'bg-lime/15 text-ok':'bg-subtle text-muted')}>Questionário · {l.questionnaire.points}/100 · {l.questionnaire.label}</div>}
