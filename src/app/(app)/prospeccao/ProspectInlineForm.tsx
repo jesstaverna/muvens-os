@@ -12,7 +12,7 @@ export function ProspectInlineForm({
  embedded,action,inlineAction,children,className
 }:{
  embedded:boolean;
- action:(formData:FormData)=>Promise<void>;
+ action?:(formData:FormData)=>Promise<void>;
  inlineAction:(formData:FormData)=>Promise<QualificationSaveResult>;
  children:ReactNode;
  className?:string;

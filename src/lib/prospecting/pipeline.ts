@@ -41,7 +41,7 @@ export async function analyzeProspect(db: SupabaseClient, prospectId: string, op
   if (p.source === 'inbound') { await createInboundDrafts(db, p.id, appUrl()); return { ok: true }; }   // lead de anúncio: relacionamento, não abordagem fria
   const campaign = Array.isArray(p.prospect_campaigns) ? p.prospect_campaigns[0] : p.prospect_campaigns;
   // Industrial candidates require evidence review; do not create generic queue drafts that may be auto-approved.
-  if (isIndustrialCampaign(campaign?.name)) return { ok: true };
+  if (isIndustrialCampaign(campaign?.name)||!['novo','analisado','aprovado'].includes(p.status)) return { ok: true };
   const rows: Record<string, unknown>[] = [];
   if (email) { const m = draftFirstEmail({ name: p.name, category: p.category, city }, scored, sender); rows.push({ prospect_id: p.id, channel: 'email', step: 1, subject: m.subject, body: m.body, status: 'rascunho' }); }
   if (p.phone || site?.whatsappNumbers?.length) rows.push({ prospect_id: p.id, channel: 'whatsapp_manual', step: 1, body: WHATSAPP_INTRO(p.name, sender.name), status: 'rascunho' });

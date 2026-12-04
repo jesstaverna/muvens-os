@@ -16,6 +16,9 @@ import { groupCampaigns } from '@/lib/prospecting/groups';
 import { SERVICE_LABEL } from '@/lib/proposal-templates';
 import { slug } from '@/lib/prospecting/groups';
 import { validContactEmail } from '@/lib/prospecting/emails';
+import {isSuppressed,type Suppression} from '@/lib/prospecting/consultative';
+import {readIndustrialWhatsapp} from '@/lib/prospecting/industrial-whatsapp';
+import {readIndustrialSequence} from '@/lib/prospecting/industrial-sequence';
 
 const B = '/prospeccao';
 const dbErr = (to: string, e: { code?: string; message: string }): never => flash(to, 'err', e.code === '42501' ? 'Seu perfil não tem permissão para esta ação.' : e.code === '23505' ? 'Já existe um registro com este e-mail, site ou local.' : e.code === '23514' ? 'Valor inválido.' : 'Não foi possível concluir a operação.');
@@ -359,13 +362,19 @@ export async function reanalyzeBatch(grp: string): Promise<{ processed: number; 
 
 export async function recordCompactContact(id:string,kind:string,channel:string,_fd:FormData):Promise<ProspectInlineActionResult>{
  const {supabase}=await requireModule('prospeccao');
- if(!/^[0-9a-f-]{36}$/.test(id)||!['sent','replied','stop'].includes(kind))return {ok:false,message:'Ação inválida.'};
- const {data:p,error}=await supabase.from('prospects').select('id,status,notes,source').eq('id',id).maybeSingle();
+ if(!/^[0-9a-f-]{36}$/.test(id)||!['sent','replied','stop','accepted','delivered'].includes(kind))return {ok:false,message:'Ação inválida.'};
+ const [{data:p,error},b,q]=await Promise.all([supabase.from('prospects').select('*').eq('id',id).maybeSingle(),supabase.from('suppression_list').select('email,domain,phone').limit(1000),supabase.from('prospect_qualifications').select('fit,interest,next_action,score_evidence').eq('prospect_id',id).maybeSingle()]);
  if(error||!p||p.source==='inbound'||['descartado','convertido'].includes(p.status))return {ok:false,message:'Contato indisponível.'};
- if(kind==='sent'&&!['whatsapp','email','phone'].includes(channel))return {ok:false,message:'Canal inválido.'};
- const status=kind==='stop'?'descartado':kind==='replied'?'respondeu':p.status==='respondeu'?'respondeu':'contatado';
- const event=kind==='stop'?'Contato encerrado manualmente':kind==='replied'?'Resposta recebida (interesse não confirmado)':'Contato manual registrado · '+channel;
- const notes=[p.notes,new Date().toISOString()+' · '+event].filter(Boolean).join('\n');
+ const wa=readIndustrialWhatsapp(q.data?.score_evidence),seq=readIndustrialSequence(q.data?.score_evidence);
+ if(kind!=='stop'&&(b.error||q.error||(b.data??[]).length>=1000||isSuppressed(p,(b.data??[]) as Suppression[])||q.data?.fit==='poor'||['not_now','not_interested'].includes(q.data?.interest??'')||q.data?.next_action==='none'||wa?.revokedAt||wa?.enabled||seq?.stoppedAt))return {ok:false,message:'Contato bloqueado ou em sequência automática.'};
+ const last=String(p.notes??'').split('\n').filter(e=>e.includes(' · MUVENS:')).at(-1)??'';
+ if(kind==='accepted'&&!(['respondeu','contatado'].includes(p.status)&&last.includes('MUVENS:abordagem')))return {ok:false,message:'Registre o envio da abordagem antes do aceite.'};
+ if(kind==='delivered'&&!(p.status==='respondeu'&&last.includes('MUVENS:aceite')&&p.report_token))return {ok:false,message:'Registre a autorização antes de enviar o diagnóstico.'};
+ if(kind==='sent'&&(!['whatsapp','email','phone'].includes(channel)||p.status==='contatado'||last.includes('MUVENS:abordagem')||last.includes('MUVENS:aceite')||last.includes('MUVENS:diagnostico')))return {ok:false,message:'Revise a etapa atual.'};
+ if(kind==='replied'&&p.status!=='contatado')return {ok:false,message:'A resposta já foi registrada ou não há contato pendente.'};
+ const status=kind==='stop'?'descartado':kind==='replied'||kind==='accepted'||kind==='delivered'?'respondeu':p.status==='respondeu'?'respondeu':'contatado';
+ const event=kind==='stop'?'encerrado · Contato encerrado manualmente':kind==='replied'?'resposta · Resposta recebida (interesse não confirmado)':kind==='accepted'?'aceite · Autorização para compartilhar diagnóstico':kind==='delivered'?'diagnostico · Diagnóstico enviado manualmente':p.status==='respondeu'?'abordagem · Abordagem comercial registrada · '+channel:channel==='email'?'abordagem_inicial · E-mail comercial registrado': 'saudacao · Primeiro contato manual registrado · '+channel;
+ const notes=[p.notes,new Date().toISOString()+' · MUVENS:'+event].filter(Boolean).join('\n');
  const {data:changed,error:err}=await supabase.from('prospects').update({status,notes}).eq('id',id).eq('status',p.status).select('id').maybeSingle();
  if(err||!changed)return {ok:false,message:'Não foi possível registrar. Atualize a ficha.'};
  const {error:cancelError}=await supabase.from('outreach_messages').update({status:'cancelada'}).eq('prospect_id',id).in('status',['rascunho','aprovada']);

@@ -33,7 +33,7 @@ const Yes = ({ v, label }: { v: boolean; label: string }) => <li className="flex
 export async function ProspectDetailContent({params,embedded=false,industrialOverlay=false}:{params:Promise<{id:string}>;embedded?:boolean;industrialOverlay?:boolean}) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const { supabase } = await requireModule('prospeccao');
+  const { supabase, profile } = await requireModule('prospeccao');
   const [{ data: p }, { data: msgs }] = await Promise.all([
     supabase.from('prospects').select('*, prospect_campaigns(name, city)').eq('id', id).maybeSingle(),
     supabase.from('outreach_messages').select('*').eq('prospect_id', id).order('step').order('channel'),
@@ -54,8 +54,8 @@ export async function ProspectDetailContent({params,embedded=false,industrialOve
       <div className="mx-auto max-w-5xl space-y-3">
         <div id="prospect-summary" className="scroll-mt-4"><ProspectQuickActions score={p.score} service={SERVICE_LABEL[p.recommended_service??'']} phone={p.phone} email={p.email} website={p.website} whatsapp={siteNumbers} token={p.analyzed_at&&p.status!=='descartado'?p.report_token:null}/><div className="flex flex-wrap items-center gap-2 mt-2"><span className={'badge '+st.tone}>{st.label}</span>{p.lead_id?<Link href={'/crm/'+p.lead_id} className="btn btn-sm">Abrir lead no CRM</Link>:p.status!=='descartado'&&p.status!=='convertido'&&(p.phone||p.email)&&<form action={convertToLead.bind(null,id)}><SubmitButton className="btn btn-sm" pendingText="Criando…">Converter em lead</SubmitButton></form>}</div></div>
         <CompactProspectAction supabase={supabase} prospect={p} site={site}/>
-        <section className="card !p-4"><div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Diagnóstico resumido</h2><form action={industrial?diagnoseIndustrialNow.bind(null,id):analyzeNow.bind(null,id)}><SubmitButton className="btn btn-sm" pendingText="Analisando…">{p.analyzed_at?'Reanalisar':'Analisar agora'}</SubmitButton></form></div>
-        <ChannelSummary search={[p.name,campaign?.city??p.address].filter(Boolean).join(' ')} input={{name:p.name,website:p.website,site,observations:an?.observations??[],analyzed:!!p.analyzed_at,fromGoogle:p.source==='google_maps'||!!p.maps_url,rating:p.rating,reviews:p.reviews_count,googleDetails:p.google_details}}/>
+        <section className="card !p-4"><div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Diagnóstico resumido</h2>{(!industrial||profile.role==='admin')&&<form action={industrial?diagnoseIndustrialNow.bind(null,id):analyzeNow.bind(null,id)}><SubmitButton className="btn btn-sm" pendingText="Analisando…">{p.analyzed_at?'Reanalisar':'Analisar agora'}</SubmitButton></form>}</div>
+        <ChannelSummary search={[p.name,campaign?.city??p.address].filter(Boolean).join(' ')} input={{name:p.name,website:p.website,site,observations:an?.observations??[],analyzed:!!p.analyzed_at,fromGoogle:p.source==='google_maps',rating:p.rating,reviews:p.reviews_count,googleDetails:p.google_details}}/>
         <p className="text-xs text-muted mt-2">{p.analyzed_at?'Última análise: '+dateTimeBR(p.analyzed_at):'Análise pendente.'} {p.analysis_error?'Última tentativa: '+p.analysis_error:''}</p>
         </section>
         <section className="card !p-4 space-y-2"><h2 className="font-semibold">Últimos registros</h2>{msgs?.filter(m=>m.sent_at).slice(-2).map(m=><p key={m.id} className="text-xs text-muted">{m.channel==='email'?'E-mail':'WhatsApp'} · {dateTimeBR(m.sent_at)}</p>)}{p.notes?<p className="text-xs text-muted whitespace-pre-line line-clamp-3">{String(p.notes).split('\n').filter(Boolean).slice(-2).join('\n')}</p>:<p className="text-xs text-muted">Sem observações registradas.</p>}</section>

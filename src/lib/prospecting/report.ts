@@ -33,7 +33,7 @@ export function buildReport(i: ReportInput): Report {
     { key: 'conversao', title: 'Conversão', items: [{ label: 'WhatsApp no site', ok: k(s?.hasWhatsappLink) }, { label: 'Formulário de contato', ok: k(s?.hasContactForm) }] },
     { key: 'anuncios', title: 'Anúncios e métricas', items: [{ label: 'Pixel / Tag Manager', ok: k(s?.hasAdsPixel) }] },
     { key: 'google', title: 'Google Meu Negócio', items: [
-        { label: 'Perfil encontrado no Google Maps', ok: i.fromGoogle === undefined ? null : i.fromGoogle },
+        { label: 'Perfil encontrado no Google Maps', ok: i.fromGoogle === true ? true : null },
         { label: i.reviews != null ? `Avaliações no Google (${i.reviews}${i.rating ? ` · nota ${String(i.rating).replace('.', ',')}` : ''})` : 'Avaliações no Google', ok: i.reviews == null ? null : i.reviews >= 15 && (i.rating ?? 5) >= 4 },
         { label: 'Telefone no perfil', ok: i.fromGoogle ? !!i.hasPhone : null }, { label: 'Site no perfil', ok: i.fromGoogle ? hasSite : null },
         ...(i.fromGoogle && i.googleDetails ? [{ label: `Fotos no perfil (${i.googleDetails.photos_count ?? 0}${(i.googleDetails.photos_count ?? 0) >= 10 ? '+' : ''})`, ok: (i.googleDetails.photos_count ?? 0) >= 5 }, { label: 'Horário de funcionamento cadastrado', ok: !!i.googleDetails.has_hours }] : []),
@@ -45,7 +45,7 @@ export function buildReport(i: ReportInput): Report {
     return { ...p, status: st, summary: st === 'desconhecido' ? (i.analyzed && !reach ? 'Não dá para medir sem um site acessível' : 'Ainda não analisado') : st === 'ok' ? 'Tudo certo no que verificamos' : `Pontos a melhorar: ${bad.join(', ')}` };
   });
   const score = i.score ?? null;
-  const level = score == null ? 'indefinida' : score >= 60 ? 'alta' : score >= 30 ? 'media' : 'baixa';
+  const level = score == null ? 'indefinida' : score > 60 ? 'alta' : score >= 30 ? 'media' : 'baixa';
   const headline = i.analyzed && !hasSite ? `Não encontramos um site cadastrado para ${i.name} — vale confirmar` : i.analyzed && hasSite && !reach ? `Não conseguimos acessar o site de ${i.name} durante a análise` : !i.analyzed ? `Diagnóstico de presença digital de ${i.name}` :
     level === 'alta' ? `${i.name} tem bastante espaço para crescer no digital` : level === 'media' ? `${i.name} tem boas oportunidades de melhoria no digital` : `${i.name} já tem uma boa base digital, com ajustes pontuais`;
   const strengths = pillars.flatMap((p) => p.items.filter((x) => x.ok === true).map((x) => x.label));
