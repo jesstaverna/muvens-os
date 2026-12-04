@@ -77,6 +77,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
     <>
       <PageHeader title="Configurações" subtitle="Equipe e permissões, clientes do portal, funil comercial, integrações e auditoria." />
       <Tabs current={tab} items={tabs} />
+      {profile.role === 'admin' && <Link href="/configuracoes/relatorios" className="btn mb-4">Relatórios automáticos por e-mail</Link>}
 
       {tab === 'equipe' && (
         <div className="space-y-6">
