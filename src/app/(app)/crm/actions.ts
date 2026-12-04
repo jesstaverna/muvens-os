@@ -92,10 +92,14 @@ export async function updateLeadInline(id:string,fd:FormData):Promise<InlineLead
 /** Usado pelo Kanban (arrastar) e pelo seletor de etapa. Retorna mensagem de erro ou null. */
 export async function moveLead(id: string, stageId: string, lostReason?: string): Promise<string | null> {
   const { supabase } = await requireModule('crm');
+  if(!z.string().uuid().safeParse(id).success||!z.string().uuid().safeParse(stageId).success)return 'Etapa ou lead inválido.';
+  const {data:stage,error:stageError}=await supabase.from('pipeline_stages').select('id,kind').eq('id',stageId).eq('active',true).maybeSingle();
+  if(stageError||!stage)return 'Etapa indisponível.';
+  if(stage.kind==='lost'&&!lostReason?.trim())return 'Informe o motivo da perda.';
   const patch: Record<string, unknown> = { stage_id: stageId };
   if (lostReason) patch.lost_reason = lostReason.trim();
-  const { error } = await supabase.from('leads').update(patch).eq('id', id);
-  if (error) return error.code === '23514' ? 'Informe o motivo da perda.' : 'Não foi possível mover o lead.';
+  const { data,error } = await supabase.from('leads').update(patch).eq('id', id).select('id').maybeSingle();
+  if (error||!data) return error?.code === '23514' ? 'Informe o motivo da perda.' : 'Não foi possível mover o lead.';
   revalidatePath('/crm');
   revalidatePath(`/crm/${id}`);
   return null;
