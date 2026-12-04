@@ -1,7 +1,7 @@
 import { after } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { analyzeProspect } from '@/lib/prospecting/pipeline';
-import { ingestLead, submitQualification, type IngestResult } from './ingest';
+import { ingestLead, isQuoteCapture, submitQualification, type IngestResult } from './ingest';
 import { resendProvider } from '@/integrations/email';
 import { sendDiagnosisRequestAlert } from './alert';
 import { normalizeLead } from './normalize';
@@ -19,7 +19,7 @@ export async function intakeLead(db: SupabaseClient, raw: unknown, appUrl: strin
   if (r.ok && !r.duplicate && r.leadId && answers) {   // perguntas respondidas no formulário: pontua antes do 1º contato (e-mail de alerta único, abaixo)
     try { const { data: q } = await db.from('lead_qualifications').select('token').eq('lead_id', r.leadId).maybeSingle(); if (q?.token && (await submitQualification(db, q.token, answers, null)).ok) { const sc = scoreAnswers(answers); qual = { a: answers, score: sc.score, fit: sc.fit }; } } catch { /* o lead já está no CRM */ }
   }
-  if (r.ok && !r.duplicate && r.leadId && (/diagnóstico gratuito/i.test(lead.interest ?? '') || lead.interest === SITES_SERVICE)) { try { await sendDiagnosisRequestAlert(db, resendProvider(), appUrl, r.leadId, { site: lead.website, instagram: lead.instagram, source: lead.source, campaign: lead.campaign, ad: lead.ad, qual, ...(lead.interest === SITES_SERVICE ? { sites: { modalidade: lead.extra.modalidade, prazo: lead.extra.prazo, orcamento: lead.extra.orcamento, triagem: lead.extra.triagem_sugerida } } : {}) }); } catch { /* o lead já está no CRM */ } }
+  if (r.ok && !r.duplicate && r.leadId && !isQuoteCapture(lead) && (/diagnóstico gratuito/i.test(lead.interest ?? '') || lead.interest === SITES_SERVICE)) { try { await sendDiagnosisRequestAlert(db, resendProvider(), appUrl, r.leadId, { site: lead.website, instagram: lead.instagram, source: lead.source, campaign: lead.campaign, ad: lead.ad, qual, ...(lead.interest === SITES_SERVICE ? { sites: { modalidade: lead.extra.modalidade, prazo: lead.extra.prazo, orcamento: lead.extra.orcamento, triagem: lead.extra.triagem_sugerida } } : {}) }); } catch { /* o lead já está no CRM */ } }
   if (r.ok && r.needsAnalysis && r.prospectId) { const id = r.prospectId; after(async () => { try { await analyzeProspect(db, id, { site: { withPageSpeed: false } }); } catch { /* o worker tenta de novo */ } }); }
   return r;
 }

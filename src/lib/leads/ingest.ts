@@ -9,8 +9,10 @@ import type { InboundLead } from './normalize';
 import { persistedAttribution } from './attribution';
 
 /** Capturas do Google Meu Negócio (LP e formulário instantâneo da Meta): só CRM, sem prospecto/análise de site. */
+import { QUOTE_FORM } from './quote-request';
+export const isQuoteCapture = (l: InboundLead) => l.extra.capture_origin === 'other' && l.extra.origem_formulario === QUOTE_FORM;
 export const isGmnCapture = (l: InboundLead) => l.extra.capture_origin === 'gmn' || l.extra.capture_origin === 'meta_gmn';
-const noteOf = (l: InboundLead) => [l.interest && `Interesse: ${l.interest}`, `Origem: ${l.source}`, l.campaign && `Campanha: ${l.campaign}`, l.ad && `Anúncio: ${l.ad}`, l.website && `Site: ${l.website}`, l.instagram && `Instagram: ${l.instagram}`, l.message && `Mensagem: ${l.message}`, ...Object.entries(l.extra).filter(([k]) => (l.extra.capture_origin !== 'gmn' || (!k.startsWith('gmn_') && !k.startsWith('utm_') && !['fbclid', 'pagina'].includes(k))) && (l.extra.capture_origin !== 'meta_gmn' || (!k.startsWith('meta_') && k !== 'capture_origin'))).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`)].filter(Boolean).join('\n');
+const noteOf = (l: InboundLead) => [l.interest && `Interesse: ${l.interest}`, `Origem: ${l.source}`, l.campaign && `Campanha: ${l.campaign}`, l.ad && `Anúncio: ${l.ad}`, l.website && `Site: ${l.website}`, l.instagram && `Instagram: ${l.instagram}`, l.message && `Mensagem: ${l.message}`, ...Object.entries(l.extra).filter(([k]) => (!isQuoteCapture(l) || !k.startsWith('quote_')) && (l.extra.capture_origin !== 'gmn' || (!k.startsWith('gmn_') && !k.startsWith('utm_') && !['fbclid', 'pagina'].includes(k))) && (l.extra.capture_origin !== 'meta_gmn' || (!k.startsWith('meta_') && k !== 'capture_origin'))).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`)].filter(Boolean).join('\n');
 
 /** Cria rascunhos de relacionamento (e-mail + WhatsApp assistido) para um prospecto de anúncio. Nada é enviado: o e-mail espera aprovação. */
 export async function createInboundDrafts(db: SupabaseClient, prospectId: string, appUrl: string) {
@@ -43,7 +45,7 @@ export async function ingestLead(db: SupabaseClient, l: InboundLead, appUrl: str
     const { data: same } = await db.from('leads').select('id').eq('meta_lead_id', metaId).maybeSingle();
     if (same) return { ok: true, duplicate: true, leadId: same.id };
   }
-  const { data: lead, error } = await db.from('leads').insert({ name: l.name, company: l.company, email: l.email, phone: l.phone, whatsapp: l.phone, source: l.source, service_interest: l.interest, stage_id: stage.id, ...persistedAttribution(l), notes: noteOf(l), next_action: l.interest ? `Pedido: ${l.interest} — enviar o diagnóstico e entrar em contato` : 'Revisar rascunho de contato e qualificar o lead' }).select('id').single();
+  const { data: lead, error } = await db.from('leads').insert({ name: l.name, company: l.company, email: l.email, phone: l.phone, whatsapp: l.phone, source: l.source, service_interest: l.interest, stage_id: stage.id, ...persistedAttribution(l), notes: noteOf(l), next_action: isQuoteCapture(l) ? 'Entrar em contato e preparar orçamento do site' : l.interest ? `Pedido: ${l.interest} — enviar o diagnóstico e entrar em contato` : 'Revisar rascunho de contato e qualificar o lead' }).select('id').single();
   if (error) {
     if (error.code !== '23505') return { ok: false, error: error.message };
     if (metaId && /meta_lead_id/.test(error.message)) { const { data: same } = await db.from('leads').select('id').eq('meta_lead_id', metaId).maybeSingle(); if (same) return { ok: true, duplicate: true, leadId: same.id }; }
@@ -60,14 +62,14 @@ export async function ingestLead(db: SupabaseClient, l: InboundLead, appUrl: str
     }
     if (ex) {
       const interaction = await db.from('lead_interactions').insert({ lead_id: ex.id, kind: 'sistema', content: `Novo contato via ${l.source}.\n${noteOf(l)}` });
-      if (isGmnCapture(l) && interaction.error) return { ok: false, error: 'Falha ao registrar novo contato' };
+      if ((isGmnCapture(l) || isQuoteCapture(l)) && interaction.error) return { ok: false, error: 'Falha ao registrar novo contato' };
     }
-    if (isGmnCapture(l) && !ex?.id) return { ok: false, error: 'Contato duplicado não localizado' };
+    if ((isGmnCapture(l) || isQuoteCapture(l)) && !ex?.id) return { ok: false, error: 'Contato duplicado não localizado' };
     return { ok: true, duplicate: true, leadId: ex?.id };
   }
   await db.from('lead_interactions').insert({ lead_id: lead!.id, kind: 'sistema', content: `${l.interest ? `Pedido de ${l.interest.toLowerCase()}` : 'Lead recebido'} via ${l.source}.\n${noteOf(l)}` });
   // The GMN service is not a website diagnosis: retain the CRM lead only.
-  if (isGmnCapture(l)) return { ok: true, leadId: lead!.id, prospectId: null, needsAnalysis: false };
+  if (isGmnCapture(l) || isQuoteCapture(l)) return { ok: true, leadId: lead!.id, prospectId: null, needsAnalysis: false };
   const { data: pr, error: pErr } = await db.from('prospects').insert({ name: l.company ?? l.name, website: l.website, email: l.email, phone: l.phone, source: 'inbound', lead_id: lead!.id, status: 'novo' }).select('id').single();
   let prospectId: string | null = pr?.id ?? null;
   if (pErr) { prospectId = null; await db.from('lead_interactions').insert({ lead_id: lead!.id, kind: 'sistema', content: 'Não foi criado o prospecto para análise (e-mail ou site já cadastrado na Prospecção).' }); }
