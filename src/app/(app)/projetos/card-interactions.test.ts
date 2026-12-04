@@ -16,9 +16,11 @@ describe('Kanban: abrir ficha sem atrapalhar ações dos cards',()=>{
  });
  it('CRM abre a ficha por qualquer área do card e mantém Mover independente',()=>{
   const board=source('crm/KanbanBoard.tsx');
-  expect(board).toContain('absolute inset-0 z-0 rounded-xl');
-  expect(board).toContain('aria-label={\'Abrir ficha de \'+l.name}');
-  expect(board).toContain('<details className="relative z-10 text-xs">');
+  expect(board).toContain('draggable={!pending}');
+  expect(board).toContain('suppressClick.current||e.defaultPrevented');
+  expect(board).toContain(".closest('a,button,details,input,select,textarea')");
+  expect(board).toContain('router.push(modalFilters?leadModalHref(l.id,modalFilters)');
+  expect(board).toContain('<details className="relative text-xs" onClick={e=>e.stopPropagation()}');
   expect(board).toContain('move(l.id, x)');
  });
  it('Prospecção mantém cards clicáveis e links de CRM separados',()=>{
