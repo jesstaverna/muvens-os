@@ -1,0 +1,7 @@
+import {channelSummary} from '@/lib/prospecting/channel-summary';
+import type {ReportInput} from '@/lib/prospecting/report';
+import {Globe,MapPin,Share2,MousePointerClick,BarChart3} from 'lucide-react';
+const icons={site:Globe,google:MapPin,social:Share2,presence:MousePointerClick,ads:BarChart3};
+export function ChannelSummary({input,search}:{input:ReportInput;search:string}){
+ return <div className="divide-y divide-line">{channelSummary(input).map(r=>{const Icon=icons[r.key as keyof typeof icons];const query=encodeURIComponent(search+(r.key==='social'?' Instagram LinkedIn Facebook':r.key==='presence'?' empresa serviços': ''));const href=r.key==='google'?'https://www.google.com/maps/search/?api=1&query='+query:r.key==='ads'?'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=BR&q='+encodeURIComponent(input.name)+'&search_type=keyword_unordered':'https://www.google.com/search?q='+query;return <div key={r.key} className="flex items-start gap-3 py-2.5"><Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted"/><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-2 gap-y-1"><b className="text-sm">{r.title}</b><span className={'text-[11px] '+(r.status==='Revisar'?'text-warn':'text-muted')}>{r.status}</span></div><p className="text-xs leading-relaxed text-muted">{r.detail}</p></div>{r.key!=='site'&&<a className="shrink-0 text-xs underline text-muted hover:text-fg" href={href} target="_blank" rel="noopener noreferrer">Verificar</a>}</div>})}</div>
+}

@@ -10,10 +10,8 @@ import {
 
 const sections=[
   {id:'prospect-summary',label:'Resumo',icon:ClipboardList},
-  {id:'prospect-contacts',label:'Contatos',icon:Users},
-  {id:'prospect-approach',label:'Mensagens e follow-ups',icon:MessageSquare},
+  {id:'prospect-approach',label:'Mensagens',icon:MessageSquare},
   {id:'prospect-diagnostic',label:'Diagnóstico',icon:FileText},
-  {id:'prospect-qualification',label:'Qualificação',icon:CheckCircle2},
   {id:'prospect-history',label:'Histórico',icon:Clock}
 ] as const;
 

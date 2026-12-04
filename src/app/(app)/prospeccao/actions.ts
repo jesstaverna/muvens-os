@@ -356,3 +356,19 @@ export async function reanalyzeBatch(grp: string): Promise<{ processed: number; 
   try { const r = await reanalyzeNextBatch(supabase, scope, 3); return { processed: r.processed, remaining: r.remaining }; }
   catch (e) { return { processed: 0, remaining: 0, error: e instanceof Error ? e.message : 'Falha na reanálise.' }; }
 }
+
+export async function recordCompactContact(id:string,kind:string,channel:string,_fd:FormData):Promise<ProspectInlineActionResult>{
+ const {supabase}=await requireModule('prospeccao');
+ if(!/^[0-9a-f-]{36}$/.test(id)||!['sent','replied','stop'].includes(kind))return {ok:false,message:'Ação inválida.'};
+ const {data:p,error}=await supabase.from('prospects').select('id,status,notes,source').eq('id',id).maybeSingle();
+ if(error||!p||p.source==='inbound'||['descartado','convertido'].includes(p.status))return {ok:false,message:'Contato indisponível.'};
+ if(kind==='sent'&&!['whatsapp','email','phone'].includes(channel))return {ok:false,message:'Canal inválido.'};
+ const status=kind==='stop'?'descartado':kind==='replied'?'respondeu':p.status==='respondeu'?'respondeu':'contatado';
+ const event=kind==='stop'?'Contato encerrado manualmente':kind==='replied'?'Resposta recebida (interesse não confirmado)':'Contato manual registrado · '+channel;
+ const notes=[p.notes,new Date().toISOString()+' · '+event].filter(Boolean).join('\n');
+ const {data:changed,error:err}=await supabase.from('prospects').update({status,notes}).eq('id',id).eq('status',p.status).select('id').maybeSingle();
+ if(err||!changed)return {ok:false,message:'Não foi possível registrar. Atualize a ficha.'};
+ const {error:cancelError}=await supabase.from('outreach_messages').update({status:'cancelada'}).eq('prospect_id',id).in('status',['rascunho','aprovada']);
+ revalidatePath(B);revalidatePath(B+'/industrial');revalidatePath(B+'/'+id);
+ return {ok:!cancelError,message:cancelError?'Contato registrado; confira a fila de mensagens pendentes.':'Registro atualizado.'};
+}

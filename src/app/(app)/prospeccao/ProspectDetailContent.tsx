@@ -23,11 +23,14 @@ import { ConsultativeDrafts } from './ConsultativeDrafts';
 import { isIndustrialCampaign } from '@/lib/prospecting/industrial';
 import {ProspectQuickActions} from './ProspectQuickActions';
 import { IndustrialReview } from './industrial/IndustrialReview';
+import { diagnoseIndustrialNow } from './industrial/actions';
+import { ChannelSummary } from './ChannelSummary';
+import { CompactProspectAction } from './CompactProspectAction';
 
 export const maxDuration=60;
 const Yes = ({ v, label }: { v: boolean; label: string }) => <li className="flex items-center justify-between gap-3"><span>{label}</span><span className={`badge ${v ? 'bg-lime/40' : 'border-amber-500/40 text-warn'}`}>{v ? 'encontrado' : 'não encontrado'}</span></li>;
 
-export async function ProspectDetailContent({params,embedded=false}:{params:Promise<{id:string}>;embedded?:boolean}) {
+export async function ProspectDetailContent({params,embedded=false,industrialOverlay=false}:{params:Promise<{id:string}>;embedded?:boolean;industrialOverlay?:boolean}) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase } = await requireModule('prospeccao');
@@ -47,34 +50,25 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
 
   return (
     <>
-      {!embedded?<PageHeader title={p.name} subtitle={[p.category, p.address].filter(Boolean).join(' · ') || undefined} actions={<><span className={`badge ${st.tone}`}>{st.label}</span><LinkButton href="/prospeccao" className="btn btn-sm">← Prospecção</LinkButton></>} />:
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-subtle/40 px-4 py-3 text-xs">
-        <span className="text-muted">{[p.category,p.address].filter(Boolean).join(' · ')||'Detalhes e diagnóstico'}</span>
-        <span className={`badge ${st.tone}`}>{st.label}</span>
-      </div>}
-      <div id="prospect-summary" className="mb-4 scroll-mt-4"><ProspectQuickActions score={p.score} service={SERVICE_LABEL[p.recommended_service??""]} phone={p.phone} email={p.email} website={p.website} whatsapp={siteNumbers} token={p.analyzed_at&&p.status!=="descartado"?p.report_token:null}/></div><div className="grid gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
-          <section className="card scroll-mt-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-medium uppercase tracking-wider text-muted">Score técnico (triagem)</div><div className="mt-1 text-4xl font-semibold">{p.score ?? '—'}<span className="text-base font-normal text-muted">/100</span></div><div className="mt-1 text-sm">Serviço sugerido: <b>{SERVICE_LABEL[p.recommended_service ?? ''] ?? '—'}</b></div></div>
-            <div className="flex flex-wrap gap-2"><form action={analyzeNow.bind(null, id)}><SubmitButton className="btn btn-sm" pendingText="Analisando…">{p.analyzed_at ? 'Reanalisar' : 'Analisar agora'}</SubmitButton></form>
-              {!locked && <form action={convertToLead.bind(null, id)}><SubmitButton className="btn btn-sm btn-primary" pendingText="…">Converter em lead</SubmitButton></form>}</div></div>
-            {an && <div className="mt-5 border-t border-line pt-4"><h2 className="mb-2 text-sm font-semibold">O que observamos (dados públicos)</h2><ul className="list-disc space-y-1 pl-5 text-sm">{an.observations.map((o) => <li key={o}>{o}</li>)}{!an.observations.length && <li className="list-none text-muted">Nada a destacar.</li>}</ul>
-              <p className="mt-3 text-sm">{(p.analysis as { need_score?: number } | null)?.need_score != null ? <>Necessidade <b>{(p.analysis as { need_score: number }).need_score}</b> · alcance de contato <b>{(((p.analysis as { contact_bonus?: number }).contact_bonus ?? 0) >= 0 ? '+' : '') + ((p.analysis as { contact_bonus?: number }).contact_bonus ?? 0)}</b> = {p.score}/100. <span className="text-muted">{((p.analysis as { reasons?: string[] }).reasons ?? []).filter((x) => /\([+-]\d+\)/.test(x)).join(' · ')}</span></> : null}</p>
-              <p className="mt-3 text-xs text-muted">Pontuação por regras simples (editáveis no código) e não por estatística; use como triagem, não como verdade. Última análise: {dateTimeBR(p.analyzed_at)}.</p></div>}
-            {p.analysis_error && <p className="mt-3 text-sm text-danger">Erro na última análise: {p.analysis_error}</p>}</section>
-
+      {!embedded&&<PageHeader title={p.name} subtitle={[p.category,p.address].filter(Boolean).join(' · ')||undefined} actions={<LinkButton href="/prospeccao" className="btn btn-sm">← Prospecção</LinkButton>}/>}
+      <div className="mx-auto max-w-5xl space-y-3">
+        <div id="prospect-summary" className="scroll-mt-4"><ProspectQuickActions score={p.score} service={SERVICE_LABEL[p.recommended_service??'']} phone={p.phone} email={p.email} website={p.website} whatsapp={siteNumbers} token={p.analyzed_at&&p.status!=='descartado'?p.report_token:null}/><div className="flex flex-wrap items-center gap-2 mt-2"><span className={'badge '+st.tone}>{st.label}</span>{p.lead_id?<Link href={'/crm/'+p.lead_id} className="btn btn-sm">Abrir lead no CRM</Link>:p.status!=='descartado'&&p.status!=='convertido'&&(p.phone||p.email)&&<form action={convertToLead.bind(null,id)}><SubmitButton className="btn btn-sm" pendingText="Criando…">Converter em lead</SubmitButton></form>}</div></div>
+        <CompactProspectAction supabase={supabase} prospect={p} site={site}/>
+        <section className="card !p-4"><div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Diagnóstico resumido</h2><form action={industrial?diagnoseIndustrialNow.bind(null,id):analyzeNow.bind(null,id)}><SubmitButton className="btn btn-sm" pendingText="Analisando…">{p.analyzed_at?'Reanalisar':'Analisar agora'}</SubmitButton></form></div>
+        <ChannelSummary search={[p.name,campaign?.city??p.address].filter(Boolean).join(' ')} input={{name:p.name,website:p.website,site,observations:an?.observations??[],analyzed:!!p.analyzed_at,fromGoogle:p.source==='google_maps'||!!p.maps_url,rating:p.rating,reviews:p.reviews_count,googleDetails:p.google_details}}/>
+        <p className="text-xs text-muted mt-2">{p.analyzed_at?'Última análise: '+dateTimeBR(p.analyzed_at):'Análise pendente.'} {p.analysis_error?'Última tentativa: '+p.analysis_error:''}</p>
+        </section>
+        <section className="card !p-4 space-y-2"><h2 className="font-semibold">Últimos registros</h2>{msgs?.filter(m=>m.sent_at).slice(-2).map(m=><p key={m.id} className="text-xs text-muted">{m.channel==='email'?'E-mail':'WhatsApp'} · {dateTimeBR(m.sent_at)}</p>)}{p.notes?<p className="text-xs text-muted whitespace-pre-line line-clamp-3">{String(p.notes).split('\n').filter(Boolean).slice(-2).join('\n')}</p>:<p className="text-xs text-muted">Sem observações registradas.</p>}</section>
+        <details className="card !p-3" id="prospect-approach"><summary className="cursor-pointer font-semibold text-sm">Mensagens e follow-ups · todas as etapas</summary><div className="mt-3 space-y-3">
           {p.email&&!validContactEmail(p.email)&&<p className="card text-sm text-warn">E-mail cadastrado precisa de revisão: formato inválido ou provável placeholder. O endereço original foi preservado; confirme outro contato publicado antes de usar.</p>}
-          <div id="prospect-approach" className="scroll-mt-4">
-            {industrial && p.status!=='respondeu' ? (!locked && <IndustrialReview supabase={supabase} prospect={p}/>) : <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>}
+          <div className="scroll-mt-4">
+            {<ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>} {industrial&&<IndustrialReview supabase={supabase} prospect={p} overlay={industrialOverlay}/>}
           </div>
-          <div id="prospect-diagnostic" className="scroll-mt-4">
+          </div></details>
+          <details id="prospect-diagnostic" className="card !p-3"><summary className="cursor-pointer font-semibold text-sm">Diagnóstico completo e evidências</summary><div className="mt-3 space-y-3">
+          <div className="scroll-mt-4">
             <DiagnosticEvidence website={p.website} site={site} analyzed={!!p.analyzed_at} error={p.analysis_error}/>
           </div>
-          <div id="prospect-qualification" className="scroll-mt-4">
-            {p.source !== 'inbound'
-              ?<QualificationCard supabase={supabase} id={id} locked={['descartado','convertido'].includes(p.status)} embedded={embedded}/>
-              :<div className="card text-sm text-muted">Este contato é inbound. A qualificação de prospecção direta não se aplica.</div>}
-          </div>
-
           {p.analyzed_at && p.report_token && p.status !== 'descartado' && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted">Proposta online:</span><span className={`badge ${p.report_views ? 'bg-lime/50 text-fg' : 'text-muted'}`} title="Pode incluir leitores automáticos de e-mail; as aberturas feitas por você pelos botões do sistema não contam.">{p.report_views ? `Aberto ${p.report_views}× · última em ${dateTimeBR(p.report_last_viewed_at)}` : 'Ainda não aberto'}</span><a className="btn btn-sm btn-primary" href={`/diagnostico/${p.report_token}?p=1`} target="_blank" rel="noreferrer noopener">Ver proposta online</a></div>}
           {p.analyzed_at && p.report_token === undefined && <p className="rounded-lg border border-amber-500/40 px-4 py-3 text-sm text-warn">O link público do diagnóstico ainda não está ativo: falta aplicar a migração 12 no Supabase (arquivo <code>supabase/atualizacoes/C_link_publico_diagnostico.sql</code>, rodar uma vez no SQL Editor).</p>}
           <Diagnostico fromGoogle={p.source === 'google_maps'} hasPhone={!!p.phone} googleDetails={p.google_details} share={p.report_token && p.analyzed_at && p.status !== 'descartado' ? { token: p.report_token, phone: p.phone, email: p.email } : undefined} name={p.name} category={p.category} website={p.website} rating={p.rating} reviews={p.reviews_count} score={p.score} service={p.recommended_service} site={site} observations={an?.observations ?? []} analyzed={!!p.analyzed_at && !!an} generatedAt={p.analyzed_at ? dateTimeBR(p.analyzed_at) : undefined} />
@@ -97,7 +91,16 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
                   <div className="mt-4 text-sm"><span className="label">Redes sociais encontradas no site</span>{Object.keys(site.socials).length ? <ul className="space-y-1">{Object.entries(site.socials).map(([k, v]) => <li key={k}><a className="underline" href={v} target="_blank" rel="noreferrer noopener">{k}</a></li>)}</ul> : <span className="text-muted">nenhuma</span>}</div></>)}
               <p className="mt-4 rounded-xl bg-subtle p-3 text-xs text-muted"><Pending>Identidade visual</Pending> {an?.visual?.note}</p></section>)}
 
-          <section id="prospect-history" className="space-y-4 scroll-mt-4"><h2 className="text-base font-semibold">Mensagens existentes</h2>
+          </div></details>
+          <details id="prospect-qualification" className="card !p-3"><summary className="cursor-pointer font-semibold text-sm">Qualificação e critérios</summary><div className="mt-3">          <div className="scroll-mt-4">
+            {p.source !== 'inbound'
+              ?<QualificationCard supabase={supabase} id={id} locked={['descartado','convertido'].includes(p.status)} embedded={embedded}/>
+              :<div className="card text-sm text-muted">Este contato é inbound. A qualificação de prospecção direta não se aplica.</div>}
+          </div>
+
+</div></details>
+          <details id="prospect-history" className="card !p-3"><summary className="cursor-pointer font-semibold text-sm">Histórico completo e mensagens registradas</summary><div className="mt-3 space-y-3">{p.notes&&<p className="whitespace-pre-wrap text-xs text-muted">{p.notes}</p>}</div>
+          <section className="space-y-4 scroll-mt-4"><h2 className="text-base font-semibold">Mensagens existentes</h2>
             {!msgs?.length && <p className="text-sm text-muted">Nenhuma mensagem ainda. Analise o prospecto para gerar os rascunhos.</p>}
             {msgs?.map((m) => (
               <article key={m.id} className="card"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="text-sm font-medium">{m.channel === 'email' ? 'E-mail' : 'WhatsApp (assistido)'} · {m.step === 1 ? '1º contato' : `follow-up ${m.step - 1}`}</div><span className="badge">{MESSAGE_STATUS[m.status]}{m.sent_at ? ` · ${dateTimeBR(m.sent_at)}` : ''}</span></div>
@@ -113,9 +116,8 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
                   {m.channel === 'whatsapp_manual' && m.status === 'rascunho' && !locked && (whatsappLink(p.phone, m.body) ? <><a className="btn btn-sm btn-primary" href={whatsappLink(p.phone, m.body)!} target="_blank" rel="noreferrer noopener">Abrir no WhatsApp</a><form action={markWhatsappSent.bind(null, m.id, id)}><SubmitButton className="btn btn-sm" pendingText="…">Já enviei</SubmitButton></form></> : <span className="text-xs text-muted">Sem telefone válido.</span>)}
                   {m.channel === 'whatsapp_manual' && <CopyButton text={m.body} label="Copiar texto" />}
                   {['rascunho', 'aprovada', 'falhou'].includes(m.status) && <form action={cancelMessage.bind(null, m.id, id)}><SubmitButton className="btn btn-sm" pendingText="…">Cancelar</SubmitButton></form>}</div></article>))}</section>
-        </div>
-
-        <aside id="prospect-contacts" className="space-y-6 scroll-mt-4">
+        </details>
+        <details id="prospect-contacts" className="card !p-3"><summary className="cursor-pointer font-semibold text-sm">Contatos e dados cadastrais</summary><div className="space-y-3 mt-3">
           <section className="card text-sm"><h2 className="mb-3 text-base font-semibold">Dados</h2><dl className="space-y-2">
             <div className="flex justify-between gap-3"><dt className="text-muted">Site</dt><dd className="truncate">{p.website ? <a className="underline" href={p.website} target="_blank" rel="noreferrer noopener">{p.website_domain}</a> : '—'}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">E-mail</dt><dd className="truncate">{p.email ?? '—'}{emailFromSite && <span className="ml-1 text-xs text-muted">(achado no site)</span>}</dd></div><div className="flex justify-between gap-3"><dt className="text-muted">Telefone</dt><dd>{p.phone ?? '—'}</dd></div>
@@ -125,10 +127,10 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
             {p.maps_url && <a className="mt-3 inline-block underline" href={p.maps_url} target="_blank" rel="noreferrer noopener">Ver no Google Maps</a>}
             {p.lead_id && <Link href={`/crm/${p.lead_id}`} className="mt-3 block underline">Ver lead no CRM</Link>}</section>
           {!locked && <section className="card"><h2 className="mb-3 text-base font-semibold">Resultado do contato</h2><div className="space-y-2">
-            <form action={setProspectStatus.bind(null, id, 'respondeu')}><SubmitButton className="btn btn-sm w-full" pendingText="…" confirm="Marcar como respondeu? Os follow-ups são cancelados.">Respondeu / demonstrou interesse</SubmitButton></form>
+            <form action={setProspectStatus.bind(null, id, 'respondeu')}><SubmitButton className="btn btn-sm w-full" pendingText="…" confirm="Marcar como respondeu? Os follow-ups são cancelados.">Respondeu à mensagem</SubmitButton></form>
             <form action={setProspectStatus.bind(null, id, 'descartado')}><SubmitButton className="btn btn-sm w-full" pendingText="…" confirm="Descartar este prospecto?">Descartar</SubmitButton></form></div>
             <p className="mt-3 text-xs text-muted">Se a pessoa pedir para não receber mais, use a lista de bloqueio (aba “Lista de bloqueio”).</p></section>}
-        </aside>
+        </div></details>
       </div>
     </>
   );
