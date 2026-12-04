@@ -6,7 +6,7 @@ import { requireModule } from '@/lib/session';
 import { PageHeader, Field, Empty } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { LeadForm } from './LeadForm';
-import { addInteraction,addInteractionInline,addReminder,addReminderInline,completeReminder,completeReminderInline,updateLead,updateLeadInline,deleteLead,type InlineLeadActionResult } from './actions';
+import { addInteraction,addInteractionInline,addReminder,addReminderInline,completeReminder,completeReminderInline,updateLead,updateLeadInline,deleteLead,saveGmnDiagnostic,type InlineLeadActionResult } from './actions';
 import {ModalActionForm} from './ModalActionForm';
 import type {ReactNode} from 'react';
 import { dateTimeBR, money } from '@/lib/format';
@@ -40,14 +40,14 @@ export async function LeadDetailContent({ params,embedded=false }: { params: Pro
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase, profile } = await requireModule('crm');
-  const [{ data: lead }, { data: stages }, { data: owners }, { data: inter }, { data: rem }, { data: props }, { data: reports }, { data: qual }] = await Promise.all([
+  const [{ data: lead }, { data: stages }, { data: owners }, { data: inter }, { data: rem }, { data: props }, { data: reports, error: reportError }, { data: qual }] = await Promise.all([
     supabase.from('leads').select('*, pipeline_stages(name, kind)').eq('id', id).maybeSingle(),
     supabase.from('pipeline_stages').select('id, name').eq('active', true).order('position'),
     supabase.from('profiles').select('id, full_name').in('role', ['admin', 'comercial']).eq('active', true),
     supabase.from('lead_interactions').select('id, kind, content, created_at, profiles(full_name)').eq('lead_id', id).order('created_at', { ascending: false }),
     supabase.from('lead_reminders').select('id, title, due_at, done_at').eq('lead_id', id).order('due_at'),
     supabase.from('proposals').select('id, number, title, status, total_value').eq('lead_id', id).order('number', { ascending: false }),
-    supabase.from('prospects').select('id, name, report_token, report_views, analyzed_at').eq('lead_id', id).not('analysis','is',null).order('analyzed_at',{ascending:false}),
+    supabase.from('prospects').select('id, name, report_token, report_views, analyzed_at, analysis, recommended_service').eq('lead_id', id).not('analysis','is',null).order('analyzed_at',{ascending:false}),
     supabase.from('lead_qualifications').select('token, status, answers, score, fit, services, answered_at').eq('lead_id', id).maybeSingle(),
   ]);
   if (!lead) notFound();
@@ -69,6 +69,12 @@ export async function LeadDetailContent({ params,embedded=false }: { params: Pro
           {lead.client_id && <LinkButton href={`/clientes/${lead.client_id}`} className="btn">Ver cliente</LinkButton>}
           <LinkButton href={`/propostas/nova?lead=${lead.id}`} className="btn btn-primary">Criar proposta</LinkButton>
         </>} />}
+      <section id="lead-diagnostic" className="card mb-4 scroll-mt-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Diagnóstico do cliente</h2>{reports?.length?<span className="badge">Disponível para revisão</span>:<span className="badge">Pendente</span>}</div>
+        {reportError&&<p className="text-sm text-warn">Não foi possível carregar os diagnósticos. Confira as permissões de acesso.</p>}
+        {(()=>{const report=reports?.find(r=>r.recommended_service==='google_meu_negocio');const a=report?.analysis as {gmn_draft?:{situation?:string;findings?:string;recommendations?:string;profileUrl?:string};observations?:string[]}|undefined;const d=a?.gmn_draft;return <details open={!report} className="rounded-lg border border-line p-3"><summary className="cursor-pointer font-medium">{report?'Editar diagnóstico de Google Meu Negócio':'Criar diagnóstico de Google Meu Negócio'}</summary><ModalActionForm action={saveGmnDiagnostic.bind(null,id)} className="mt-3 space-y-3"><p className="text-xs text-muted">Registre a análise e as recomendações. O link público é criado no mesmo modelo da Prospecção. Não inclua dados pessoais no texto.</p><Field label="Link do perfil no Google (opcional)"><input name="profileUrl" type="url" className="input" defaultValue={d?.profileUrl??lead.gmn_profile_url??''}/></Field><Field label="Situação atual"><textarea name="situation" required maxLength={500} rows={2} className="input" defaultValue={d?.situation??lead.situacao_perfil??''}/></Field><Field label="Análise e evidências"><textarea name="findings" required maxLength={2000} rows={4} className="input" defaultValue={d?.findings??a?.observations?.[0]??''}/></Field><Field label="Recomendações e plano de ação"><textarea name="recommendations" required maxLength={2000} rows={4} className="input" defaultValue={d?.recommendations??a?.observations?.[1]??''}/></Field><SubmitButton className="btn btn-primary" pendingText="Salvando…">{report?'Salvar diagnóstico':'Gerar diagnóstico e link'}</SubmitButton></ModalActionForm></details>;})()}
+        {reports?.map(report=>{const url=(appUrl().endsWith('/')?appUrl().slice(0,-1):appUrl())+reportSharePath(report.report_token);const href=whatsappLink(lead.whatsapp??lead.phone,'Olá! Segue seu diagnóstico gratuito da Muvens: '+url);return <div key={report.id} className="rounded-lg border border-line p-3 space-y-2"><p className="font-medium">{report.name}</p><p className="break-all text-xs text-muted">{url} · {report.report_views??0} visualizações</p><div className="flex flex-wrap gap-2"><a href={url+'?p=1'} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">Ver diagnóstico</a><CopyButton text={url} label="Copiar link"/>{href&&<a href={href} target="_blank" rel="noopener noreferrer" className="btn btn-sm">Enviar via WhatsApp</a>}</div></div>;})}
+      </section>
       <div className="grid gap-6 xl:grid-cols-3">
         <div id="lead-details" className="card scroll-mt-4 xl:col-span-2"><h2 className="mb-5 text-base font-semibold">Dados do lead</h2>
           <LeadForm action={updateLead.bind(null, id)} inlineAction={embedded?updateLeadInline.bind(null,id):undefined} stages={stages ?? []} owners={owners ?? []} lead={lead} currentStage={st} submitLabel="Salvar alterações" /></div>
@@ -82,7 +88,6 @@ export async function LeadDetailContent({ params,embedded=false }: { params: Pro
           {metaGmn && <section className="card"><h2 className="mb-3 text-base font-semibold">Abordagem pelo WhatsApp</h2><p className="mb-3 text-xs text-muted">Use só se o lead não iniciar a conversa. Nada é enviado automaticamente: confira consentimento e regras do WhatsApp Business antes de enviar.</p><p className="whitespace-pre-wrap rounded-lg border border-line p-3 text-sm">{approachMessage(lead.name, lead.company)}</p><div className="mt-3"><CopyButton text={approachMessage(lead.name, lead.company)} label="Copiar mensagem" /></div></section>}
           {(gmn || metaGmn) && <section className="card"><h2 className="mb-3 text-base font-semibold">Diagnóstico Google Meu Negócio</h2><dl className="space-y-3 text-sm">{([["Cidade/UF", lead.cidade_uf], ["Situação do perfil", lead.situacao_perfil], ["Link do perfil", lead.gmn_profile_url], ["Objetivo", lead.objetivo]] as [string, string | null | undefined][]).map(([label, value]) => <div key={label}><dt className="label">{label}</dt><dd className="break-words">{value || '—'}</dd></div>)}</dl></section>}
           <CommercialEmailComposer email={lead.email} company={lead.company??lead.name} name={lead.name} inbound={!!origin} blocked={st?.kind==='lost'} reportUrl={reports?.[0]?.report_token?appUrl()+reportSharePath(reports[0].report_token):undefined}/>
-          <section className="card"><h2 className="mb-3 text-base font-semibold">Diagnósticos vinculados</h2>{reports?.length ? <div className="space-y-3">{reports.map(report => { const url=appUrl()+reportSharePath(report.report_token); return <div key={report.id} className="rounded-lg border border-line p-3"><p className="text-sm font-medium">{report.name}</p><p className="mt-1 text-xs text-muted">{report.report_views ?? 0} visualizações · revise antes de enviar</p><div className="mt-3 flex flex-wrap gap-2"><a href={url+'?p=1'} target="_blank" rel="noopener noreferrer" className="btn btn-sm">Visualizar diagnóstico</a><CopyButton text={url} label="Copiar link"/>{(lead.whatsapp || lead.phone) && (()=>{const href=whatsappLink(lead.whatsapp ?? lead.phone, 'Olá! Segue seu diagnóstico da Muvens: '+url);return href?<a href={href} target="_blank" rel="noopener noreferrer" className="btn btn-sm">Enviar via WhatsApp</a>:null;})()}</div></div>;})}</div>:<p className="text-sm text-muted">Nenhum diagnóstico vinculado.</p>}</section>
           <div id="lead-qualification" className="scroll-mt-4">{qual && (() => {
             const a = (qual.answers ?? {}) as Record<string, any>; const base = appUrl(); const url = `${base}/qualificar/${qual.token}`;
             const lab = (list: readonly { v: string; l: string }[], v: string) => list.find((x) => x.v === v)?.l ?? '—';
