@@ -21,3 +21,15 @@ export function leadNeighbors<T extends {id:string}>(items:readonly T[],id:strin
     next:index>=0&&index<items.length-1?items[index+1]:null
   };
 }
+
+/** URL de retorno seguro quando a ficha é aberta sem histórico de navegação. */
+export function leadBoardHref(filters:LeadModalFilters):string{
+ const qs=new URLSearchParams();
+ if(filters.from!=='kanban')qs.set('view',filters.from);
+ if(filters.q)qs.set('q',filters.q.trim().slice(0,80));
+ if(filters.owner)qs.set('owner',filters.owner);
+ if(['sites','diagnostico','gmn','meta_gmn'].includes(filters.origin??''))qs.set('origin',filters.origin!);
+ if(filters.channel)qs.set('channel',filters.channel);
+ const search=qs.toString();
+ return '/crm'+(search?'?'+search:'');
+}
