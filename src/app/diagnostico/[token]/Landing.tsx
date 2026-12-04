@@ -16,7 +16,8 @@ export function Landing(props: Props) {
   const site = props.site;
   const googleRating = typeof props.rating === 'number' && props.rating >= 1 && props.rating <= 5 ? props.rating : null;
   const goodReputation = googleRating != null && googleRating >= 4.5 && (props.reviews ?? 0) >= 15;
-  const siteMissing = props.analyzed && !r.hasSite;
+  const gmnFocus = props.service === 'google_meu_negocio';
+  const siteMissing = !gmnFocus && props.analyzed && !r.hasSite;
   const siteUnreachable = props.analyzed && r.hasSite && !r.reachable;
   const headline = goodReputation ? props.name + ': sua reputação já é um diferencial. Sua presença digital pode ir além.' : props.name + ': um olhar estratégico sobre sua presença digital.';
   const phone = props.whatsapp?.replace(/\D/g, '');
@@ -30,8 +31,9 @@ export function Landing(props: Props) {
     ...(r.reachable && site?.https ? ['Conexão HTTPS identificada no site.'] : []),
   ];
   const dimIcons={site:Globe,google:MapPin,social:Share2,presence:MousePointerClick,ads:BarChart3};
-  const dims=channelSummary(props).map(d=>({...d,icon:dimIcons[d.key as keyof typeof dimIcons]}));
+  const dims=channelSummary(props).map(d=>({...d,...(gmnFocus && d.key==='site' && !props.website ? {status:'Não verificado' as const,detail:'Site não avaliado neste diagnóstico de Google Meu Negócio.'}:{}),icon:dimIcons[d.key as keyof typeof dimIcons]}));
   const opportunities = [
+    ...(gmnFocus ? props.observations.map((finding,index)=>({title:index===0?'Situação do perfil no Google':'Próxima etapa no Google',finding,source:'Informações declaradas no formulário; validação complementar pendente',why:'A presença local facilita a descoberta de serviços.',impact:'Pode facilitar contatos de potenciais clientes, sem garantia de resultados.',action:index===0?'Confirmar a situação do perfil com o responsável e revisar as informações disponíveis.':'Definir e executar o plano de configuração ou otimização do perfil conforme a situação confirmada.'})) : []),
     ...(siteMissing ? [{title:'Presença digital própria', finding:'Não localizamos um site vinculado à empresa nos dados disponíveis. Isso não confirma sua inexistência.', source:'Endereço de site registrado na coleta', why:'Um site pode reunir informações, serviços e canais de contato em um ambiente próprio.', impact:'Pode facilitar a pesquisa e a decisão de potenciais clientes.', action:'Confirmar se já existe um site. Se não existir, avaliar a criação de um site institucional.'}] : []),
     ...(siteUnreachable ? [{title:'Disponibilidade do site',finding:'O endereço registrado não abriu durante a análise.',source:'Consulta ao endereço do site',why:'A disponibilidade é importante para que visitantes consultem informações.',impact:'Pode reduzir obstáculos de acesso se a falha for recorrente.',action:'Confirmar disponibilidade e diagnosticar a causa antes de propor mudanças.'}] : []),
     ...(r.reachable && site?.https === false ? [{title:'Conexão segura',finding:'HTTPS não identificado na coleta.',source:'Consulta técnica ao site',why:'Uma conexão protegida é relevante para a confiança do visitante.',impact:'Pode melhorar a segurança da navegação.',action:'Verificar certificado e redirecionamentos HTTPS.'}] : []),
@@ -98,7 +100,7 @@ export function Landing(props: Props) {
       <section className="rounded-2xl bg-black p-6 text-white sm:p-8"><p className="text-xs font-semibold uppercase tracking-widest text-[#DCEA1E]">Quem é a Muvens</p><h2 className="mt-3 max-w-3xl text-3xl font-semibold sm:text-4xl">{MUVENS.tagline}</h2><p className="mt-4 max-w-3xl leading-relaxed text-white/80">{MUVENS.about}</p></section>
       <section className="rounded-2xl bg-[#DCEA1E] p-6 text-center sm:p-10"><h2 className="mx-auto max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">Vamos conversar sobre as oportunidades de {props.name}?</h2><p className="mx-auto mt-4 max-w-xl">Uma conversa gratuita e sem compromisso para entender quais ações fazem sentido para o seu negócio.</p><div className="mt-6"><Cta dark/></div></section>
     </main>
-    <footer className="border-t border-neutral-200 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-5 py-6 text-xs text-neutral-600 sm:px-8"><img src="/logo-muvens.svg" alt="Muvens" className="h-6 rounded bg-black p-1"/><p>Análise preliminar baseada em informações públicas; não substitui auditoria completa. {props.generatedAt && 'Registro da análise: '+props.generatedAt+'.'} <a href="/privacidade" className="underline">Privacidade</a></p></div></footer>
+    <footer className="border-t border-neutral-200 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-5 py-6 text-xs text-neutral-600 sm:px-8"><img src="/logo-muvens.svg" alt="Muvens" className="h-6 rounded bg-black p-1"/><p>Análise preliminar baseada nas informações disponíveis; não substitui auditoria completa. {props.generatedAt && 'Registro da análise: '+props.generatedAt+'.'} <a href="/privacidade" className="underline">Privacidade</a></p></div></footer>
     {cta && <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black p-3 text-center sm:hidden"><Cta/></div>}
   </div>;
 }
