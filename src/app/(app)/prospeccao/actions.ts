@@ -370,12 +370,12 @@ export async function recordCompactContact(id:string,kind:string,channel:string,
  const last=String(p.notes??'').split('\n').filter(e=>e.includes(' · MUVENS:')).at(-1)??'';
  if(kind==='accepted'&&!(['respondeu','contatado'].includes(p.status)&&last.includes('MUVENS:abordagem')))return {ok:false,message:'Registre o envio da abordagem antes do aceite.'};
  if(kind==='delivered'&&!(p.status==='respondeu'&&last.includes('MUVENS:aceite')&&p.report_token))return {ok:false,message:'Registre a autorização antes de enviar o diagnóstico.'};
- if(kind==='sent'&&(!['whatsapp','email','phone'].includes(channel)||p.status==='contatado'||last.includes('MUVENS:abordagem')||last.includes('MUVENS:aceite')||last.includes('MUVENS:diagnostico')))return {ok:false,message:'Revise a etapa atual.'};
+ if(kind==='sent'&&(!p.analyzed_at||p.analysis_error||!['whatsapp','email','phone'].includes(channel)||p.status==='contatado'||last.includes('MUVENS:abordagem')||last.includes('MUVENS:aceite')||last.includes('MUVENS:diagnostico')))return {ok:false,message:'Revise a etapa atual.'};
  if(kind==='replied'&&p.status!=='contatado')return {ok:false,message:'A resposta já foi registrada ou não há contato pendente.'};
  const status=kind==='stop'?'descartado':kind==='replied'||kind==='accepted'||kind==='delivered'?'respondeu':p.status==='respondeu'?'respondeu':'contatado';
  const event=kind==='stop'?'encerrado · Contato encerrado manualmente':kind==='replied'?'resposta · Resposta recebida (interesse não confirmado)':kind==='accepted'?'aceite · Autorização para compartilhar diagnóstico':kind==='delivered'?'diagnostico · Diagnóstico enviado manualmente':p.status==='respondeu'?'abordagem · Abordagem comercial registrada · '+channel:channel==='email'?'abordagem_inicial · E-mail comercial registrado': 'saudacao · Primeiro contato manual registrado · '+channel;
  const notes=[p.notes,new Date().toISOString()+' · MUVENS:'+event].filter(Boolean).join('\n');
- const {data:changed,error:err}=await supabase.from('prospects').update({status,notes}).eq('id',id).eq('status',p.status).select('id').maybeSingle();
+ const {data:changed,error:err}=await supabase.from('prospects').update({status,notes}).eq('id',id).eq('status',p.status).eq('updated_at',p.updated_at).select('id').maybeSingle();
  if(err||!changed)return {ok:false,message:'Não foi possível registrar. Atualize a ficha.'};
  const {error:cancelError}=await supabase.from('outreach_messages').update({status:'cancelada'}).eq('prospect_id',id).in('status',['rascunho','aprovada']);
  revalidatePath(B);revalidatePath(B+'/industrial');revalidatePath(B+'/'+id);
