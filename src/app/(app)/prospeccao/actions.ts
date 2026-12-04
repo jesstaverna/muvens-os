@@ -16,6 +16,7 @@ import { groupCampaigns } from '@/lib/prospecting/groups';
 import { SERVICE_LABEL } from '@/lib/proposal-templates';
 import { slug } from '@/lib/prospecting/groups';
 import { validContactEmail } from '@/lib/prospecting/emails';
+import {CHANNEL_KEYS,readChannelEvidence,type ChannelKey} from '@/lib/prospecting/channel-evidence';
 import {isSuppressed,type Suppression} from '@/lib/prospecting/consultative';
 import {readIndustrialWhatsapp} from '@/lib/prospecting/industrial-whatsapp';
 import {readIndustrialSequence} from '@/lib/prospecting/industrial-sequence';
@@ -380,4 +381,18 @@ export async function recordCompactContact(id:string,kind:string,channel:string,
  const {error:cancelError}=await supabase.from('outreach_messages').update({status:'cancelada'}).eq('prospect_id',id).in('status',['rascunho','aprovada']);
  revalidatePath(B);revalidatePath(B+'/industrial');revalidatePath(B+'/'+id);
  return {ok:!cancelError,message:cancelError?'Contato registrado; confira a fila de mensagens pendentes.':'Registro atualizado.'};
+}
+
+export async function saveChannelEvidence(id:string,key:string,fd:FormData):Promise<ProspectInlineActionResult>{
+ const {supabase}=await requireModule('prospeccao');
+ if(!/^[0-9a-f-]{36}$/.test(id)||!CHANNEL_KEYS.includes(key as ChannelKey))return {ok:false,message:'Canal inválido.'};
+ const checked=readChannelEvidence({[key]:{detail:String(fd.get('detail')??''),source:String(fd.get('source')??''),status:String(fd.get('status')??''),checkedAt:new Date().toISOString()}});
+ if(!checked[key as ChannelKey])return {ok:false,message:'Informe uma observação breve e uma fonte pública válida.'};
+ const {data:p,error}=await supabase.from('prospects').select('analysis,updated_at').eq('id',id).maybeSingle();
+ if(error||!p)return {ok:false,message:'Ficha indisponível.'};
+ const analysis=p.analysis&&typeof p.analysis==='object'&&!Array.isArray(p.analysis)?p.analysis:{};
+ const {data:row,error:e}=await supabase.from('prospects').update({analysis:{...analysis,channel_evidence:{...readChannelEvidence(analysis.channel_evidence),...checked}}}).eq('id',id).eq('updated_at',p.updated_at).select('id').maybeSingle();
+ if(e||!row)return {ok:false,message:'A ficha mudou. Atualize e tente novamente.'};
+ revalidatePath(B);revalidatePath(B+'/industrial');revalidatePath(B+'/'+id);
+ return {ok:true,message:'Evidência registrada no diagnóstico.'};
 }

@@ -11,6 +11,7 @@ export interface Report {
 export interface ReportInput {
   name: string; category?: string | null; website?: string | null; rating?: number | null; reviews?: number | null; score?: number | null;
   service?: string | null; site: SiteFindings | null; observations: string[]; analyzed: boolean;
+  channelEvidence?: unknown;
   hasPhone?: boolean; fromGoogle?: boolean; googleDetails?: { photos_count?: number; has_hours?: boolean } | null;      // dados do perfil no Google Maps (quando o prospecto veio de lá)
 }
 

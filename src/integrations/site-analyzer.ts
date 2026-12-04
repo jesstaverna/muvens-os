@@ -36,6 +36,11 @@ export async function analyzeSite(website: string, opts: SafeFetchOptions & { wi
     for (const pg of extra) if (pg) for (const x of extractPeople(pg.html)) { const k = x.role + (x.name ?? x.title).toLowerCase(); if (!keys.has(k)) { keys.add(k); people.push(x); } }
     f.people = people.slice(0, 8);
     f.whatsappNumbers = [...new Set([...(f.whatsappNumbers ?? []), ...extra.flatMap((x) => (x ? extractWhatsappNumbers(x.html) : []))])].slice(0, 5);
+    // Une sinais de todas as páginas públicas verificadas, sem consultar redes protegidas.
+    const signals=all.map(p=>analyzeHtml(p.html,p.u));
+    for(const signal of signals){for(const [key,value] of Object.entries(signal.socials??{})){if(value&&!(f.socials as Record<string,string>)[key])(f.socials as Record<string,string>)[key]=value;}}
+    f.hasWhatsappLink=signals.some(s=>s.hasWhatsappLink);f.hasContactForm=signals.some(s=>s.hasContactForm);f.hasAdsPixel=signals.some(s=>s.hasAdsPixel);
+    const maps=new Set<string>();for(const page of all){for(const match of page.html.matchAll(/https?:\\/\\/(?:maps\\.app\\.goo\\.gl\\/[^\\s"'<>]+|(?:www\\.)?google\\.[a-z.]+\\/maps(?:\\/|\\?)[^\\s"'<>]+|maps\\.google\\.[a-z.]+\\/[^\\s"'<>]+)/gi)){const url=match[0].replace(/&amp;/g,'&');try{const u=new URL(url);if(!u.username&&!u.password)maps.add(u.href);}catch{}}}f.googleMapsLinks=[...maps].slice(0,5);
     if (opts.withPageSpeed) f.pageSpeedScore = await pageSpeedScore(finalUrl);
     return f;
   } catch (e) { return unreachable(e instanceof Error ? e.message : 'falha'); }

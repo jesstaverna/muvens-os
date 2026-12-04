@@ -6,6 +6,7 @@ import { extractPeople, type Person } from './people';
 // Regra de redação: só afirmamos o que foi observado ("não encontramos X"), nunca inferimos além disso.
 
 export interface SiteFindings {
+  googleMapsLinks?: string[]; // links explícitos publicados no próprio site, não prova de perfil verificado
   industrialPages?: {url:string;text:string}[]; // transitório; apenas análise industrial
   reachable: boolean;
   https: boolean;
