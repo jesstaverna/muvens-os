@@ -8,7 +8,7 @@ export default async function InterceptedLeadDetail({
   params,searchParams
 }:{
   params:Promise<{id:string}>;
-  searchParams:Promise<{from?:string;q?:string;owner?:string;origin?:string}>;
+  searchParams:Promise<{from?:string;q?:string;owner?:string;origin?:string;channel?:string}>;
 }){
   const {id}=await params;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
@@ -23,14 +23,17 @@ export default async function InterceptedLeadDetail({
   const q=(sp.q??'').replace(/[%,()]/g,' ').trim().slice(0,80);
   const owner=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sp.owner??'')
     ?sp.owner:undefined;
-  const origin=sp.origin==='sites'||sp.origin==='diagnostico'?sp.origin:undefined;
-  const filters:LeadModalFilters={from:leadView(sp.from),q,owner,origin};
+  const origin=['sites','diagnostico','gmn','meta_gmn'].includes(sp.origin??'')?sp.origin:undefined;
+  const channels=['Google Ads','Meta Ads','Google Orgânico','Social Orgânico','Tráfego Direto','Outros','Facebook Ads','Instagram Ads'];
+  const channel=channels.includes(sp.channel??'')?sp.channel:undefined;
+  const filters:LeadModalFilters={from:leadView(sp.from),q,owner,origin,channel};
 
   // Navegação entre cards do recorte atual, respeitando os mesmos filtros e RLS.
   let query=supabase.from('leads').select('id,name').order('created_at',{ascending:false}).limit(500);
   if(q)query=query.or(`name.ilike.%${q}%,company.ilike.%${q}%,email.ilike.%${q}%`);
   if(owner)query=query.eq('owner_id',owner);
   if(origin)query=query.eq('form_origin',origin);
+  if(channel)query=query.eq('source',channel);
   const {data:visible,error:neighborsError}=await query;
   const {previous,next}=neighborsError?{previous:null,next:null}:leadNeighbors(visible??[],id);
 
