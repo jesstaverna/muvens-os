@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import {highScore} from '@/lib/prospecting/high-score';
 import {prospectModalHref} from '@/lib/prospecting/modal-navigation';
-import { ChevronRight, FolderOpen, List } from 'lucide-react';
+import { ChevronRight, FolderOpen, List, Radar, Factory, Bot, ChartNoAxesCombined, Users, LayoutGrid, Target, TrendingUp, Settings, Search, Plus, Mail, Filter } from 'lucide-react';
 import { requireModule } from '@/lib/session';
-import { PageHeader, Stat, Tabs, Empty, Field, Pending } from '@/components/ui';
+import { PageHeader, Stat, Empty, Field, Pending } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { addProspect, addSuppression, createCampaign, quickSearch, removeSuppression, runCampaign, saveOutreachSettings, savePrices, sendQueueNow, retryFailedEmails, approveReadyNow, markWhatsappDone, toggleWeekly, runAutomationNow } from './actions';
 import { MESSAGE_STATUS, PROSPECT_STATUS } from '@/lib/domain';
@@ -112,7 +112,31 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." actions={<><Link href="/alertas" className="btn btn-sm">Prioridades comerciais →</Link><Link href="/prospeccao/industrial" className="btn btn-sm">Radar Industrial →</Link><Link href="/prospeccao/piloto" className="btn btn-sm">Piloto Automático →</Link><Link href="/inteligencia-mercado" className="btn btn-sm">Inteligência de Mercado →</Link></>} />
+      <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." actions={<Link href={nav('novo')} className="btn btn-sm btn-primary"><Plus className="h-4 w-4"/> Nova empresa</Link>} />
+      <section className="mb-5 space-y-3" aria-label="Funcionalidades de prospecção">
+        <div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-sm">Central de prospecção</h2><p className="text-xs text-muted">Escolha uma área para trabalhar</p></div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            {label:'Radar geral',description:'Oportunidades e diagnósticos de todos os segmentos',href:nav('radar'),icon:Radar,active:tab==='radar'},
+            {label:'Radar Industrial',description:'Fabricantes B2B · qualificação e ranking Top 5',href:'/prospeccao/industrial',icon:Factory,active:false},
+            {label:'Piloto Automático',description:'Rotinas de pesquisa e acompanhamento',href:'/prospeccao/piloto',icon:Bot,active:false},
+            {label:'Inteligência de Mercado',description:'Nichos, demanda e regiões promissoras',href:'/inteligencia-mercado',icon:ChartNoAxesCombined,active:false},
+          ].map(({label,description,href,icon:Icon,active})=><Link key={href} href={href} aria-current={active?'page':undefined} className={'group flex min-w-0 gap-3 rounded-xl border p-4 transition hover:border-lime/60 '+(active?'border-lime/60 bg-lime/5':'border-line bg-card')}><span className={'grid h-10 w-10 shrink-0 place-items-center rounded-lg '+(active?'bg-lime text-black':'bg-subtle text-fg')}><Icon className="h-5 w-5" strokeWidth={1.7}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{label}</span><span className="mt-1 block text-xs leading-relaxed text-muted">{description}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-muted group-hover:text-fg"/></Link>)}
+        </div>
+        <div className="flex flex-wrap gap-2 rounded-xl border border-line bg-card p-3" aria-label="Operação comercial">
+          {[
+            {label:'Prospectos',href:nav('prospectos'),icon:Users,active:tab==='prospectos'},
+            {label:'Kanban',href:nav('kanban'),icon:LayoutGrid,active:tab==='kanban'},
+            {label:'Resultados',href:nav('resultados'),icon:TrendingUp,active:tab==='resultados'},
+            {label:'Prioridades',href:'/alertas',icon:Target,active:false},
+            {label:'Campanhas e buscas',href:nav('campanhas'),icon:Search,active:tab==='campanhas'},
+            {label:'Funil',href:nav('funil'),icon:Filter,active:tab==='funil'},
+            {label:'Fila de e-mails',href:nav('fila'),icon:Mail,active:tab==='fila'},
+            {label:'Configurações',href:nav('config'),icon:Settings,active:tab==='config'},
+          ].map(({label,href,icon:Icon,active})=><Link key={href} href={href} aria-current={active?'page':undefined} className={'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition '+(active?'bg-lime text-black':'text-muted hover:bg-subtle hover:text-fg')}><Icon className="h-4 w-4"/>{label}</Link>)}
+          <details className="relative"><summary className="cursor-pointer list-none rounded-lg px-3 py-2 text-xs font-medium text-muted hover:bg-subtle">Mais opções</summary><div className="absolute right-0 top-full z-20 mt-1 min-w-48 rounded-xl border border-line bg-card p-2 shadow-xl"><Link href={nav('resumo')} className="block rounded-lg px-3 py-2 text-xs hover:bg-subtle">Resumo por período</Link><Link href={nav('bloqueios')} className="block rounded-lg px-3 py-2 text-xs hover:bg-subtle">Lista de bloqueio</Link></div></details>
+        </div>
+      </section>
       {tab==='radar'&&<MarketRecommendations supabase={supabase}/>}
 
       {['radar','prospectos','campanhas'].includes(tab)&&<details className="card mb-4 !p-4" open={tab==='campanhas'||!!sp.niche||!!sp.city}><summary className="cursor-pointer font-medium text-sm">Buscar novas empresas</summary><form action={quickSearch} className="mt-4" role="search" aria-label="Buscar prospectos">
@@ -138,18 +162,6 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
         <span>Identificação da empresa: {identOk ? <b>completa</b> : <Pending>incompleta</Pending>}</span>
         <span>Envio automático: {settingsError||!settings?<Pending>não confirmado</Pending>:settings.sending_enabled ? <b className="text-warn">LIGADO</b> : <b>desligado</b>}</span>
       </div></details>
-
-      <div className="mb-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1"><Tabs current={tab} items={[{key:'radar',label:'Radar',href:nav('radar')},{key:'prospectos',label:'Prospectos',href:nav('prospectos')},{key:'kanban',label:'Kanban',href:nav('kanban')},{key:'resultados',label:'Resultados',href:nav('resultados')}]} /></div>
-          <details className="rounded-xl border border-line px-3 py-2 text-sm max-w-full" open={['resumo','funil','campanhas','fila','novo','bloqueios','config'].includes(tab)}>
-            <summary className="cursor-pointer font-medium">Mais opções</summary>
-            <div className="mt-3 space-y-3 pb-1">
-              {[{label:'Operação',items:[['campanhas','Campanhas e buscas'],['novo','Cadastrar empresa']]},{label:'Relatórios complementares',items:[['resumo','Resumo por período'],['funil','Funil comercial geral']]},{label:'Configurações e controle',items:[['fila','Fila de e-mails'],['bloqueios','Lista de bloqueio'],['config','Configurações de envio']]}].map(g=><div key={g.label}><p className="text-xs text-muted mb-1">{g.label}</p>{g.items.map(([k,l])=><Link key={k} href={nav(k)} aria-current={tab===k?'page':undefined} className={'block rounded-lg px-2 py-1.5 '+(tab===k?'bg-subtle font-medium':'text-muted hover:bg-subtle hover:text-fg')}>{l}</Link>)}</div>)}
-            </div>
-          </details>
-        </div>
-      </div>
 
       {tab === 'radar' && <ConsultativeRadar supabase={supabase} sendingEnabled={settings?.sending_enabled} />}
       {tab === 'kanban' && <ProspectKanban supabase={supabase} />}
