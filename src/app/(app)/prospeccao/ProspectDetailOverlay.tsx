@@ -5,7 +5,7 @@ import {useRouter} from 'next/navigation';
 import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import {ChevronLeft,ChevronRight,ClipboardList,ExternalLink,X} from 'lucide-react';
 import {
-  prospectModalHref,type ProspectModalSource,type ProspectNavItem
+  prospectModalHref,prospectBoardHref,type ProspectModalSource,type ProspectNavItem
 } from '@/lib/prospecting/modal-navigation';
 
 const sections=[
@@ -33,7 +33,10 @@ export function ProspectDetailOverlay({
   const closeRef=useRef<HTMLButtonElement>(null);
   const scrollRef=useRef<HTMLDivElement>(null);
   const [active,setActive]=useState<string>('prospect-summary');
-  const close=useCallback(()=>router.back(),[router]);
+  const close=useCallback(()=>{
+    if(window.history.length>1)router.back();
+    else router.replace(prospectBoardHref(source),{scroll:false});
+  },[router,source]);
 
   useEffect(()=>{
     const previousFocus=document.activeElement instanceof HTMLElement
