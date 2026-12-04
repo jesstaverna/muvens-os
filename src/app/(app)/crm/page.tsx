@@ -10,6 +10,7 @@ import { KanbanBoard, type KLead } from './KanbanBoard';
 import { dateBR, dateTimeBR, money, pct, relativeDays } from '@/lib/format';
 import { monthRange, todayBR } from '@/lib/domain';
 import { LinkButton } from '@/components/LinkButton';
+import {leadModalHref,type LeadModalFilters} from '@/lib/leads/modal-navigation';
 
 export const metadata = { title: 'CRM e Leads' };
 type SP = { view?: string; q?: string; owner?: string; origin?: string; channel?: string };
@@ -49,6 +50,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   });
   const c = (conv ?? {}) as Record<string, number>;
   const stale = k.filter((l) => l.stale && stages?.find((s) => s.id === l.stage_id)?.kind === 'open').length;
+  const modalFilters:LeadModalFilters={from:view as 'kanban'|'lista'|'calendario',q,owner:sp.owner,origin,channel};
   const href = (v: string) => `/crm?view=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}${sp.owner ? `&owner=${encodeURIComponent(sp.owner)}` : ''}${origin ? `&origin=${origin}` : ''}${channel ? `&channel=${encodeURIComponent(channel)}` : ''}`;
 
   // agenda: próximas ações + lembretes agrupados por dia
@@ -89,14 +91,14 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
       {!k.length ? (
         <Empty title={q || sp.owner || origin || channel ? 'Nenhum lead encontrado' : 'Nenhum lead ainda'} text="Cadastre o primeiro lead manualmente. Quando o RD Station/RD Conversas for conectado (Fase 3), os leads chegam automaticamente." action={<LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton>} />
       ) : view === 'kanban' ? (
-        <KanbanBoard stages={(stages ?? []) as { id: string; name: string; kind: 'open' | 'won' | 'lost' }[]} leads={k} />
+        <KanbanBoard stages={(stages ?? []) as { id: string; name: string; kind: 'open' | 'won' | 'lost' }[]} leads={k} modalFilters={modalFilters} />
       ) : view === 'lista' ? (
         <div className="card overflow-x-auto !p-0">
           <table className="w-full"><thead><tr className="border-b border-line"><th className="th">Lead</th><th className="th">Etapa</th><th className="th">Serviço</th><th className="th">Origem</th><th className="th">Valor</th><th className="th">Responsável</th><th className="th">Último contato</th></tr></thead>
             <tbody>{(leads ?? []).map((l) => {
               const st = Array.isArray(l.pipeline_stages) ? l.pipeline_stages[0] : l.pipeline_stages; const ow = Array.isArray(l.owner) ? l.owner[0] : l.owner;
               return (<tr key={l.id} className="border-b border-line last:border-0 hover:bg-subtle/60">
-                <td className="td"><Link href={`/crm/${l.id}`} className="font-medium hover:underline">{l.name}</Link>{formOrigin(l.service_interest, l.notes, l.form_origin) && <div className="mt-1"><FormOriginTag origin={formOrigin(l.service_interest, l.notes, l.form_origin)} /></div>}<div className="text-xs text-muted">{l.company}</div></td>
+                <td className="td"><Link href={leadModalHref(l.id,modalFilters)} scroll={false} className="font-medium hover:underline">{l.name}</Link>{formOrigin(l.service_interest, l.notes, l.form_origin) && <div className="mt-1"><FormOriginTag origin={formOrigin(l.service_interest, l.notes, l.form_origin)} /></div>}<div className="text-xs text-muted">{l.company}</div></td>
                 <td className="td"><StageTag name={st?.name ?? "Sem etapa"} kind={st?.kind} /></td><td className="td">{l.service_interest ?? '—'}</td><td className="td">{l.source ?? '—'}</td>
                 <td className="td">{money(l.potential_value)}</td><td className="td">{ow?.full_name ?? '—'}</td><td className="td whitespace-nowrap">{l.last_contact_at ? dateBR(l.last_contact_at) : 'Nunca'}</td></tr>);
             })}</tbody></table>
@@ -106,7 +108,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
           <div className="space-y-4">{days.map((d) => (
             <section key={d} className="card !p-5"><h3 className="mb-3 text-sm font-semibold">{dateBR(d)}</h3>
               <ul className="space-y-2">{agenda.get(d)!.sort((a, b) => a.when.localeCompare(b.when)).map((e, i) => (
-                <li key={i} className="flex items-center justify-between gap-3 text-sm"><span><span className="text-muted">{dateTimeBR(e.when).slice(-5)}</span> — {e.label}</span><Link href={`/crm/${e.id}`} className="underline">{e.lead}</Link></li>))}</ul></section>))}</div>
+                <li key={i} className="flex items-center justify-between gap-3 text-sm"><span><span className="text-muted">{dateTimeBR(e.when).slice(-5)}</span> — {e.label}</span><Link href={leadModalHref(e.id,modalFilters)} scroll={false} className="underline">{e.lead}</Link></li>))}</ul></section>))}</div>
         ) : <Empty title="Agenda vazia" text="Defina a próxima ação ou crie lembretes nos leads para vê-los aqui." />
       )}
     </>

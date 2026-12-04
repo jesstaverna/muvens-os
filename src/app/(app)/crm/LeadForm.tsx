@@ -1,9 +1,12 @@
 import { Field } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { StageTag } from './StageTag';
+import {ModalActionForm} from './ModalActionForm';
+import type {InlineLeadActionResult} from './actions';
 
 export interface LeadFormProps {
   action: (fd: FormData) => Promise<void>;
+  inlineAction?: (fd: FormData) => Promise<InlineLeadActionResult>;
   stages: { id: string; name: string; kind?: string }[];
   currentStage?: { name: string; kind?: string };
   owners: { id: string; full_name: string }[];
@@ -14,9 +17,9 @@ export interface LeadFormProps {
 const toLocal = (iso?: string | number | null) => (iso ? new Date(String(iso)).toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T').slice(0, 16) : '');
 const v = (x: unknown) => (x == null ? '' : String(x));
 
-export function LeadForm({ action, stages, owners, lead, submitLabel, currentStage }: LeadFormProps) {
-  return (
-    <form action={action} className="space-y-8">
+export function LeadForm({ action, inlineAction, stages, owners, lead, submitLabel, currentStage }: LeadFormProps) {
+  const fields=(
+    <>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Nome *"><input name="name" required minLength={2} defaultValue={v(lead?.name)} className="input" /></Field>
         <Field label="Empresa"><input name="company" defaultValue={v(lead?.company)} className="input" /></Field>
@@ -36,6 +39,9 @@ export function LeadForm({ action, stages, owners, lead, submitLabel, currentSta
       </div>
       <Field label="Anotações"><textarea name="notes" rows={4} defaultValue={v(lead?.notes)} className="input" /></Field>
       <SubmitButton>{submitLabel}</SubmitButton>
-    </form>
+    </>
   );
+  return inlineAction
+    ?<ModalActionForm action={inlineAction} className="space-y-8">{fields}</ModalActionForm>
+    :<form action={action} className="space-y-8">{fields}</form>;
 }
