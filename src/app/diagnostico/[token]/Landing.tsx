@@ -5,6 +5,7 @@ import { segmentFor } from '@/lib/prospecting/market';
 import { buildProposal } from '@/lib/prospecting/proposal';
 import { MUVENS } from '@/lib/prospecting/muvens';
 import { MetricNumber, DiagnosticNav } from './DiagnosticMotion';
+import { GmnDiagnosticLanding } from './GmnDiagnosticLanding';
 import styles from './diagnostic-motion.module.css';
 
 type Props = ReportInput & { generatedAt?: string; whatsapp?: string; email?: string; prices?: Record<string, { from: number; unit: string }> };
@@ -13,6 +14,7 @@ const heading = 'mt-2 text-3xl font-semibold tracking-tight sm:text-4xl';
 const panel = 'rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6 '+styles.panel;
 
 export function Landing(props: Props) {
+  if (props.service === 'google_meu_negocio') return <GmnDiagnosticLanding {...props}/>;
   const r = buildReport(props);
   const seg = segmentFor(props.category);
   const site = props.site;
