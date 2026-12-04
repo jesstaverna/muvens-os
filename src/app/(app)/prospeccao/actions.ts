@@ -133,14 +133,28 @@ export async function setProspectStatus(id: string, status: string) {
   flash(`${B}/${id}`, 'ok', status === 'respondeu' ? 'Marcado como respondeu — follow-ups cancelados.' : status === 'descartado' ? 'Prospecto descartado — mensagens pendentes canceladas.' : 'Status atualizado.');
 }
 
-export async function saveMessage(id: string, prospectId: string, fd: FormData) {
-  const { supabase } = await requireModule('prospeccao');
-  const body = String(fd.get('body') ?? '').trim();
-  if (body.length < 10) flash(`${B}/${prospectId}`, 'err', 'A mensagem está muito curta.');
-  const { error } = await supabase.from('outreach_messages').update({ subject: opt(fd, 'subject'), body, ...(fd.get('keep') === 'on' ? {} : { status: 'rascunho', approved_by: null, approved_at: null }) }).eq('id', id).in('status', ['rascunho', 'aprovada', 'falhou']);
-  if (error) dbErr(`${B}/${prospectId}`, error);
-  revalidatePath(`${B}/${prospectId}`);
-  flash(`${B}/${prospectId}`, 'ok', 'Mensagem salva (volta para rascunho: aprove novamente).');
+export type ProspectInlineActionResult={ok:boolean;message:string};
+async function persistMessageDraft(id:string,prospectId:string,fd:FormData):Promise<ProspectInlineActionResult>{
+  const {supabase}=await requireModule('prospeccao');
+  if(!/^[0-9a-f-]{36}$/.test(id)||!/^[0-9a-f-]{36}$/.test(prospectId))
+    return {ok:false,message:'Prospecto ou mensagem inválidos.'};
+  const body=String(fd.get('body')??'').trim();
+  if(body.length<10)return {ok:false,message:'A mensagem está muito curta.'};
+  const {data,error}=await supabase.from('outreach_messages')
+    .update({subject:opt(fd,'subject'),body,...(fd.get('keep')==='on'?{}:{status:'rascunho',approved_by:null,approved_at:null})})
+    .eq('id',id).eq('prospect_id',prospectId).in('status',['rascunho','aprovada','falhou'])
+    .select('id').maybeSingle();
+  if(error||!data)return {ok:false,message:'Não foi possível salvar a mensagem.'};
+  revalidatePath('/prospeccao');
+  revalidatePath(B+'/'+prospectId);
+  return {ok:true,message:'Mensagem salva (volta para rascunho: aprove novamente).'};
+}
+export async function saveMessage(id:string,prospectId:string,fd:FormData){
+  const result=await persistMessageDraft(id,prospectId,fd);
+  flash(B+'/'+prospectId,result.ok?'ok':'err',result.message);
+}
+export async function saveMessageInline(id:string,prospectId:string,fd:FormData):Promise<ProspectInlineActionResult>{
+  return persistMessageDraft(id,prospectId,fd);
 }
 
 export async function approveMessage(id: string, prospectId: string) {
