@@ -34,15 +34,20 @@ export function TaskOverlayWorkspace({children,modal}:{children:ReactNode;modal:
     const element=event.target;
     if(!(element instanceof Element))return;
     const link=element.closest<HTMLAnchorElement>('a[href]');
-    if(!link||!workspace.current?.contains(link)||link.target==='_blank'||link.hasAttribute('download'))return;
-    const id=taskIdForOverlay(link.href,window.location.href);
+    if(link&&(!workspace.current?.contains(link)||link.target==='_blank'||link.hasAttribute('download')))return;
+    const card=element.closest<HTMLElement>('[data-task-card]');
+    // Preserve status selectors, buttons, editable fields and links to other resources.
+    if(!link&&(!card||!workspace.current?.contains(card)||
+      element.closest('button,input,select,textarea,summary,details,[role="button"],[contenteditable="true"]')))return;
+    const id=link
+      ?taskIdForOverlay(link.href,window.location.href)
+      :taskIdForOverlay('/projetos/tarefas/'+(card?.dataset.taskId??''),window.location.href);
     if(!id)return;
     event.preventDefault();
     event.stopPropagation();
-    const card=link.closest('article,li,tr');
     const header=card?.querySelector<HTMLElement>('h2,h3,[data-task-title]');
-    const title=(link.getAttribute('aria-label')?.replace(/^Abrir detalhes (da tarefa |de )/i,'')
-      ||header?.textContent||link.textContent||'Detalhes da tarefa').trim();
+    const title=(card?.dataset.taskTitle||link?.getAttribute('aria-label')?.replace(/^Abrir detalhes (da tarefa |de )/i,'')
+      ||header?.textContent||link?.textContent||'Detalhes da tarefa').trim();
     setTask({id,title});
   };
 
