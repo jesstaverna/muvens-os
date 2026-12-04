@@ -1,0 +1,27 @@
+.heroEntry {animation: entrance .48s cubic-bezier(.2,.65,.3,1) both;}
+@keyframes entrance {from {opacity:0;transform:translateY(8px)} to {opacity:1;transform:translateY(0)}}
+.metric {min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding:12px 14px;border:1px solid rgba(255,255,255,.10);border-radius:14px;background:rgba(255,255,255,.035);animation:entrance .52s cubic-bezier(.2,.65,.3,1) both;transition:background .2s ease,border-color .2s ease,transform .2s ease;}
+.metric:nth-child(1){animation-delay:220ms}.metric:nth-child(2){animation-delay:280ms}.metric:nth-child(3){animation-delay:340ms}.metric:nth-child(4){animation-delay:400ms}
+.metricIcon{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:rgba(220,234,30,.10);color:#DCEA1E;border:1px solid rgba(220,234,30,.16);}
+.cta{transition:transform .2s ease,opacity .2s ease,box-shadow .2s ease;}
+.cta svg{transition:transform .2s ease;}
+.navLink{position:relative;display:inline-flex;align-items:center;padding:16px 1px;color:#525252;transition:color .18s ease;}
+.navLink::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:2px 2px 0 0;background:#DCEA1E;transform:scaleX(0);transition:transform .22s ease;}
+.navLink[aria-current="location"]{color:#0a0a0a;font-weight:600;}
+.navLink[aria-current="location"]::after{transform:scaleX(1);}
+.navLink:focus-visible{outline:2px solid #687400;outline-offset:-3px;}
+.panel{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease;}
+@media (hover:hover) and (pointer:fine){
+ .metric:hover{background:rgba(255,255,255,.065);border-color:rgba(220,234,30,.4);transform:translateY(-2px);}
+ .cta:hover{transform:translateY(-1px);box-shadow:0 3px 20px rgba(220,234,30,.16);}
+ .cta:hover svg{transform:translateX(3px);}
+ .navLink:hover{color:#0a0a0a;}
+ article.panel:hover{border-color:#bfc68f;box-shadow:0 6px 18px rgba(0,0,0,.045);transform:translateY(-2px);}
+}
+@media(prefers-reduced-motion:reduce){
+ .heroEntry,.metric{animation:none!important;}
+ .metric,.cta,.cta svg,.navLink,.navLink::after,.panel{transition:none!important;transform:none;}
+ .navLink::after{transform:scaleX(0)}
+ .navLink[aria-current="location"]::after{transform:scaleX(1)}
+ .metric:hover,.cta:hover,.cta:hover svg,article.panel:hover{transform:none}
+}

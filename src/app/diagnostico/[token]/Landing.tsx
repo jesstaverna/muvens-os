@@ -1,14 +1,16 @@
-import { ArrowRight, CheckCircle2, Globe, MapPin, Search, Share2, MousePointerClick, BarChart3, Gem } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Globe, MapPin, Search, Share2, MousePointerClick, BarChart3, Gem, Star, MessageSquareText, TriangleAlert } from 'lucide-react';
 import { channelSummary } from '@/lib/prospecting/channel-summary';
 import { buildReport, type ReportInput } from '@/lib/prospecting/report';
 import { segmentFor } from '@/lib/prospecting/market';
 import { buildProposal } from '@/lib/prospecting/proposal';
 import { MUVENS } from '@/lib/prospecting/muvens';
+import { MetricNumber, DiagnosticNav } from './DiagnosticMotion';
+import styles from './diagnostic-motion.module.css';
 
 type Props = ReportInput & { generatedAt?: string; whatsapp?: string; email?: string; prices?: Record<string, { from: number; unit: string }> };
 const label = 'text-xs font-semibold uppercase tracking-[.15em] text-neutral-600';
 const heading = 'mt-2 text-3xl font-semibold tracking-tight sm:text-4xl';
-const panel = 'rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6';
+const panel = 'rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6 '+styles.panel;
 
 export function Landing(props: Props) {
   const r = buildReport(props);
@@ -22,7 +24,7 @@ export function Landing(props: Props) {
   const headline = goodReputation ? props.name + ': sua reputação já é um diferencial. Sua presença digital pode ir além.' : props.name + ': um olhar estratégico sobre sua presença digital.';
   const phone = props.whatsapp?.replace(/\D/g, '');
   const cta = phone ? 'https://wa.me/' + phone + '?text=' + encodeURIComponent('Olá! Vi o diagnóstico de ' + props.name + ' e gostaria de conversar.') : props.email ? 'mailto:' + props.email + '?subject=' + encodeURIComponent('Diagnóstico — ' + props.name) : null;
-  const Cta = ({dark = false}: {dark?: boolean}) => cta ? <a href={cta} className={`inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition hover:opacity-80 ${dark ? 'bg-black text-[#DCEA1E]' : 'bg-[#DCEA1E] text-black'}`}>Quero conversar sobre meu diagnóstico <ArrowRight className="h-4 w-4" /></a> : null;
+  const Cta = ({dark = false}: {dark?: boolean}) => cta ? <a href={cta} className={`inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold ${styles.cta} ${dark ? 'bg-black text-[#DCEA1E]' : 'bg-[#DCEA1E] text-black'}`}>Quero conversar sobre meu diagnóstico <ArrowRight className="h-4 w-4" /></a> : null;
   const googleItems = r.pillars.find(p => p.key === 'google')?.items.filter(x => x.ok === true && !x.label.startsWith('Avaliações')) ?? [];
   const strengths = [
     ...(goodReputation ? [`Reputação no Google: nota ${googleRating.toLocaleString('pt-BR', {minimumFractionDigits:1})} em ${props.reviews} avaliações registradas.`] : []),
@@ -53,27 +55,26 @@ export function Landing(props: Props) {
     ['Decisão','Confiança e clareza sobre o próximo passo.'],
     ['Conversão',r.local?'Contato ou agendamento.':'Contato ou solicitação de proposta.'],
   ];
-  return <div className="min-h-screen bg-[#F7F7F4] pb-20 text-neutral-900 sm:pb-0" style={{fontFamily:'"Helvetica Neue", Helvetica, Arial, sans-serif'}}>
+  return <div data-muvens-diagnostic className="min-h-screen bg-[#F7F7F4] pb-20 text-neutral-900 sm:pb-0" style={{fontFamily:'"Helvetica Neue", Helvetica, Arial, sans-serif'}}>
     <header className="bg-black text-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 sm:px-8">
         <span className="flex items-center gap-3"><img src="/logo-muvens.svg" alt="Muvens" className="h-9 w-auto"/><span className="font-semibold tracking-[.2em]">MUVENS</span></span>
         <span className="text-xs uppercase tracking-widest text-white/70">Diagnóstico gratuito</span>
       </div>
       <div className="mx-auto max-w-6xl px-5 pb-10 pt-5 sm:px-8 sm:pb-14 sm:pt-10">
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#DCEA1E]">{props.category || seg.label}{props.generatedAt ? ' · ' + props.generatedAt : ''}</p>
-        <h1 className="mt-5 max-w-4xl text-3xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">{headline}</h1>
-        <p className="mt-5 max-w-2xl text-lg text-white/80">Veja o que identificamos na sua presença digital e quais melhorias podem facilitar o próximo passo de seus clientes.</p>
-        <a href="#oportunidades" className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#DCEA1E] px-6 py-3 text-sm font-semibold text-black">Conheça as oportunidades identificadas <ArrowRight className="h-4 w-4"/></a>
-        <div className="mt-8 grid grid-cols-2 gap-4 border-t border-white/20 pt-6 sm:grid-cols-4">
-          {googleRating != null && <div><p className="text-4xl font-semibold text-[#DCEA1E]">{googleRating.toLocaleString('pt-BR',{minimumFractionDigits:1})}/5</p><p className="mt-2 text-sm text-white/70">Nota no Google</p></div>}
-          {props.reviews != null && <div><p className="text-4xl font-semibold">{props.reviews.toLocaleString('pt-BR')}</p><p className="mt-2 text-sm text-white/70">Avaliações registradas</p></div>}
-          <div><p className="text-2xl font-semibold text-[#DCEA1E]">{opportunities.length}</p><p className="mt-2 text-sm text-white/70">Pontos para revisar</p></div><div><p className="text-2xl font-semibold">{siteMissing?'Não localizado':r.reachable?'Acessível':siteUnreachable?'A confirmar':'Não avaliado'}</p><p className="mt-2 text-sm text-white/70">Site institucional</p></div>
+        <p className={`text-xs font-semibold uppercase tracking-widest text-[#DCEA1E] ${styles.heroEntry}`}>{props.category || seg.label}{props.generatedAt ? ' · ' + props.generatedAt : ''}</p>
+        <h1 className={`mt-5 max-w-4xl text-3xl font-semibold leading-[1.08] tracking-tight sm:text-5xl ${styles.heroEntry}`} style={{animationDelay:'70ms'}}>{headline}</h1>
+        <p className={`mt-5 max-w-2xl text-lg text-white/80 ${styles.heroEntry}`} style={{animationDelay:'130ms'}}>Veja o que identificamos na sua presença digital e quais melhorias podem facilitar o próximo passo de seus clientes.</p>
+        <a href="#oportunidades" className={`mt-8 inline-flex items-center gap-2 rounded-full bg-[#DCEA1E] px-6 py-3 text-sm font-semibold text-black ${styles.cta} ${styles.heroEntry}`} style={{animationDelay:'190ms'}}>Conheça as oportunidades identificadas <ArrowRight className="h-4 w-4"/></a>
+        <div className={`mt-8 grid grid-cols-2 gap-x-3 gap-y-5 border-t border-white/20 pt-6 sm:gap-4 sm:grid-cols-4 ${styles.metrics}`}>
+          {googleRating != null && <div className={styles.metric}><span className={styles.metricIcon}><Star aria-hidden="true" className="h-5 w-5"/></span><p className="mt-3 text-3xl sm:text-4xl font-semibold tabular-nums text-[#DCEA1E]"><MetricNumber value={googleRating} decimals={1} suffix="/5"/></p><p className="mt-1.5 text-sm text-white/70">Nota no Google</p></div>}
+          {props.reviews != null && <div className={styles.metric}><span className={styles.metricIcon}><MessageSquareText aria-hidden="true" className="h-5 w-5"/></span><p className="mt-3 text-3xl sm:text-4xl font-semibold tabular-nums"><MetricNumber value={props.reviews}/></p><p className="mt-1.5 text-sm text-white/70">Avaliações registradas</p></div>}
+          <div className={styles.metric}><span className={styles.metricIcon}><TriangleAlert aria-hidden="true" className="h-5 w-5"/></span><p className="mt-3 text-3xl sm:text-4xl font-semibold tabular-nums text-[#DCEA1E]"><MetricNumber value={opportunities.length}/></p><p className="mt-1.5 text-sm text-white/70">Pontos para revisar</p></div>
+          <div className={styles.metric}><span className={styles.metricIcon}><Globe aria-hidden="true" className="h-5 w-5"/></span><p className="mt-3 text-xl sm:text-2xl font-semibold">{siteMissing?'Não localizado':r.reachable?'Acessível':siteUnreachable?'A confirmar':'Não avaliado'}</p><p className="mt-1.5 text-sm text-white/70">Site institucional</p></div>
         </div>
       </div>
     </header>
-    <nav aria-label="Seções do diagnóstico" className="sticky top-0 z-20 border-b border-neutral-200 bg-white">
-      <div className="mx-auto flex max-w-6xl gap-5 overflow-x-auto whitespace-nowrap px-5 py-4 text-sm font-medium sm:px-8">{nav.map(([id,t])=><a key={id} href={'#'+id} className="hover:underline">{t}</a>)}</div>
-    </nav>
+    <DiagnosticNav items={nav}/>
     <main className="mx-auto max-w-6xl space-y-10 px-5 py-8 sm:px-8 sm:py-12">
       <section id="resumo" className="scroll-mt-20">
         <p className={label}>Resumo executivo</p><h2 className={heading}>O que esta análise revela</h2>
