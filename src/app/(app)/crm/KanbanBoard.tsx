@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { moveLead } from './actions';
 import { StageTag } from './StageTag';
+import {leadModalHref,type LeadModalFilters} from '@/lib/leads/modal-navigation';
 
 export interface KLead { id: string; name: string; company: string | null; potential_value: number; owner: string | null; stage_id: string; daysSinceContact: number; stale: boolean; origin?: FormOrigin | null; channel?: string | null; questionnaire?:{points:number;label:string;priority:boolean}|null }
 export interface KStage { id: string; name: string; kind: 'open' | 'won' | 'lost' }
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
-export function KanbanBoard({ stages, leads }: { stages: KStage[]; leads: KLead[] }) {
+export function KanbanBoard({ stages, leads, modalFilters }: { stages: KStage[]; leads: KLead[];modalFilters?:LeadModalFilters }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export function KanbanBoard({ stages, leads }: { stages: KStage[]; leads: KLead[
                 {items.map((l) => (
                   <article key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)}
                     className="cursor-grab rounded-xl border border-line bg-surface p-3.5 active:cursor-grabbing">
-                    <Link href={`/crm/${l.id}`} className="text-sm font-medium hover:underline">{l.name}</Link>{l.origin && <div className="mt-1"><FormOriginTag origin={l.origin} /></div>}
+                    <Link href={modalFilters?leadModalHref(l.id,modalFilters):`/crm/${l.id}`} scroll={false} className="text-sm font-medium hover:underline">{l.name}</Link>{l.origin && <div className="mt-1"><FormOriginTag origin={l.origin} /></div>}
                     {l.questionnaire&&<div className={'mt-2 rounded-md px-2 py-1 text-[11px] font-medium '+(l.questionnaire.priority?'bg-lime/15 text-ok':'bg-subtle text-muted')}>Questionário · {l.questionnaire.points}/100 · {l.questionnaire.label}</div>}
                     {l.channel && <div className="mt-1 text-[11px] text-muted">{l.channel}</div>}
                     {l.company && <div className="text-xs text-muted">{l.company}</div>}
