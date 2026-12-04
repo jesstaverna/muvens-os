@@ -210,3 +210,26 @@ export async function syncMetaNow(){
  revalidatePath('/crm');
  flash('/crm?origin=meta_gmn',r.ok?'ok':'err',r.ok?'Meta sincronizada: '+r.imported+' novos, '+r.duplicates+' já existentes.':'Sincronização parcial: '+(r.errors.join('; ')||'limite de execução; confira a próxima sincronização.'));
 }
+
+
+/** Creates or updates the existing linked GMN report without sending any messages. */
+export async function saveGmnDiagnostic(id:string,fd:FormData):Promise<InlineLeadActionResult>{
+ const {supabase,profile}=await requireModule('crm');
+ if(!z.string().uuid().safeParse(id).success||!['admin','comercial'].includes(profile.role))return {ok:false,message:'Sem permissão para criar diagnóstico.'};
+ const schema=z.object({situation:z.string().trim().min(5).max(500),findings:z.string().trim().min(5).max(2000),recommendations:z.string().trim().min(5).max(2000),profileUrl:z.union([z.literal(''),z.string().url().max(1000)]).refine(v=>!v||/^https?:\\/\\//i.test(v),'Link inválido.')});
+ const parsed=schema.safeParse({situation:fd.get('situation'),findings:fd.get('findings'),recommendations:fd.get('recommendations'),profileUrl:fd.get('profileUrl')??''});
+ if(!parsed.success)return {ok:false,message:'Preencha a situação, análise e recomendações. Confira o link do perfil.'};
+ const {data:lead,error:le}=await supabase.from('leads').select('id,name,company,segment,cidade_uf,form_origin,service_interest').eq('id',id).maybeSingle();
+ if(le||!lead)return {ok:false,message:'Lead não encontrado.'};
+ const {data:existing,error:pe}=await supabase.from('prospects').select('id,analysis,status').eq('lead_id',id).eq('recommended_service','google_meu_negocio').order('created_at',{ascending:false}).limit(1).maybeSingle();
+ if(pe)return {ok:false,message:'Não foi possível consultar diagnósticos vinculados.'};
+ if(existing&&['descartado','convertido'].includes(existing.status))return {ok:false,message:'Diagnóstico encerrado. Revise a ficha antes de alterar.'};
+ const v=parsed.data;
+ const analysis={...(existing?.analysis??{}),observations:[v.situation,v.findings,v.recommendations],reasons:[v.situation],gmn_draft:v,diagnostic_origin:'Informações registradas pela equipe; métricas não informadas não foram verificadas.',analyzed_with:'manual-inbound'};
+ const patch={analysis,analyzed_at:new Date().toISOString(),recommended_service:'google_meu_negocio'};
+ const result=existing?await supabase.from('prospects').update(patch).eq('id',existing.id).eq('lead_id',id).select('id').single():await supabase.from('prospects').insert({...patch,name:lead.company&&lead.company.toLowerCase()!=='autônomo'?lead.company:lead.name,category:lead.segment,address:lead.cidade_uf,lead_id:id,source:'inbound',status:'analisado',created_by:profile.id}).select('id').single();
+ if(result.error||!result.data)return {ok:false,message:'Não foi possível salvar o diagnóstico.'};
+ if(v.profileUrl){const {error}=await supabase.from('leads').update({gmn_profile_url:v.profileUrl}).eq('id',id);if(error)return {ok:false,message:'Diagnóstico salvo, mas o link do perfil não foi atualizado.'};}
+ revalidatePath('/crm');revalidatePath('/crm/'+id);revalidatePath('/prospeccao');
+ return {ok:true,message:'Diagnóstico salvo. Visualize e copie o link para enviar.'};
+}
