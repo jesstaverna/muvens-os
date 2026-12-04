@@ -195,3 +195,14 @@ export async function deleteLead(id: string, fd: FormData) {
   revalidatePath('/crm');
   flash('/crm', 'ok', 'Lead excluído.');
 }
+
+export async function syncMetaNow(){
+ const {profile}=await requireModule('crm');
+ if(profile.role!=='admin')flash('/crm','err','Apenas administradores podem sincronizar.');
+ const {createAdminClient}=await import('@/lib/supabase/admin');
+ const {syncMetaLeads}=await import('@/lib/meta/lead-sync');
+ const {appUrl}=await import('@/lib/app-url');
+ const r=await syncMetaLeads(createAdminClient(),appUrl());
+ revalidatePath('/crm');
+ flash('/crm?origin=meta_gmn',r.ok?'ok':'err',r.ok?'Meta sincronizada: '+r.imported+' novos, '+r.duplicates+' já existentes.':'Sincronização parcial: '+(r.errors.join('; ')||'limite de execução; confira a próxima sincronização.'));
+}

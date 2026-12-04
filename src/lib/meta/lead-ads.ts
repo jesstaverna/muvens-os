@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 export const META_GMN_SERVICE = 'Google Meu Negócio';
 export const META_GMN_TAG = 'META ADS – GOOGLE MEU NEGÓCIO';
 export const META_GMN_CHANNEL = 'Formulário instantâneo';
+export const MUVENS_GMN_FORM_ID = '2164390577617620'; // formulário confirmado na Central de Leads da Muvens
 export const META_GMN_FORM_NAME = 'MUVENS | Diagnóstico Google Meu Negócio | V01';
 /** V01 e revisões (V01.1…): a Meta não permite editar um formulário em uso, então mudanças criam uma cópia com sufixo. */
 const META_GMN_FORM_NAME_RE = /^MUVENS \| Diagnóstico Google Meu Negócio \| V\d+(\.\d+)?$/;
@@ -70,7 +71,7 @@ export function metaLeadToRaw(lead: GraphLead, extra: { formName?: string | null
     email: f.email ?? f['e mail'],
     telefone: f['phone number'] ?? f['telefone whatsapp'] ?? f.telefone ?? f.whatsapp ?? pick(/telefone|whatsapp|phone|celular/),
     empresa: f['company name'] ?? f['nome da empresa'] ?? f.empresa ?? pick(/empresa/),
-    cidade_uf: pick(/cidade|estado|city|state/),
+    cidade_uf: f['cidade e estado'] ?? f['city and state'] ?? f['cidade uf'] ?? ([f.cidade??f.city,f.estado??f.state].filter(Boolean).join('/') || pick(/cidade|estado|city|state/)),
     segmento: pick(/segmento/),
     situacao_perfil: profileAnswer ? readableAnswer(profileAnswer) : undefined,
     servico: META_GMN_SERVICE,
@@ -136,5 +137,24 @@ export async function fetchFormName(formId: string, token: string): Promise<stri
 export function formInScope(formId: string | null, formName: string | null, allowlist = process.env.META_GMN_FORM_IDS ?? ''): boolean {
   const ids = allowlist.split(',').map((s) => s.trim()).filter(Boolean);
   if (ids.length) return !!formId && ids.includes(formId);
-  return !!formName && META_GMN_FORM_NAME_RE.test(formName.trim());
+  return formId===MUVENS_GMN_FORM_ID || (!!formName && META_GMN_FORM_NAME_RE.test(formName.trim()));
+}
+
+/** Lista somente IDs autorizados do formulário próprio da Muvens, sem expor o token. */
+export function syncFormIds(){const configured=(process.env.META_GMN_FORM_IDS??'').split(',').map(s=>s.trim()).filter(s=>!!idOf(s));return [...new Set(configured.length?configured:[MUVENS_GMN_FORM_ID])].slice(0,8);}
+export async function listFormLeadIds(formId:string,token:string){
+ if(!idOf(formId))return {ok:false as const,status:400};
+ const ids=new Set<string>();let cursor:string|undefined;let incomplete=false;
+ for(let page=0;page<3;page++){
+  const url=new URL('https://graph.facebook.com/'+graphVersion()+'/'+formId+'/leads');
+  url.searchParams.set('fields','id');url.searchParams.set('limit','100');if(cursor)url.searchParams.set('after',cursor);
+  try{
+   const res=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+   const body=await res.json().catch(()=>null) as {data?:{id?:string}[];paging?:{next?:string;cursors?:{after?:string}};error?:unknown}|null;
+   if(!res.ok||!body||body.error||!Array.isArray(body.data))return {ok:false as const,status:res.status};
+   for(const item of body.data){const id=idOf(item.id);if(id)ids.add(id);}
+   if(!body.paging?.next){incomplete=false;break;}cursor=body.paging.cursors?.after;incomplete=true;if(!cursor)break;
+  }catch{return {ok:false as const,status:0};}
+ }
+ return {ok:true as const,ids:[...ids],incomplete};
 }

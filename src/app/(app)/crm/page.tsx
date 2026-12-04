@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import {syncMetaNow} from './actions';
+import {SubmitButton} from '@/components/SubmitButton';
 import {crmQuestionnaireScores,type QuestionnaireScore} from '@/lib/leads/crm-score';
 import { CommercialPriorities } from '@/components/CommercialPriorities';
 import { StageTag } from './StageTag';
@@ -67,7 +69,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
 
   return (
     <>
-      <PageHeader title="CRM e Leads" subtitle="Funil comercial da Muvens." actions={<><LinkButton href="/configuracoes#funil" className="btn">Personalizar etapas</LinkButton><LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton></>} />
+      <PageHeader title="CRM e Leads" subtitle="Funil comercial da Muvens." actions={<>{profile.role==='admin'&&<form action={syncMetaNow}><SubmitButton className="btn" pendingText="Sincronizando Meta…">Sincronizar Meta</SubmitButton></form>}<LinkButton href="/configuracoes#funil" className="btn">Personalizar etapas</LinkButton><LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton></>} />
 
       <section className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Leads no mês" value={c.total ?? 0} />

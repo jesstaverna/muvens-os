@@ -1,3 +1,4 @@
+import {normPhone,normEmail} from '@/lib/domain';
 import { appUrl } from '@/lib/app-url';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resendProvider, type EmailProvider } from '@/integrations/email';
@@ -46,9 +47,17 @@ export async function ingestLead(db: SupabaseClient, l: InboundLead, appUrl: str
   if (error) {
     if (error.code !== '23505') return { ok: false, error: error.message };
     if (metaId && /meta_lead_id/.test(error.message)) { const { data: same } = await db.from('leads').select('id').eq('meta_lead_id', metaId).maybeSingle(); if (same) return { ok: true, duplicate: true, leadId: same.id }; }
-    let q = db.from('leads').select('id').limit(1);
-    q = l.email ? q.eq('email_norm', l.email.toLowerCase()) : q.eq('phone', l.phone ?? '');
-    const { data: ex } = await q.maybeSingle();
+    const email=normEmail(l.email),phone=normPhone(l.phone);
+    const [byEmail,byPhone]=await Promise.all([email?db.from('leads').select('*').eq('email_norm',email).maybeSingle():Promise.resolve({data:null,error:null}),phone?db.from('leads').select('*').eq('phone_norm',phone).maybeSingle():Promise.resolve({data:null,error:null})]);
+    if(byEmail.error||byPhone.error||byEmail.data&&byPhone.data&&byEmail.data.id!==byPhone.data.id)return {ok:false,error:'Conflito de contatos duplicados'};
+    const ex=byEmail.data??byPhone.data;
+    if(metaId&&ex?.form_origin==='meta_gmn'&&!ex.meta_lead_id){
+      const attr=persistedAttribution(l) as Record<string,unknown>;
+      const patch=Object.fromEntries(Object.entries(attr).filter(([k,v])=>v!=null&&ex[k]==null));
+      patch.meta_lead_id=metaId;patch.capture_channel='Formulário instantâneo';
+      const update=await db.from('leads').update(patch).eq('id',ex.id).is('meta_lead_id',null).select('id').maybeSingle();
+      if(update.error||!update.data)return {ok:false,error:'Falha ao vincular lead existente à Meta'};
+    }
     if (ex) {
       const interaction = await db.from('lead_interactions').insert({ lead_id: ex.id, kind: 'sistema', content: `Novo contato via ${l.source}.\n${noteOf(l)}` });
       if (isGmnCapture(l) && interaction.error) return { ok: false, error: 'Falha ao registrar novo contato' };

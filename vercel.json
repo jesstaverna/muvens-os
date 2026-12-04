@@ -23,6 +23,10 @@
     {
       "path": "/api/industrial-qualify",
       "schedule": "30 15 * * 1-5"
+    },
+    {
+      "path": "/api/meta/lead-sync",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

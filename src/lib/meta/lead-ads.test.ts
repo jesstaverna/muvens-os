@@ -47,6 +47,7 @@ describe('Meta Lead Ads → CRM', () => {
   });
   it('só aceita o formulário oficial', () => {
     expect(formInScope('1', META_GMN_FORM_NAME, '')).toBe(true);
+    expect(formInScope('2164390577617620', null, '')).toBe(true);
     expect(formInScope('1', 'MUVENS | Diagnóstico Google Meu Negócio | V01.1', '')).toBe(true);
     expect(formInScope('1', 'MUVENS | Diagnóstico Google Meu Negócio | V01 copy', '')).toBe(false);
     expect(formInScope('1', 'Outro formulário', '')).toBe(false);
@@ -60,3 +61,5 @@ describe('Meta Lead Ads → CRM', () => {
     expect(readableAnswer('ainda_não_tenho')).toBe('Ainda não tenho');
   });
 });
+
+it('combina cidade e estado separados no formulário da Meta',()=>{const r=metaLeadToRaw({...graph,field_data:[{name:'city',values:['Pinhais']},{name:'state',values:['PR']}]});expect(r?.cidade_uf).toBe('Pinhais/PR');});
