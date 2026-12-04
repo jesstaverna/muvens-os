@@ -10,3 +10,5 @@ describe('market intelligence',()=>{
   expect(summarizeProspects(rows)).toEqual([{category:'Clínica',city:'Curitiba',total:2,analyzed:2,qualified:1,converted:1},{category:'Clínica',city:'Londrina',total:1,analyzed:0,qualified:0,converted:0}]);
  });
 });
+
+it('identifica as linhas de uma lista sem métricas',()=>{expect(parseKeywordRows('site para contabilidade\nmarketing contábil\ngoogle meu negócio para contabilidade').invalidLines).toEqual([1,2,3]);});

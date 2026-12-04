@@ -26,7 +26,7 @@ export function summarizeProspects(rows:Prospect[]){
 }
 export type Keyword={term:string;volume:number|null;competition:string;bidLow:number|null;bidHigh:number|null};
 export function parseKeywordRows(input:string){
-  const rows:Keyword[]=[];let errors=0;const seen=new Set<string>();
+  const rows:Keyword[]=[];let errors=0;const invalidLines:number[]=[];const seen=new Set<string>();
   function number(v:string|undefined):number|null{
     const s=(v||'').trim().replace(/^R\$\s*/,'').replace(/^"|"$/g,'');
     if(!s||s==='-'||s==='—')return null;
@@ -34,14 +34,15 @@ export function parseKeywordRows(input:string){
     if(!/^\d+(\.\d+)?$/.test(normalized))return NaN;
     const n=Number(normalized);return Number.isFinite(n)&&n>=0?n:NaN;
   }
-  for(const line of input.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim())){
+  for(const [index,line] of input.replace(/^\uFEFF/,'').split(/\r?\n/).entries()){
+    if(!line.trim())continue;
     const [raw,v,c,low,high,...extra]=line.split(line.includes('\t')?'\t':';').map(s=>s.trim());
     const term=raw?.replace(/^"|"$/g,'');
     if(term?.toLowerCase()==='palavra-chave'||term?.toLowerCase()==='keyword')continue;
     const volume=number(v),bidLow=number(low),bidHigh=number(high);
-    if(!term||extra.length||v===undefined||[volume,bidLow,bidHigh].some(n=>n!==null&&!Number.isFinite(n))||(volume!==null&&!Number.isInteger(volume))||(bidLow!==null&&bidHigh!==null&&bidLow>bidHigh)){errors++;continue;}
-    const key=term.toLocaleLowerCase('pt-BR');if(seen.has(key)){errors++;continue;}seen.add(key);
+    if(!term||extra.length||v===undefined||[volume,bidLow,bidHigh].some(n=>n!==null&&!Number.isFinite(n))||(volume!==null&&!Number.isInteger(volume))||(bidLow!==null&&bidHigh!==null&&bidLow>bidHigh)){errors++;invalidLines.push(index+1);continue;}
+    const key=term.toLocaleLowerCase('pt-BR');if(seen.has(key)){errors++;invalidLines.push(index+1);continue;}seen.add(key);
     rows.push({term,volume,competition:c||'—',bidLow,bidHigh});
   }
-  return {rows,errors};
+  return {rows,errors,invalidLines};
 }
