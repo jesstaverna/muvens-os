@@ -4,7 +4,13 @@ import {useRouter} from 'next/navigation';
 import {useCallback,useRef,useState,type MouseEvent,type ReactNode} from 'react';
 import {DetailOverlay} from '@/components/DetailOverlay';
 
-type OpenTask={id:string;title:string};
+type TaskCardLink={id:string;title:string};
+type OpenTask={id:string;title:string;siblings:TaskCardLink[]};
+
+export function taskNeighbors(items:readonly TaskCardLink[],id:string){
+  const index=items.findIndex(item=>item.id===id);
+  return {previous:index>0?items[index-1]:null,next:index>=0&&index<items.length-1?items[index+1]:null};
+}
 const taskPath=/^\/projetos\/tarefas\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
 
 export function taskIdForOverlay(href:string,currentUrl:string):string|null{
@@ -48,8 +54,15 @@ export function TaskOverlayWorkspace({children,modal}:{children:ReactNode;modal:
     const header=card?.querySelector<HTMLElement>('h2,h3,[data-task-title]');
     const title=(card?.dataset.taskTitle||link?.getAttribute('aria-label')?.replace(/^Abrir detalhes (da tarefa |de )/i,'')
       ||header?.textContent||link?.textContent||'Detalhes da tarefa').trim();
-    setTask({id,title});
+    const siblings=Array.from(workspace.current?.querySelectorAll<HTMLElement>('[data-task-card]')??[])
+      .filter(node=>node.getClientRects().length>0)
+      .map(node=>({id:node.dataset.taskId??'',title:node.dataset.taskTitle??''}))
+      .filter(item=>taskPath.test('/projetos/tarefas/'+item.id));
+    setTask({id,title,siblings});
   };
+
+  const {previous,next}=task?taskNeighbors(task.siblings,task.id):{previous:null,next:null};
+  const switchTask=(item:TaskCardLink)=>setTask(current=>current?{...current,id:item.id,title:item.title}:current);
 
   return <>
     <div ref={workspace} onClickCapture={onClickCapture}>{children}</div>
@@ -60,6 +73,8 @@ export function TaskOverlayWorkspace({children,modal}:{children:ReactNode;modal:
       subtitle="Ficha da tarefa · painel ao fundo"
       fullHref={'/projetos/tarefas/'+task.id}
       onClose={close}
+      previousAction={previous?{label:previous.title,onClick:()=>switchTask(previous)}:undefined}
+      nextAction={next?{label:next.title,onClick:()=>switchTask(next)}:undefined}
       panelClassName="sm:h-[90dvh] sm:w-[86vw] sm:max-w-[1240px]"
       backdropClassName="bg-black/55 backdrop-blur-[4px]"
       bodyClassName="min-h-0 flex-1 overflow-hidden bg-bg">
