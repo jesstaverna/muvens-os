@@ -1,7 +1,9 @@
-import {describe,expect,it} from 'vitest';
+import {describe,expect,it,vi} from 'vitest';
 import {leadBoardHref,leadModalHref} from '../leads/modal-navigation';
 import {prospectBoardHref} from '../prospecting/modal-navigation';
 import {taskNeighbors} from '../../app/(app)/projetos/TaskOverlayWorkspace';
+
+vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn(),back:vi.fn(),replace:vi.fn()})}));
 
 describe('Modal: retorno e navegação entre registros',()=>{
  it('CRM restaura visualização, busca, proprietário, origem e canal',()=>{
