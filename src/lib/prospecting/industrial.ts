@@ -1,3 +1,4 @@
+import {seasonalApproach} from './seasonal-approach';
 export const INDUSTRIAL_PREFIX = 'Radar Industrial · ';
 export const INDUSTRIAL_SEGMENTS = ['Fabricantes de máquinas e equipamentos','Fabricantes de autopeças','Metalúrgicas industriais'] as const;
 export const INDUSTRIAL_CITIES = ['Curitiba, PR','São José dos Pinhais, PR','Colombo, PR','Araucária, PR','Pinhais, PR','Campo Largo, PR','Ponta Grossa, PR','Cascavel, PR','Londrina, PR','Maringá, PR'] as const;
@@ -22,7 +23,7 @@ export function industrialDrafts(name:string, fact:string, observation:string) {
  if (!company||!detail||!finding) return [];
  return [
   {label:'LinkedIn · primeira mensagem',text:'Olá, tudo bem?'},
-  {label:'LinkedIn · após resposta à saudação',text:`Obrigado pela conexão! Vi ${detail} na ${company}.\nSou da Muvens e posso preparar um diagnóstico gratuito de uma página sobre a presença digital da empresa.\nPosso compartilhar com você?`},
+  {label:'LinkedIn · após resposta à saudação',text:seasonalApproach(company)},
   {label:'WhatsApp · primeira mensagem',text:'Olá, tudo bem?'},
   {label:'D+3 · após abordagem comercial sem resposta',text:`Olá! Retomando meu contato sobre o diagnóstico gratuito da ${company}. Posso enviar as sugestões para avaliação?`},
   {label:'D+7 · após abordagem comercial sem resposta',text:`Olá! Estou encerrando meu contato por aqui. Caso faça sentido receber o diagnóstico da ${company}, fico à disposição. Obrigado!`}

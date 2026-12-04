@@ -64,7 +64,7 @@ export async function ProspectDetailContent({params,embedded=false}:{params:Prom
 
           {p.email&&!validContactEmail(p.email)&&<p className="card text-sm text-warn">E-mail cadastrado precisa de revisão: formato inválido ou provável placeholder. O endereço original foi preservado; confirme outro contato publicado antes de usar.</p>}
           <div id="prospect-approach" className="scroll-mt-4">
-            {industrial ? (!locked && <IndustrialReview supabase={supabase} prospect={p}/>) : <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>}
+            {industrial && p.status!=='respondeu' ? (!locked && <IndustrialReview supabase={supabase} prospect={p}/>) : <ConsultativeDrafts supabase={supabase} prospect={p} site={site}/>}
           </div>
           <div id="prospect-diagnostic" className="scroll-mt-4">
             <DiagnosticEvidence website={p.website} site={site} analyzed={!!p.analyzed_at} error={p.analysis_error}/>
