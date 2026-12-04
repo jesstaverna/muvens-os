@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Activity, CalendarDays, CircleCheck, Eye, Grid3X3, LayoutDashboard, Megaphone, MessageCircle, Send, Settings, Users, Workflow, type LucideIcon } from 'lucide-react';
+import { Activity, CalendarDays, CircleCheck, Eye, Grid3X3, LayoutDashboard, Megaphone, MessageCircle, Send, Settings, Target, Users, Workflow, type LucideIcon } from 'lucide-react';
 import { requireModule } from '@/lib/session';
 import { PageHeader, Tabs } from '@/components/ui';
 import { MetricTile } from './MetricTile';
@@ -13,6 +13,7 @@ import { AutomationWorkspace } from './AutomationWorkspace';
 import { InstagramInbox } from './InstagramInbox';
 import { MetaAdsDashboard } from './MetaAdsDashboard';
 import { MetaGmnPanel } from './MetaGmnPanel';
+import { GoogleAdsDashboard, type GoogleAdsParams } from './GoogleAdsDashboard';
 import { InstagramAnalytics } from './InstagramAnalytics';
 import { analyticsDays } from '@/lib/instagram/analytics-period';
 
@@ -27,11 +28,12 @@ const sections = [
   { key: 'automation', label: 'Automações', ready: true, description: 'Fluxos, palavras-chave, condições e respostas.' },
   { key: 'inbox', label: 'Inbox', ready: true, description: 'Comentários e Direct após validação dos webhooks.' },
   { key: 'analytics', label: 'Analytics', ready: true, description: 'Totais do perfil, comparação de períodos e conteúdos em destaque.' },
-  { key: 'ads', label: 'Anúncios', ready: true, description: 'Métricas de campanhas após integração da conta de anúncios.' },
+  { key: 'ads', label: 'Meta Ads', ready: true, description: 'Métricas das campanhas da Meta (somente leitura).' },
+  { key: 'google-ads', label: 'Google Ads', ready: true, description: 'Investimento, conversões e funil das campanhas do Google Ads (somente leitura).' },
   { key: 'integrations', label: 'Integrações', ready: true, description: 'Status das duas conexões com a Meta.' },
 ];
 
-const sectionIcons: Record<string, LucideIcon> = { overview: LayoutDashboard, calendar: CalendarDays, feed: Grid3X3, schedule: Send, automation: Workflow, inbox: MessageCircle, analytics: Activity, ads: Megaphone, integrations: Settings };
+const sectionIcons: Record<string, LucideIcon> = { overview: LayoutDashboard, calendar: CalendarDays, feed: Grid3X3, schedule: Send, automation: Workflow, inbox: MessageCircle, analytics: Activity, ads: Megaphone, 'google-ads': Target, integrations: Settings };
 function InsightsCards({ insights, profile }: { insights: InstagramInsights | null; profile: NonNullable<Awaited<ReturnType<typeof checkInstagramBrand>>['profile']> }) {
   const metrics = [
     { label: 'Alcance', value: insights?.reach, icon: Eye, tone: 'alcance', hint: 'Contas alcançadas · período' },
@@ -62,7 +64,7 @@ function AccountCard({ a }: { a: Awaited<ReturnType<typeof checkInstagramBrand>>
   </section>;
 }
 
-export default async function Marketing({ searchParams }: { searchParams: Promise<{ brand?: string; tab?: string; month?: string; view?: string; selected?: string; format?: string; status?: string; inboxKind?:string; inboxState?:string; inboxEvent?:string; days?:string }> }) {
+export default async function Marketing({ searchParams }: { searchParams: Promise<GoogleAdsParams & { brand?: string; tab?: string; month?: string; view?: string; selected?: string; format?: string; status?: string; inboxKind?:string; inboxState?:string; inboxEvent?:string; days?:string }> }) {
   const { supabase, profile: currentUser } = await requireModule('marketing');
   const sp = await searchParams;
   const brand: InstagramBrand = sp.brand === 'guria' ? 'guria' : 'muvens';
@@ -99,6 +101,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     {section.key === 'schedule' && <SchedulingQueue brand={brand}/>}
     {section.key === 'automation' && <AutomationWorkspace key={brand} brand={brand}/>}
     {section.key === 'inbox' && <InstagramInbox key={brand} brand={brand} kind={sp.inboxKind} state={sp.inboxState} eventId={sp.inboxEvent}/>}
+    {section.key === 'google-ads' && <GoogleAdsDashboard supabase={supabase} brand={brand} sp={sp} role={currentUser.role}/>}
     {section.key === 'ads' && <MetaAdsDashboard brand={brand} days={days}/>}
     {section.key === 'ads' && brand === 'muvens' && <MetaGmnPanel supabase={supabase} days={days}/>}
     {!section.ready && <section className="card"><h3 className="font-semibold">Em desenvolvimento</h3><p className="mt-2 text-sm text-muted">{section.description} Esta área ainda não executa ações nem apresenta dados simulados.</p></section>}
