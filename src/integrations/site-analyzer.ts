@@ -40,7 +40,7 @@ export async function analyzeSite(website: string, opts: SafeFetchOptions & { wi
     const signals=all.map(p=>analyzeHtml(p.html,p.u));
     for(const signal of signals){for(const [key,value] of Object.entries(signal.socials??{})){if(value&&!(f.socials as Record<string,string>)[key])(f.socials as Record<string,string>)[key]=value;}}
     f.hasWhatsappLink=signals.some(s=>s.hasWhatsappLink);f.hasContactForm=signals.some(s=>s.hasContactForm);f.hasAdsPixel=signals.some(s=>s.hasAdsPixel);
-    const maps=new Set<string>();for(const page of all){for(const match of page.html.matchAll(/https?:\\/\\/(?:maps\\.app\\.goo\\.gl\\/[^\\s"'<>]+|(?:www\\.)?google\\.[a-z.]+\\/maps(?:\\/|\\?)[^\\s"'<>]+|maps\\.google\\.[a-z.]+\\/[^\\s"'<>]+)/gi)){const url=match[0].replace(/&amp;/g,'&');try{const u=new URL(url);if(!u.username&&!u.password)maps.add(u.href);}catch{}}}f.googleMapsLinks=[...maps].slice(0,5);
+    const maps=new Set<string>();for(const page of all){for(const match of page.html.matchAll(/https?:\/\/[^\s"'<>]+/gi)){try{const u=new URL(match[0].replace(/&amp;/g,'&'));const h=u.hostname.toLowerCase();if(!u.username&&!u.password&&(h==='maps.app.goo.gl'||h==='maps.google.com'||h==='maps.google.com.br'||(['google.com','www.google.com','google.com.br','www.google.com.br'].includes(h)&&/^\/maps(?:\/|$)/.test(u.pathname))))maps.add(u.href);}catch{}}}f.googleMapsLinks=[...maps].slice(0,5);
     if (opts.withPageSpeed) f.pageSpeedScore = await pageSpeedScore(finalUrl);
     return f;
   } catch (e) { return unreachable(e instanceof Error ? e.message : 'falha'); }
