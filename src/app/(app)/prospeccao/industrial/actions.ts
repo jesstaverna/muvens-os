@@ -93,7 +93,7 @@ export async function qualifyIndustrialNow(){
  const {profile}=await requireModule('prospeccao');
  if(profile.role!=='admin')return flash(path,'err','Somente administradores podem executar o agente.');
  let result:Awaited<ReturnType<typeof runIndustrialAgent>>;
- try{result=await runIndustrialAgent(createAdminClient(),3);}catch{return flash(path,'err','Não foi possível executar a qualificação automática.');}
+ try{result=await runIndustrialAgent(createAdminClient(),8);}catch{return flash(path,'err','Não foi possível executar a qualificação automática.');}
  revalidatePath(path);return flash(path,'ok',result.updated+' fichas atualizadas · '+result.diagnostics+' diagnósticos · '+result.failed+' falhas · '+result.remaining+' na fila. Nenhuma mensagem enviada.');
 }
 
