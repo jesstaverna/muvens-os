@@ -19,3 +19,13 @@ export function prospectNeighbors(items:readonly ProspectNavItem[],id:string){
     next:index>=0&&index<items.length-1?items[index+1]:null
   };
 }
+
+/** Fallback ao voltar para a seção da Prospecção sem histórico anterior. */
+export function prospectBoardHref(source:ProspectModalSource):string{
+ switch(source){
+  case 'kanban':return '/prospeccao?tab=kanban';
+  case 'prospectos':return '/prospeccao?tab=prospectos&grp=todos';
+  case 'fila':return '/prospeccao?tab=fila';
+  default:return '/prospeccao';
+ }
+}
