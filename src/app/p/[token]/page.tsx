@@ -2,6 +2,8 @@ import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createAnonClient } from '@/lib/supabase/anon';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { reportPrefix } from '@/lib/prospecting/short-report';
 import { ProposalView, type ProposalViewData } from '@/components/ProposalView';
 import { PrintButton } from '@/components/ClientButtons';
 import { SubmitButton } from '@/components/SubmitButton';
@@ -12,12 +14,23 @@ export const metadata = { title: 'Proposta comercial · Muvens', robots: { index
 
 const BOT = /bot|crawl|spider|preview|facebookexternalhit|whatsapp|slack|telegram|skype|linkedin|embedly|curl|wget|headless/i;
 const validToken = (t: string) => /^[a-f0-9]{64}$/.test(t);
+// Resolve only a canonical 128-bit bearer code, never a draft or ambiguous prefix.
+// Keep the full token server-side, and reuse the existing public RPC authorization.
+async function resolveToken(code:string):Promise<string|null>{
+ if(validToken(code))return code;
+ const prefix=reportPrefix(code);
+ if(!prefix)return null;
+ const {data,error}=await createAdminClient().from('proposals').select('token').like('token',prefix+'%').neq('status','rascunho').limit(2);
+ if(error||data?.length!==1||!validToken(data[0].token))return null;
+ return data[0].token;
+}
 
 async function accept(token: string, fd: FormData) {
   'use server';
-  if (!validToken(token)) redirect(`/p/${token}`);
+  const fullToken=await resolveToken(token);
+  if (!fullToken) redirect(`/p/${token}`);
   if (fd.get('agree') !== 'on') redirect(`/p/${token}?err=${encodeURIComponent('Confirme que leu e concorda com a proposta.')}`);
-  const { data, error } = await createAnonClient().rpc('proposal_public_accept', { p_token: token, p_name: String(fd.get('name') ?? ''), p_email: String(fd.get('email') ?? '') });
+  const { data, error } = await createAnonClient().rpc('proposal_public_accept', { p_token: fullToken, p_name: String(fd.get('name') ?? ''), p_email: String(fd.get('email') ?? '') });
   if (error) redirect(`/p/${token}?err=${encodeURIComponent(error.code === '22023' ? 'Informe nome e e-mail válidos.' : 'Não foi possível registrar o aceite.')}`);
   revalidatePath(`/p/${token}`);
   redirect(`/p/${token}?${data ? 'done=accepted' : 'err=' + encodeURIComponent('Esta proposta não está mais disponível para aceite.')}`);
@@ -25,8 +38,9 @@ async function accept(token: string, fd: FormData) {
 
 async function requestChanges(token: string, fd: FormData) {
   'use server';
-  if (!validToken(token)) redirect(`/p/${token}`);
-  const { data, error } = await createAnonClient().rpc('proposal_public_request_changes', { p_token: token, p_name: String(fd.get('name') ?? ''), p_message: String(fd.get('message') ?? '') });
+  const fullToken=await resolveToken(token);
+  if (!fullToken) redirect(`/p/${token}`);
+  const { data, error } = await createAnonClient().rpc('proposal_public_request_changes', { p_token: fullToken, p_name: String(fd.get('name') ?? ''), p_message: String(fd.get('message') ?? '') });
   if (error) redirect(`/p/${token}?err=${encodeURIComponent('Descreva as alterações desejadas.')}`);
   redirect(`/p/${token}?${data ? 'done=changes' : 'err=' + encodeURIComponent('Esta proposta não está mais disponível.')}`);
 }
@@ -39,22 +53,24 @@ export default async function PublicProposal({ params, searchParams }: { params:
   const { token } = await params;
   const sp = await searchParams;
   const ua = (await headers()).get('user-agent') ?? '';
-  if (!validToken(token)) return <Shell><h1 className="text-2xl font-semibold">Proposta não encontrada</h1><p className="mt-2 text-white/60">Verifique o link recebido.</p></Shell>;
+  if (!validToken(token) && !reportPrefix(token)) return <Shell><h1 className="text-2xl font-semibold">Proposta não encontrada</h1><p className="mt-2 text-white/60">Verifique o link recebido.</p></Shell>;
   // Robôs de pré-visualização (WhatsApp, Slack...) não contam como visualização do cliente.
   if (BOT.test(ua)) return <Shell><h1 className="text-2xl font-semibold">Proposta comercial · Muvens Agência</h1></Shell>;
 
-  const { data } = await createAnonClient().rpc('proposal_public_open', { p_token: token });
+  const fullToken=await resolveToken(token);
+  if(!fullToken)return <Shell><h1 className="text-2xl font-semibold">Proposta não encontrada</h1><p className="mt-2 text-white/60">O link pode estar incorreto ou a proposta ainda não foi liberada.</p></Shell>;
+  const { data } = await createAnonClient().rpc('proposal_public_open', { p_token: fullToken });
   if (!data) return <Shell><h1 className="text-2xl font-semibold">Proposta não encontrada</h1><p className="mt-2 text-white/60">O link pode estar incorreto ou a proposta ainda não foi liberada.</p></Shell>;
   const p = data as ProposalViewData & { status: string; accepted_at: string | null; accepted_by_name: string | null };
   const open = ['enviada', 'visualizada', 'em_negociacao'].includes(p.status);
 
   return (
     <div className="bg-black">
-      <ProposalView p={p} />
-      <section className="mx-auto max-w-5xl px-5 pb-24 sm:px-8 text-white" style={{ colorScheme: 'dark' }}>
+      <ProposalView p={p} canAccept={open} />
+      <section id="aceite" className="mx-auto max-w-5xl scroll-mt-4 px-5 py-8 pb-24 sm:px-8 text-white" style={{ colorScheme: 'dark' }}>
         <div className="no-print">
           {sp.err && <p role="alert" className="mb-6 rounded-xl border border-red-400/40 bg-red-500/10 p-4 text-sm text-red-200">{sp.err}</p>}
-          {(sp.done === 'accepted' || p.status === 'aceita') ? (
+          {(p.status === 'aceita') ? (
             <div className="rounded-2xl bg-lime p-8 text-black"><h2 className="text-2xl font-semibold">Proposta aceita ✓</h2><p className="mt-2 text-sm">{p.accepted_by_name ? `Aceite registrado por ${p.accepted_by_name}` : 'Aceite registrado'}{p.accepted_at ? ` em ${dateTimeBR(p.accepted_at)}` : ''}. Nossa equipe entrará em contato com os próximos passos (contrato e início).</p></div>
           ) : sp.done === 'changes' ? (
             <div className="rounded-2xl border border-lime p-8"><h2 className="text-2xl font-semibold">Recebemos seu pedido</h2><p className="mt-2 text-sm text-white/70">Nossa equipe vai analisar as alterações e retornar com uma nova versão.</p></div>

@@ -1,4 +1,5 @@
 import { appUrl } from '@/lib/app-url';
+import { shortReportCode } from '@/lib/prospecting/short-report';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireModule } from '@/lib/session';
@@ -31,7 +32,8 @@ export default async function PropostaPage({ params }: { params: Promise<{ id: s
   if (!p) notFound();
   const c = normalizeContent(p.content);
   const base = appUrl();
-  const link = `${base}/p/${p.token}`;
+  const link = `${base}/p/${shortReportCode(p.token) ?? p.token}`;
+  const shareMessage = 'Olá! Segue a proposta comercial da Muvens para '+p.client_display_name+': '+link;
   const published = p.status !== 'rascunho';
   const st = PROPOSAL_STATUS[p.status];
   const preview = proposalTotals((items ?? []).map((i) => ({ billing: i.billing, quantity: Number(i.quantity), unit_price: Number(i.unit_price) })), p.contract_months, Number(p.discount_value));
@@ -44,9 +46,9 @@ export default async function PropostaPage({ params }: { params: Promise<{ id: s
 
       {published && (
         <div className="card mb-6 flex flex-wrap items-center justify-between gap-3 !p-4">
-          <div className="min-w-0 text-sm"><div className="text-xs uppercase tracking-wider text-muted">Link exclusivo</div><code className="block truncate">{link}</code>
+          <div className="min-w-0 text-sm"><div className="text-xs uppercase tracking-wider text-muted">Link curto exclusivo</div><code className="block truncate">{link}</code>
             <div className="mt-1 text-xs text-muted">{p.view_count} visualização(ões){p.first_viewed_at ? ` · 1ª em ${dateTimeBR(p.first_viewed_at)}` : ''}{p.accepted_at ? ` · aceita em ${dateTimeBR(p.accepted_at)} por ${p.accepted_by_name}` : ''}</div></div>
-          <CopyButton text={link} />
+          <div className="flex flex-wrap gap-2"><CopyButton text={link} label="Copiar link"/><a href={'https://wa.me/?text='+encodeURIComponent(shareMessage)} target="_blank" rel="noopener noreferrer" className="btn btn-sm">WhatsApp</a><a href={'mailto:?subject='+encodeURIComponent(p.title)+'&body='+encodeURIComponent(shareMessage)} className="btn btn-sm">E-mail</a><a href={link} target="_blank" rel="noopener noreferrer" className="btn btn-sm">Abrir link (conta visualização)</a></div>
         </div>)}
 
       {canEdit && (
