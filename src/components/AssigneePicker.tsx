@@ -10,6 +10,11 @@ export function AssigneePicker({ people, selected, primary, disabled,compact=fal
           <label className="flex min-w-0 items-center gap-2"><input type="checkbox" name="assignee" value={p.id} defaultChecked={selected.includes(p.id) || primary === p.id} /><span className="truncate">{personName(p)}</span></label>
           <label className="flex shrink-0 items-center gap-1 text-xs text-muted" title="Responsável principal (métricas e avisos de atraso)"><input type="radio" name="assignee_primary" value={p.id} defaultChecked={primary === p.id} />principal</label>
         </li>))}</ul>
+      <label className="mt-3 flex items-center gap-2 border-t border-line pt-2 text-xs text-muted">
+        <input type="radio" name="assignee_primary" value="" defaultChecked={!primary}/>
+        Principal automático (ou nenhum, se não houver participantes)
+      </label>
+      {!people.length&&<p className="mt-2 text-xs text-muted">Nenhuma pessoa ativa disponível.</p>}
       <p className="mt-2 text-[11px] leading-5 text-muted">{compact
         ?'Marque os participantes e escolha um responsável principal. O principal recebe os indicadores e avisos de atraso.'
         :<>Marque todas as pessoas envolvidas. O <b>principal</b> é quem responde pela tarefa; quem for incluído recebe um aviso. Sem principal marcado, vale o primeiro da lista.</>}</p>

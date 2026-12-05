@@ -28,5 +28,8 @@ describe('Detalhe da tarefa — estrutura de sete abas',()=>{
     expect(html).toContain('Fluxo de aprovação');
     expect(html).toContain('aria-selected="true"');
     expect(html).toContain('sticky top-0');
+    expect(html).toContain('min-[900px]:grid-cols-');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('Detalhes e atribuições');
   });
 });
