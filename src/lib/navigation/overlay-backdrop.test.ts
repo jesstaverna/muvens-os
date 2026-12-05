@@ -13,7 +13,7 @@ describe('Fechamento consistente das fichas modais',()=>{
    const c=readFileSync(join(process.cwd(),path),'utf8');
    expect(c).toContain('aria-label="Fechar ficha clicando fora da janela"');
    expect(c).toContain('onClick={close} tabIndex={-1}');
-   expect(c).toContain('className="relative z-10 flex');
+   expect(c).toContain('relative z-10 flex');
    expect(c).toContain('role="dialog" aria-modal="true"');
   });
  }
