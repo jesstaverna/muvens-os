@@ -69,7 +69,7 @@ export function TaskOverlayWorkspace({children,modal}:{children:ReactNode;modal:
     {!task&&modal}
     {task&&<DetailOverlay
       title={task.title}
-      eyebrow="Projetos e Tarefas"
+      eyebrow="Tarefas"
       subtitle="Ficha da tarefa · painel ao fundo"
       fullHref={'/projetos/tarefas/'+task.id}
       onClose={close}

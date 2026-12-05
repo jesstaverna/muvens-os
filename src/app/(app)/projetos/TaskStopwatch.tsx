@@ -4,110 +4,108 @@ import {useEffect,useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
 import {Clock3,Pause,Play,RotateCcw,Save} from 'lucide-react';
 import {logTimeInline} from './actions';
+import {readable,elapsedAt,normalizeTimer,type TimerState} from '@/lib/projects/task-timer';
 
-function readable(ms:number){
-  const seconds=Math.floor(Math.max(0,ms)/1000);
-  const hours=String(Math.floor(seconds/3600)).padStart(2,'0');
-  const minutes=String(Math.floor(seconds%3600/60)).padStart(2,'0');
-  const secs=String(seconds%60).padStart(2,'0');
-  return hours+':'+minutes+':'+secs;
+const EVENT='muvens:task-timer-change';
+const EMPTY:TimerState={elapsed:0,startedAt:null,registeringUntil:0};
+function read(key:string):TimerState{
+  try{return normalizeTimer(JSON.parse(window.sessionStorage.getItem(key)??'null'),Date.now());}catch{return EMPTY;}
 }
 
-/** Cronômetro local do navegador. O tempo só é lançado ao clicar em Registrar. */
-export function TaskStopwatch({taskId,loggedMinutes,canEdit}:{
-  taskId:string;loggedMinutes:number;canEdit:boolean;
+/** Card e ficha compartilham o mesmo relógio nesta aba, inclusive dentro do iframe da ficha. */
+export function TaskStopwatch({taskId,loggedMinutes,canEdit,compact=false}:{
+  taskId:string;loggedMinutes:number;canEdit:boolean;compact?:boolean;
 }){
   const router=useRouter();
-  const storageKey='muvens:task-timer:'+taskId;
-  const [base,setBase]=useState(0);
-  const [startedAt,setStartedAt]=useState<number|null>(null);
+  const key='muvens:task-timer:'+taskId;
+  const [timer,setTimer]=useState<TimerState>(EMPTY);
   const [tick,setTick]=useState(0);
   const [hydrated,setHydrated]=useState(false);
   const [pending,startTransition]=useTransition();
   const [feedback,setFeedback]=useState('');
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
-    try{
-      const raw=window.sessionStorage.getItem(storageKey);
-      if(raw){
-        const item=JSON.parse(raw) as {elapsed?:number;startedAt?:number|null};
-        if(Number.isFinite(item.elapsed)&&item.elapsed!>=0)setBase(Math.min(item.elapsed!,86400000));
-        if(item.startedAt&&Number.isFinite(item.startedAt)&&item.startedAt<=Date.now()){
-          setStartedAt(item.startedAt);
-        }
-      }
-    }catch{/* sem storage persistente */}
-    setHydrated(true);
-  },[storageKey]);
+    const sync=()=>{setTimer(read(key));setTick(Date.now());};
+    const local=(event:Event)=>{if((event as CustomEvent<string>).detail===key)sync();};
+    const external=(event:StorageEvent)=>{if(event.key===key||event.key===null)sync();};
+    sync();setHydrated(true);
+    window.addEventListener(EVENT,local);
+    window.addEventListener('storage',external);
+    return()=>{window.removeEventListener(EVENT,local);window.removeEventListener('storage',external);};
+  },[key]);
   useEffect(()=>{
-    if(!hydrated)return;
-    try{window.sessionStorage.setItem(storageKey,JSON.stringify({elapsed:base,startedAt}));}
-    catch{/* sem storage persistente */}
-  },[storageKey,base,startedAt,hydrated]);
-  useEffect(()=>{
-    if(startedAt===null)return;
-    const timer=window.setInterval(()=>setTick(Date.now()),500);
-    return()=>window.clearInterval(timer);
-  },[startedAt]);
-  const elapsed=Math.max(0,base+(startedAt===null?0:(tick||Date.now())-startedAt));
-  const duration=Math.min(86400000,elapsed);
+    if(timer.startedAt===null&&!timer.registeringUntil)return;
+    const interval=window.setInterval(()=>setTick(Date.now()),500);
+    return()=>window.clearInterval(interval);
+  },[timer.startedAt,timer.registeringUntil]);
+  function write(next:TimerState){
+    setTimer(next);setTick(Date.now());
+    try{window.sessionStorage.setItem(key,JSON.stringify(next));window.dispatchEvent(new CustomEvent(EVENT,{detail:key}));}
+    catch{/* o relógio permanece nesta instância se o storage estiver indisponível */}
+  }
+  function latest(){try{return window.sessionStorage.getItem(key)!==null?read(key):timer;}catch{return timer;}}
+  const duration=elapsedAt(timer,tick);
+  const locked=pending||timer.registeringUntil>tick;
   function start(){
-    setFeedback('');
-    if(startedAt===null){setTick(Date.now());setStartedAt(Date.now());}
+    const now=Date.now(),current=latest();
+    if(!canEdit||current.startedAt!==null||current.registeringUntil>now||current.elapsed>=86400000)return;
+    setFeedback('');write({...current,startedAt:now});
   }
   function pause(){
-    if(startedAt===null)return;
-    setBase(duration);setStartedAt(null);
+    const now=Date.now(),current=latest();
+    if(!canEdit||current.startedAt===null||current.registeringUntil>now)return;
+    write({...current,elapsed:elapsedAt(current,now),startedAt:null});
   }
   function reset(){
-    if(startedAt!==null)return;
-    setBase(0);setFeedback('');
-    try{window.sessionStorage.removeItem(storageKey);}catch{}
+    const now=Date.now(),current=latest();
+    if(!canEdit||current.startedAt!==null||current.registeringUntil>now)return;
+    write(EMPTY);setFeedback('');
   }
   function register(){
-    const ms=duration;
-    if(!canEdit||pending||ms<=0||ms>86400000)return;
-    // Arredonda para cima para um lançamento mínimo de um minuto.
-    const minutes=Math.ceil(ms/60000);
-    const hh=Math.floor(minutes/60),mm=minutes%60;
+    const now=Date.now(),current=latest(),ms=elapsedAt(current,now);
+    if(!canEdit||pending||current.registeringUntil>now||ms<=0)return;
+    const minutes=Math.ceil(ms/60000),hh=Math.floor(minutes/60),mm=minutes%60;
     const fd=new FormData();
     fd.set('duration',hh+':'+String(mm).padStart(2,'0'));
-    fd.set('worked_on',new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date()));
+    fd.set('worked_on',new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date(now)));
     fd.set('note','Cronômetro da tarefa');
-    if(startedAt!==null)pause();
+    const paused={elapsed:ms,startedAt:null,registeringUntil:0};
+    // Impede dois registros simultâneos do mesmo relógio no card e na ficha.
+    write({...paused,registeringUntil:now+120000});
     setFeedback('');setFailed(false);
     startTransition(async()=>{
       try{
         const result=await logTimeInline(taskId,fd);
         setFailed(!result.ok);setFeedback(result.message);
-        if(result.ok){
-          setBase(0);setStartedAt(null);
-          try{window.sessionStorage.removeItem(storageKey);}catch{}
-          router.refresh();
-        }
+        write(result.ok?EMPTY:paused);
+        if(result.ok)router.refresh();
       }catch{
-        setFailed(true);setFeedback('Falha ao registrar o tempo. O cronômetro continua salvo nesta aba.');
+        write(paused);setFailed(true);setFeedback('Falha ao registrar. O tempo permanece salvo nesta aba.');
       }
     });
   }
-
+  const buttons=canEdit&&<div className={'flex flex-wrap gap-1.5 '+(compact?'':'mt-3')}>
+    {timer.startedAt===null?<button type="button" onClick={start} disabled={!hydrated||locked||duration>=86400000}
+      aria-label={duration>0?'Continuar cronômetro':'Iniciar cronômetro'} title={duration>0?'Continuar':'Iniciar'} className="btn btn-sm btn-primary"><Play className="h-3.5 w-3.5" aria-hidden/>{!compact&&(duration>0?'Continuar':'Iniciar')}</button>
+    :<button type="button" onClick={pause} disabled={locked} aria-label="Pausar cronômetro" title="Pausar" className="btn btn-sm"><Pause className="h-3.5 w-3.5" aria-hidden/>{!compact&&'Pausar'}</button>}
+    <button type="button" onClick={register} disabled={!hydrated||locked||duration===0} aria-label="Registrar horas" title="Registrar horas" className="btn btn-sm"><Save className="h-3.5 w-3.5" aria-hidden/>{!compact&&(locked?'Registrando…':'Registrar')}</button>
+    {!compact&&<button type="button" onClick={reset} disabled={locked||timer.startedAt!==null||duration===0}
+      title="Zerar tempo ainda não registrado" aria-label="Zerar cronômetro" className="grid h-8 w-8 place-items-center rounded-lg border border-line text-muted disabled:opacity-30"><RotateCcw className="h-3.5 w-3.5"/></button>}
+  </div>;
+  const registered='Registrado: '+Math.floor(loggedMinutes/60)+'h'+String(loggedMinutes%60).padStart(2,'0');
+  if(compact)return <section aria-label="Cronômetro da tarefa" className="relative z-10 mt-2 rounded-lg border border-line bg-surface p-2" onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} draggable={false}>
+    <div className="flex flex-wrap items-center justify-between gap-1"><span className="flex items-center gap-1 font-mono text-xs font-semibold tabular-nums" aria-live="off"><Clock3 className="h-3.5 w-3.5 text-lime"/>{readable(duration)}</span>{buttons}</div>
+    <p className="mt-1 text-[10px] text-muted">{registered}</p>
+    {feedback&&<p role={failed?'alert':'status'} className={'mt-1 text-[10px] '+(failed?'text-warn':'text-lime')}>{feedback}</p>}
+  </section>;
   return <section aria-label="Cronômetro da tarefa" className="card !p-4">
     <div className="flex items-center justify-between gap-2">
       <h3 className="flex items-center gap-2 text-[13px] font-semibold"><Clock3 className="h-4 w-4 text-lime" aria-hidden/>Cronômetro</h3>
-      <span className="text-[11px] text-muted">Registrado: {Math.floor(loggedMinutes/60)}h{String(loggedMinutes%60).padStart(2,'0')}</span>
+      <span className="text-[11px] text-muted">{registered}</span>
     </div>
     <p className="mt-2 font-mono text-2xl font-semibold tabular-nums tracking-wider" aria-live="off">{readable(duration)}</p>
-    {canEdit&&<div className="mt-3 flex flex-wrap gap-1.5">
-      {startedAt===null?<button type="button" onClick={start} disabled={pending||duration>=86400000}
-        className="btn btn-sm btn-primary"><Play className="h-3.5 w-3.5" aria-hidden/>{duration>0?'Continuar':'Iniciar'}</button>
-      :<button type="button" onClick={pause} disabled={pending} className="btn btn-sm"><Pause className="h-3.5 w-3.5" aria-hidden/>Pausar</button>}
-      <button type="button" onClick={register} disabled={pending||duration===0}
-        className="btn btn-sm"><Save className="h-3.5 w-3.5" aria-hidden/>{pending?'Registrando…':'Registrar'}</button>
-      <button type="button" onClick={reset} disabled={pending||startedAt!==null||duration===0}
-        title="Zerar tempo ainda não registrado" aria-label="Zerar cronômetro"
-        className="grid h-8 w-8 place-items-center rounded-lg border border-line text-muted disabled:opacity-30"><RotateCcw className="h-3.5 w-3.5"/></button>
-    </div>}
-    <p className="mt-2 text-[11px] leading-5 text-muted">O cronômetro funciona nesta aba; nada é lançado automaticamente. Use Registrar para salvar nas horas da tarefa.</p>
+    {buttons}
+    <p className="mt-2 text-[11px] leading-5 text-muted">O cronômetro funciona nesta aba e no card; nada é lançado automaticamente. Use Registrar para salvar nas horas da tarefa.</p>
     {feedback&&<p role={failed?'alert':'status'} className={'mt-2 text-xs '+(failed?'text-warn':'text-lime')}>{feedback}</p>}
   </section>;
 }

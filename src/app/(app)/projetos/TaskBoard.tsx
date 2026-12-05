@@ -5,13 +5,14 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
 import { taskCode } from '@/lib/projects/task-label';
 import { moveTask } from './actions';
+import {TaskStopwatch} from './TaskStopwatch';
 import { AREAS } from '@/lib/projects/board';
 
-export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number; checklistTotal:number; checklistDone:number; tags?:{id:string;name:string;color:string}[]; productionLinks?:{doc?:string;af?:string} }
+export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number; checklistTotal:number; checklistDone:number; tags?:{id:string;name:string;color:string}[]; productionLinks?:{doc?:string;af?:string}; loggedMinutes?:number }
 const COLS = [['solicitada', 'Solicitação do cliente'], ['aguardando_cliente', 'Aguardando cliente'], ['a_fazer', 'A fazer'], ['em_andamento', 'Em andamento'], ['produzido', 'Revisão interna'], ['enviado', 'Aprovação do cliente'], ['ajustes', 'Ajustes'], ['aprovado', 'Aprovado'], ['entregue', 'Entregue']] as const;
 const PRI: Record<string, string> = { urgente: 'bg-danger', alta: 'bg-amber-500', media: 'bg-blue-500', baixa: 'bg-muted' };
 
-export function TaskBoard({ tasks }: { tasks: KTask[] }) {
+export function TaskBoard({ tasks, canWrite=false }: { tasks: KTask[]; canWrite?:boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
 
   function move(id: string, status: string) {
     const t = tasks.find((x) => x.id === id);
-    if (!t || t.status === status) return;
+    if (!canWrite || !t || t.status === status) return;
     setError(null);
     start(async () => { const err = await moveTask(id, status); if (err) setError(err); router.refresh(); });
   }
@@ -97,7 +98,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
               <header className="mb-3 flex items-baseline justify-between px-1.5"><h3 className="text-sm font-semibold">{label}</h3><span className="text-xs text-muted">{items.length}</span></header>
               <div className="max-h-[min(67vh,680px)] min-h-[90px] space-y-2.5 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]">
                 {items.map((t) => (
-                  <article key={t.id} data-task-card data-task-id={t.id} data-task-title={t.title} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 transition hover:border-lime/50 hover:shadow-sm active:cursor-grabbing">
+                  <article key={t.id} data-task-card data-task-id={t.id} data-task-title={t.title} draggable={canWrite&&!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 transition hover:border-lime/50 hover:shadow-sm active:cursor-grabbing">
                     <Link href={`/projetos/tarefas/${t.id}`} scroll={false} draggable={false}
                       aria-label={'Abrir detalhes da tarefa '+t.title}
                       className="absolute inset-0 z-0 rounded-xl outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
@@ -133,8 +134,9 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
                     </div>}
                     {t.contacts.length > 0 && <div className="mt-2 text-xs text-muted" title="Contatos do cliente">Cliente: {t.contacts.map((c) => c.name.split(' ')[0]).join(', ')}</div>}
                     {t.out_of_scope && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Fora do escopo contratado</div>}
+                    <TaskStopwatch taskId={t.id} loggedMinutes={t.loggedMinutes??0} canEdit={canWrite&&!['entregue','cancelada'].includes(t.status)} compact/>
                     <label className="sr-only" htmlFor={`mv-${t.id}`}>Mover {t.title}</label>
-                    <select id={`mv-${t.id}`} value={t.status} onChange={(e) => move(t.id, e.target.value)} className="relative z-10 mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs">{COLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                    <select id={`mv-${t.id}`} value={t.status} disabled={!canWrite||pending} onChange={(e) => move(t.id, e.target.value)} className="relative z-10 mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs">{COLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                   </article>))}
                 {!items.length && <p className="px-1.5 py-6 text-center text-xs text-muted">—</p>}
               </div>

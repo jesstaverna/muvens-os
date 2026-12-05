@@ -280,6 +280,7 @@ async function persistTaskTime(taskId:string,fd:FormData):Promise<InlineTaskResu
     note:String(fd.get('note')??'').trim()||null
   });
   if(error)return failure('Não foi possível registrar as horas.');
+  revalidatePath('/projetos');
   revalidatePath('/projetos/tarefas/'+taskId);
   return success('Horas registradas.');
 }
@@ -295,6 +296,7 @@ async function persistDeleteTime(taskId:string,entryId:string):Promise<InlineTas
   const {supabase}=await requireModule('projetos');
   const {error}=await supabase.from('time_entries').delete().eq('id',entryId).eq('task_id',taskId);
   if(error)return failure('Não foi possível remover o lançamento.');
+  revalidatePath('/projetos');
   revalidatePath('/projetos/tarefas/'+taskId);
   return success('Lançamento removido.');
 }
