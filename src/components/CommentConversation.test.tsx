@@ -10,3 +10,8 @@ it('shows staff activity with actor between messages in chronological order',()=
  expect(h.indexOf('Atividade do sistema')).toBeLessThan(h.indexOf('Depois'));
  expect(h).toContain('Jessica');expect(h).toContain('Moveu a tarefa');
 });
+
+it('renders numeric database event IDs with identical timestamps without crashing',()=>{
+ const h=renderToString(<CommentConversation viewerId="a" comments={[c]} activities={[{id:10,created_at:c.created_at,description:'Segundo evento'},{id:2,created_at:c.created_at,description:'Primeiro evento'}]}/>);
+ expect(h.indexOf('Primeiro evento')).toBeLessThan(h.indexOf('Segundo evento'));
+});
