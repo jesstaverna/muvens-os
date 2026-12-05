@@ -19,6 +19,8 @@ psql -q -o /dev/null -v ON_ERROR_STOP=1 < tests/prospecting.test.sql
 psql -q -o /dev/null -v ON_ERROR_STOP=1 < tests/google_ads.test.sql
 # Validate actual release SQL against the base schema and the minimal marketing fixture.
 psql -q -v ON_ERROR_STOP=1 < tests/marketing_prerequisites.sql
+psql -q -v ON_ERROR_STOP=1 < migrations/20261205000001_monthly_editorial_task.sql
+psql -q -o /dev/null -v ON_ERROR_STOP=1 < tests/monthly_editorial.test.sql
 for f in editorial_publish_queue editorial_publish_state editorial_publish_arming editorial_publish_formats instagram_inbound instagram_automation_drafts instagram_automation_history instagram_response_review instagram_response_execution instagram_migration_drafts; do
   echo ">> manual/$f.sql"; psql -q -v ON_ERROR_STOP=1 < "manual/$f.sql"
 done

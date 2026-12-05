@@ -45,3 +45,22 @@ describe('MUVENS OS navigation IA',()=>{
     }
   });
 });
+
+import {navigationSections,searchNavigation,isNavigationActive} from './navigation';
+describe('Acesso rápido sem módulos duplicados',()=>{
+ function forRole(role:Role){return MODULES.filter(m=>m.roles.includes(role)).map(m=>({...m,phase:m.done?1:m.phase}));}
+ it('preserves every allowed operational destination once',()=>{
+  for(const role of ['admin','comercial','financeiro','designer','trafego'] as Role[]){
+   const items=forRole(role);const {daily,groups,home,settings,planned}=navigationSections(items);
+   const destinations=[...daily,...groups.flatMap(g=>g.items),...(home?[home]:[]),...(settings?[settings]:[]),...planned];
+   expect(destinations.map(d=>d.key).sort()).toEqual(items.map(i=>i.key).sort());
+  }
+ });
+ it('shows direct daily tasks and marketing, ignores accents, hides unfinished routes from search',()=>{
+  const items=forRole('admin');
+  expect(navigationSections(items).daily.map(i=>i.key)).toEqual(['projetos','calendario','crm','prospeccao','marketing','trafego']);
+  expect(searchNavigation(items,'prospeccao').map(i=>i.key)).toContain('prospeccao');
+  expect(searchNavigation(items,'relatorios')).toHaveLength(0);
+  expect(isNavigationActive('/projetos/conteudos','/projetos')).toBe(true);
+ });
+});

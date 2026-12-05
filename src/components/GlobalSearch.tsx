@@ -1,10 +1,12 @@
 'use client';
+import {createPortal} from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { globalSearch, type SearchHit } from '@/app/(app)/search-actions';
 import type { NavItem } from './Sidebar';
 import { Icon } from './Icon';
+import {searchNavigation} from '@/lib/navigation';
 
 export function GlobalSearch({ items }: { items: NavItem[] }) {
   const router = useRouter();
@@ -27,13 +29,20 @@ export function GlobalSearch({ items }: { items: NavItem[] }) {
   }, []);
   useEffect(() => { if (open) { setQ(''); setHits([]); setSel(0); setTimeout(() => input.current?.focus(), 30); } }, [open]);
 
-  const modules = q.trim().length >= 1 ? items.filter((i) => i.label.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 4) : items.slice(0, 6);
+  const modules=searchNavigation(items,q);
   useEffect(() => {
-    if (q.trim().length < 2) { setHits([]); return; }
-    const id = ++seq.current; setBusy(true);
-    const t = setTimeout(async () => { const r = await globalSearch(q); if (id === seq.current) { setHits(r); setBusy(false); setSel(0); } }, 250);
-    return () => clearTimeout(t);
-  }, [q]);
+    const id = ++seq.current;
+    setHits([]);setSel(0);
+    if (q.trim().length < 2 || !open) { setBusy(false); return; }
+    setBusy(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await globalSearch(q);
+        if (id === seq.current) { setHits(r); setSel(0); }
+      } catch { if(id === seq.current) setHits([]); } finally { if (id === seq.current) setBusy(false); }
+    }, 250);
+    return () => { clearTimeout(t); ++seq.current; };
+  }, [q,open]);
 
   const rows: { key: string; label: string; sub?: string; type: string; href: string; icon?: string }[] = [
     ...modules.map((m) => ({ key: `m-${m.key}`, label: m.label, type: 'Ir para', href: m.href, icon: m.icon })),
@@ -41,17 +50,17 @@ export function GlobalSearch({ items }: { items: NavItem[] }) {
   ];
   const go = (href: string) => { setOpen(false); router.push(href); };
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, rows.length - 1)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.max(0,Math.min(s + 1, rows.length - 1))); }
     if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
     if (e.key === 'Enter' && rows[sel]) go(rows[sel].href);
   };
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn btn-sm gap-2 text-muted" aria-label="Buscar (Ctrl+K)">
+      <button type="button" onClick={() => setOpen(true)} className="btn btn-sm hidden gap-2 text-muted lg:inline-flex" aria-label="Buscar (Ctrl+K)">
         <Search className="h-4 w-4" strokeWidth={1.7} /><span className="hidden sm:inline">Buscar…</span><kbd className="hidden rounded border border-line px-1.5 text-[10px] sm:inline">Ctrl K</kbd>
       </button>
-      {open && (
+      {open && typeof document!=='undefined' && createPortal(
         <div className="fixed inset-0 z-50 grid place-items-start px-4 pt-[12vh]" role="dialog" aria-modal aria-label="Busca global">
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <div className="relative mx-auto w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
@@ -63,10 +72,10 @@ export function GlobalSearch({ items }: { items: NavItem[] }) {
                   {r.icon ? <Icon name={r.icon} /> : <span className="grid h-[18px] w-[18px] place-items-center text-[10px] font-semibold text-muted">{r.type[0]}</span>}
                   <span className="flex-1 truncate">{r.label}{r.sub && <span className="ml-2 text-xs text-muted">{r.sub}</span>}</span><span className="text-[11px] text-muted">{r.type}</span></button></li>))}
               {busy && <li className="px-3 py-2 text-xs text-muted">Buscando…</li>}
-              {!busy && q.trim().length >= 2 && !hits.length && <li className="px-3 py-2 text-xs text-muted">Nenhum cliente, lead, proposta, tarefa ou prospecto encontrado.</li>}
+              {!busy && q.trim().length >= 2 && !hits.length && !modules.length && <li className="px-3 py-2 text-xs text-muted">Nenhum cliente, lead, proposta, tarefa ou prospecto encontrado.</li>}
             </ul>
           </div>
-        </div>)}
+        </div>,document.body)}
     </>
   );
 }

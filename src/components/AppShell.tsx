@@ -12,7 +12,7 @@ export function AppShell({ items, userName, roleLabel, signOut, topBar, children
   const pathname = usePathname();
   const isHome = pathname === '/dashboard';
   const isCRM = pathname === '/crm' || pathname.startsWith('/crm/');
-  const wideWorkspace = isCRM || pathname === '/projetos';
+  const wideWorkspace = isCRM || pathname === '/projetos' || pathname === '/projetos/conteudos';
   useEffect(() => { setTaskOverlay(new URLSearchParams(window.location.search).get('taskOverlay') === '1'); }, [pathname]);
   useEffect(() => { try { setCollapsed(localStorage.getItem('muvens-sidebar') === '1'); } catch { /* ignora */ } }, []);
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem('muvens-sidebar', c ? '0' : '1'); } catch { /* ignora */ } return !c; });

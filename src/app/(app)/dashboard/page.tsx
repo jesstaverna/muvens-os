@@ -11,7 +11,6 @@ import { MODULES } from '@/lib/permissions';
 import { dateBR, money } from '@/lib/format';
 import { monthRange, TASK_STATUS, todayBR } from '@/lib/domain';
 import { taskDisplayTitle, taskProjectClientName, type TaskProjectRelation } from '@/lib/projects/task-label';
-import { HomeSearchButton } from '@/components/HomeSearchButton';
 
 export const metadata = { title: 'Início | MUVENS OS' };
 export const dynamic = 'force-dynamic';
@@ -29,12 +28,11 @@ type Plan={id:string;title:string;channel:string|null;status:string;planned_on:s
 
 const actionItems:QuickAction[]=[
   {label:'Novo lead',href:'/crm/novo',Icon:UsersRound,tint:'bg-[#E8E5FF] text-[#4C3CB3]',module:'crm'},
-  {label:'Conteúdos',href:'/marketing?brand=muvens&tab=calendar',Icon:FileSearch,tint:'bg-[#F6E6E9] text-[#BD5375]',module:'marketing'},
   {label:'Nova tarefa',href:'/projetos/tarefas/nova',Icon:Plus,tint:'bg-[#DCEA1E] text-[#14190A]',module:'projetos'},
-  {label:'Projetos',href:'/projetos',Icon:FolderKanban,tint:'bg-[#E5E8EB] text-[#4E606D]',module:'projetos'},
+  {label:'Tarefas',href:'/projetos',Icon:FolderKanban,tint:'bg-[#E5E8EB] text-[#4E606D]',module:'projetos'},
   {label:'Calendário',href:'/calendario',Icon:CalendarDays,tint:'bg-[#E1EFF5] text-[#28718A]',module:'calendario'},
   {label:'Anúncios',href:'/trafego?brand=muvens',Icon:Megaphone,tint:'bg-[#FFF0D8] text-[#B97723]',module:'trafego'},
-  {label:'Central MKT',href:'/marketing?brand=muvens',Icon:Instagram,tint:'bg-[#FBE5F2] text-[#AC427D]',module:'marketing'},
+  {label:'Marketing',href:'/marketing?brand=muvens',Icon:Instagram,tint:'bg-[#FBE5F2] text-[#AC427D]',module:'marketing'},
   {label:'Financeiro',href:'/financeiro',Icon:Wallet,tint:'bg-[#DBF2E8] text-[#226953]',module:'financeiro'},
 ];
 
@@ -157,7 +155,6 @@ export default async function Inicio() {
           <Bell className="h-[19px] w-[19px]"/>
           {alerts!==null&&alerts>0&&<span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#DCEA1E] px-1 text-[9px] font-bold text-black">{alerts>9?'9+':alerts}</span>}
         </Link>
-        <HomeSearchButton />
       </div>
     </header>
 

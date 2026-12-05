@@ -1,5 +1,10 @@
 import Link from 'next/link';
 import { personName } from '@/lib/people';
+import {EDITORIAL_PLAN_IDS,EDITORIAL_STATES,editorialStatus} from '@/lib/editorial';
+import {shiftCalendarMonth} from '@/lib/editorial-calendar';
+import {summarizeFormats,monthlyContentHref} from '@/lib/monthly-editorial';
+import {saveMonthlyEditorial,saveMonthlyEditorialInline} from '../marketing/editorial-actions';
+import {EditorialBriefingTabs} from '../marketing/EditorialBriefingTabs';
 import { AssigneePicker } from '@/components/AssigneePicker';
 import { notFound } from 'next/navigation';
 import { requireModule } from '@/lib/session';
@@ -58,6 +63,14 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
       .eq('plan_id','faa64499-52e2-44fd-9688-83a06a34b23a')
       .maybeSingle()
     :{data:null};
+
+  const editorialMonth=typeof t.editorial_month==='string'&&t.editorial_plan_id===EDITORIAL_PLAN_IDS.muvens?t.editorial_month.slice(0,7):null;
+  const {data:monthlyItems,error:monthlyError}=editorialMonth&&profile.role==='admin'
+    ?await supabase.from('marketing_activities').select('id,title,channel,format,status,planned_on,description,cta,destination_url')
+      .eq('plan_id',EDITORIAL_PLAN_IDS.muvens).eq('kind','conteudo')
+      .gte('planned_on',editorialMonth+'-01').lt('planned_on',shiftCalendarMonth(editorialMonth,1)+'-01')
+      .order('planned_on')
+    :{data:[],error:null};
 
   const myContacts = (contactsAll ?? []).filter((c) => c.client_id === proj?.client_id).sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.name.localeCompare(b.name));
   const picked = new Set((tcRows ?? []).map((r) => r.contact_id as string));
@@ -203,6 +216,44 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
 
             </details>}
           </section>
+          {editorialMonth&&profile.role==='admin'&&<section aria-label="Conteúdos do mês" className="card space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h2 className="text-base font-semibold">Conteúdos do mês</h2><p className="mt-1 text-xs text-muted">Planejamento e briefings vinculados ao mês desta tarefa.</p></div>
+              <Link href={monthlyContentHref({month:editorialMonth,brand:'muvens'})} target="_blank" rel="noopener" className="btn btn-sm">Calendário de publicações</Link>
+            </div>
+            {monthlyError?<p className="text-sm text-warn">Não foi possível carregar os conteúdos do mês.</p>:<>
+              <div className="flex flex-wrap gap-2">
+                <span className="rounded-lg bg-lime/15 px-3 py-2 text-xs font-semibold">{monthlyItems?.length??0} conteúdos planejados</span>
+                {summarizeFormats(monthlyItems??[]).map(([format,count])=><span key={format} className="rounded-lg border border-line px-3 py-2 text-xs">{count} · {format}</span>)}
+              </div>
+              {(monthlyItems??[]).map(item=><details key={item.id} className="rounded-xl border border-line p-3">
+                <summary className="cursor-pointer text-sm font-semibold">
+                  <span className="text-xs font-normal text-muted">{dateBR(item.planned_on)} · {item.format??'Conteúdo'} · </span>
+                  {item.title} <span className={'ml-1 badge '+editorialStatus(item.status).tone}>{editorialStatus(item.status).label}</span>
+                </summary>
+                <EditorialBriefingTabs activityId={item.id} description={item.description} cta={item.cta} destination={item.destination_url}/>
+                {EDITORIAL_STATES.some(stage=>stage.value===item.status)&&<details className="mt-3 rounded-xl border border-line p-3">
+                  <summary className="cursor-pointer text-xs font-semibold">Editar conteúdo e data</summary>
+                  <TaskActionForm embedded={embedded} action={saveMonthlyEditorial.bind(null,id,item.id)} inlineAction={saveMonthlyEditorialInline.bind(null,id,item.id)} className="mt-3 space-y-3">
+                    <Field label="Título"><input name="title" required maxLength={180} className="input" defaultValue={item.title}/></Field>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Publicação prevista"><input type="date" required name="planned_on" className="input" defaultValue={item.planned_on}/></Field>
+                      <Field label="Horário (Brasília)"><input type="time" name="time" className="input" defaultValue={item.description?.match(/Horário Brasília:\s*(\d{2}:\d{2})/)?.[1]??''}/></Field>
+                      <Field label="Formato"><input name="format" className="input" maxLength={80} defaultValue={item.format??''}/></Field>
+                      <Field label="Situação"><select name="status" className="input" defaultValue={item.status}>{EDITORIAL_STATES.map(stage=><option key={stage.value} value={stage.value}>{stage.label}</option>)}</select></Field>
+                    </div>
+                    <Field label="Briefing completo"><textarea name="description" rows={12} maxLength={60000} className="input text-xs" defaultValue={item.description??''}/></Field>
+                    <Field label="CTA / palavra-chave"><input name="cta" maxLength={500} className="input" defaultValue={item.cta??''}/></Field>
+                    <Field label="URL de destino"><input name="destination_url" type="url" maxLength={2000} className="input" defaultValue={item.destination_url??''}/></Field>
+                    <SubmitButton className="btn btn-sm">Salvar conteúdo</SubmitButton>
+                  </TaskActionForm>
+                </details>}
+              </details>)}
+              {!monthlyItems?.length&&<p className="text-xs text-muted">Nenhum conteúdo editorial neste mês. Registre a estratégia no briefing da tarefa.</p>}
+            </>}
+          </section>}
+          {editorialMonth&&profile.role!=='admin'&&<p className="rounded-xl border border-line p-3 text-xs text-muted">Planejamento editorial completo disponível para a administração. Use o briefing, anexos e checklist da tarefa para a produção.</p>}
+
 
         </>}
         checklist={<>
