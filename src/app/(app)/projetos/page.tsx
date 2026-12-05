@@ -47,7 +47,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
     supabase.from('profiles').select('id, full_name, email').eq('active',true).in('role',['admin','comercial','designer','trafego']).order('full_name'),
   ]);
 
-  let tq = supabase.from('tasks').select('id, title, status, priority, due_on, starts_on, review_due_on, changes_due_on, area, origin, out_of_scope, task_number, project_id, assignee_id, assignee:profiles!tasks_assignee_id_fkey(full_name, email), co:task_assignees(who:profiles(full_name, email)), tc:task_contacts(c:client_contacts(name, role_title)), projects!inner(name, client_id, clients(name))',view==='lista'?{count:'exact'}:{}).neq('status', 'cancelada').order('due_on', { ascending: true, nullsFirst: false }).order('id',{ascending:true});
+  let tq = supabase.from('tasks').select('id, title, status, priority, due_on, starts_on, review_due_on, changes_due_on, area, origin, out_of_scope, task_number, project_id, assignee_id, assignee:profiles!tasks_assignee_id_fkey(full_name, email), co:task_assignees(who:profiles!task_assignees_user_id_fkey(full_name, email)), tc:task_contacts(c:client_contacts(name, role_title)), projects!inner(name, client_id, clients(name))',view==='lista'?{count:'exact'}:{}).neq('status', 'cancelada').order('due_on', { ascending: true, nullsFirst: false }).order('id',{ascending:true});
   if (sp.project && /^[0-9a-f-]{36}$/.test(sp.project)) tq = tq.eq('project_id', sp.project);
   if(status) tq=tq.eq('status',status);
   if(priority) tq=tq.eq('priority',priority);
@@ -61,7 +61,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
   }
   // Lista: paginação server-side; Kanban/Calendário mantêm o conjunto completo já usado.
   const taskQuery=view==='lista'?tq.range(listOffset,listOffset+PROJECT_LIST_PAGE_SIZE-1):tq.limit(1000);
-  const { data: tasksRaw, count: totalTasks } = view === 'projetos' || view === 'entregaveis' || view === 'rentabilidade' || view === 'avisos' || view === 'metricas' || view === 'pessoas' ? { data: [] as never[], count:null } : await taskQuery;
+  const { data: tasksRaw, count: totalTasks, error: taskError } = view === 'projetos' || view === 'entregaveis' || view === 'rentabilidade' || view === 'avisos' || view === 'metricas' || view === 'pessoas' ? { data: [] as never[], count:null, error:null } : await taskQuery;
 
   const { data: waits } = (tasksRaw ?? []).length ? await supabase.from('task_client_wait').select('task_id, client_wait_days').in('task_id', (tasksRaw ?? []).map((t: any) => t.id)) : { data: [] as { task_id: string; client_wait_days: number }[] };
   const waitOf = new Map((waits ?? []).map((w) => [w.task_id, Number(w.client_wait_days)]));
@@ -180,13 +180,13 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
                 </div>
               </details>
               <p className="text-[11px] tabular-nums text-muted">
-                {view==='lista'?(totalTasks??tasks.length):tasks.length} {(view==='lista'?(totalTasks??tasks.length):tasks.length)===1?'tarefa':'tarefas'}
+                {taskError?'Tarefas indisponíveis':`${view==='lista'?(totalTasks??tasks.length):tasks.length} ${(view==='lista'?(totalTasks??tasks.length):tasks.length)===1?'tarefa':'tarefas'}`}
                 {late>0&&<span className="ml-2 font-semibold text-danger">· {late} {view==='lista'?'em atraso nesta página':'em atraso'}</span>}
                 {view!=='lista'&&tasks.length===1000&&<span className="ml-2 text-warn">· Limite de 1.000; refine os filtros</span>}
               </p>
             </div>
           </FilterPanel>
-          {!tasks.length ? <Empty title={hasFilters?'Nenhuma tarefa encontrada':'Nenhuma tarefa'} text={hasFilters?'Experimente limpar os filtros ou pesquisar outro termo.':'Crie um projeto para o cliente e adicione tarefas. Ao assinar um contrato, o projeto de onboarding é criado automaticamente.'} action={canWrite ? <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton> : undefined} />
+          {taskError ? <div role="alert" className="card space-y-3"><h2 className="font-semibold">Não foi possível carregar as tarefas</h2><p className="text-sm text-muted">As tarefas não foram excluídas. Tente carregar o quadro novamente.</p><Link href={href(view)} className="btn">Tentar novamente</Link></div> : !tasks.length ? <Empty title={hasFilters?'Nenhuma tarefa encontrada':'Nenhuma tarefa'} text={hasFilters?'Experimente limpar os filtros ou pesquisar outro termo.':'Crie um projeto para o cliente e adicione tarefas. Ao assinar um contrato, o projeto de onboarding é criado automaticamente.'} action={canWrite ? <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton> : undefined} />
             : view === 'kanban' ? <TaskBoard tasks={tasks} /> : view === 'timeline' ? <TimelineView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : view === 'calendario' ? <CalendarView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : (
               <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Tarefa</th><th className="th">Cliente / projeto</th><th className="th">Responsável</th><th className="th">Prazo</th><th className="th">Prioridade</th><th className="th">Status</th></tr></thead>
                 <tbody>{tasks.map((t) => (<tr key={t.id} className="border-b border-line last:border-0 hover:bg-subtle/60"><td className="td"><Link className="font-medium hover:underline" href={`/projetos/tarefas/${t.id}`}>{taskCode(t.task_number)&&<span className="mr-2 font-mono text-[11px] font-medium text-muted">{taskCode(t.task_number)}</span>}{t.title}</Link>{t.out_of_scope && <span className="ml-2 badge border-amber-500/40 text-warn">fora do escopo</span>}</td>
