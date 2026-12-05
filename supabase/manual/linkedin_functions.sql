@@ -47,18 +47,28 @@ begin
  update public.li_enrollments en set status=case when l.stage='descartado' then 'cancelado' else 'respondeu' end, next_action_at=null,finished_at=t
  from public.li_leads l where l.id=en.li_lead_id and l.stage in ('respondeu','oportunidade','descartado') and en.status in ('ativo','pausado','concluido');
  update public.li_actions a set status='cancelada' from public.li_leads l where l.id=a.li_lead_id and l.stage in ('respondeu','oportunidade','descartado') and a.status in ('pendente','aprovada');
+ -- A connection can be recorded manually before its scheduled invite.
+ update public.li_actions a set status='cancelada' from public.li_leads l where l.id=a.li_lead_id and l.stage in ('conexao_enviada','conectado') and a.kind='connect' and a.status in ('pendente','aprovada');
  loc:=t at time zone 'America/Sao_Paulo';
  if (cfg.weekdays_only and extract(isodow from loc)>5) or extract(hour from loc)<cfg.window_start_hour or extract(hour from loc)>=cfg.window_end_hour then return 0; end if;
  day_start:=date_trunc('day',loc) at time zone 'America/Sao_Paulo'; day_end:= (date_trunc('day',loc)+interval '1 day') at time zone 'America/Sao_Paulo';
  select count(*) filter(where kind='connect'),count(*) filter(where kind in ('message','followup')) into invites,messages
  from public.li_actions where created_at>=day_start and created_at<day_end;
- for e in select en.*,l.full_name,l.company from public.li_enrollments en join public.li_leads l on l.id=en.li_lead_id join public.li_cadences c on c.id=en.cadence_id
+ for e in select en.*,l.full_name,l.company,l.stage as lead_stage from public.li_enrollments en join public.li_leads l on l.id=en.li_lead_id join public.li_cadences c on c.id=en.cadence_id
  where en.status='ativo' and en.next_action_at<=t and c.active and l.stage not in ('respondeu','oportunidade','descartado')
  and not exists(select 1 from public.li_actions a where a.enrollment_id=en.id and a.status in ('pendente','aprovada','executando'))
  order by en.next_action_at,en.id limit 500 for update of en
  loop
    select * into step from public.li_cadence_steps where cadence_id=e.cadence_id and position>=e.current_step order by position limit 1;
    if not found then update public.li_enrollments set status='concluido',next_action_at=null,finished_at=t where id=e.id; continue; end if;
+   -- Do not message a prospect until their connection has been confirmed.
+   if step.kind in ('message','followup') and e.lead_stage<>'conectado' then continue; end if;
+   if step.kind='connect' and e.lead_stage in ('conexao_enviada','conectado') then
+     select * into nxt from public.li_cadence_steps where cadence_id=e.cadence_id and position>step.position order by position limit 1;
+     if found then update public.li_enrollments set current_step=nxt.position,next_action_at=t+pg_catalog.make_interval(days=>nxt.delay_days) where id=e.id;
+     else update public.li_enrollments set status='concluido',next_action_at=null,finished_at=t where id=e.id; end if;
+     continue;
+   end if;
    if (step.kind='connect' and invites>=cfg.daily_invites_limit) or (step.kind in ('message','followup') and messages>=cfg.daily_messages_limit) then continue; end if;
    insert into public.li_actions(enrollment_id,li_lead_id,kind,body,status,scheduled_for) values(e.id,e.li_lead_id,step.kind,
     replace(replace(coalesce(step.template,''),'{{primeiro_nome}}',split_part(trim(e.full_name),' ',1)),'{{empresa}}',coalesce(e.company,'')),'pendente',t);
@@ -88,6 +98,8 @@ begin
  select x.* into a from public.li_actions x join public.li_leads l on l.id=x.li_lead_id left join public.li_enrollments en on en.id=x.enrollment_id left join public.li_cadences c on c.id=en.cadence_id
  where (x.status='aprovada' or (not cfg.require_approval and x.status='pendente')) and x.scheduled_for<=t
  and l.stage not in ('respondeu','oportunidade','descartado')
+ and (x.kind<>'connect' or l.stage='novo')
+ and (x.kind not in ('message','followup') or l.stage='conectado')
  and (x.enrollment_id is null or (en.status in ('ativo','concluido') and c.active))
  and (x.kind<>'connect' or invites<cfg.daily_invites_limit) and (x.kind not in ('message','followup') or messages<cfg.daily_messages_limit)
  order by x.scheduled_for,x.id limit 1 for update of x;

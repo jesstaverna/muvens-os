@@ -70,3 +70,15 @@ export async function saveSettings(f:FormData){return run('limites',async({supab
  if(settings.sending_enabled&&!f.has('confirm_sending'))throw new Error('Confirme a ativação da execução.');
  const {error}=await supabase.from('li_settings').update(settings).eq('id',1);assertError(error);return 'Limites salvos.';
 });}
+
+export async function reserveAction(){return run('fila',async({supabase})=>{
+ const {data,error}=await supabase.rpc('li_claim_next');assertError(error);
+ return data?'Ação reservada. Execute pessoalmente no LinkedIn somente após conferir o perfil.':'Nenhuma ação elegível neste momento. Confira a aprovação, a conexão, os limites e o horário.';
+});}
+export async function recordAction(f:FormData){return run('fila',async({supabase})=>{
+ const success=z.enum(['success','failure']).parse(field(f,'result'))==='success';
+ const reason=success?null:z.string().min(3,'Informe o motivo da falha.').max(2000).parse(field(f,'reason'));
+ if(success&&!f.has('confirmed'))throw new Error('Confirme que você realmente concluiu a ação no LinkedIn.');
+ const {error}=await supabase.rpc('li_record_result',{p_action:check(f,'id'),p_success:success,p_error:reason});assertError(error);
+ return success?'Resultado confirmado e registrado.':'Falha registrada. Nenhuma tentativa automática será feita.';
+});}
