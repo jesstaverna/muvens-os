@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {redirect} from 'next/navigation';
 import {highScore} from '@/lib/prospecting/high-score';
 import {prospectModalHref} from '@/lib/prospecting/modal-navigation';
 import { ChevronRight, FolderOpen, List, Radar, Factory, Bot, ChartNoAxesCombined, Users, LayoutGrid, Target, TrendingUp, Settings, Search, Plus, Mail, Filter } from 'lucide-react';
@@ -37,6 +38,8 @@ type SP = { tab?: string; status?: string; grp?: string; min?: string; q?: strin
 export default async function Prospeccao({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireModule('prospeccao');
   const sp = await searchParams;
+  // Entrada simplificada: campanhas pagas são leads reais no CRM. O legado continua acessível pelas abas históricas.
+  if(!sp.tab)redirect('/crm');
   const tab = ['radar', 'kanban', 'resultados', 'prospectos', 'campanhas', 'fila', 'novo', 'bloqueios', 'config', 'resumo', 'funil'].includes(sp.tab ?? '') ? sp.tab! : 'radar';
   const isAdmin = profile.role === 'admin';
   const [{ data: campaigns }, { data: settings, error: settingsError }] = await Promise.all([supabase.from('prospect_campaigns').select('*').order('created_at', { ascending: false }), supabase.from('outreach_settings').select('*').eq('id', 1).maybeSingle()]);
