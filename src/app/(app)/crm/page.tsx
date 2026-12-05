@@ -12,15 +12,16 @@ import { KanbanBoard, type KLead } from './KanbanBoard';
 import { dateBR, dateTimeBR, money, pct, relativeDays } from '@/lib/format';
 import { monthRange, todayBR } from '@/lib/domain';
 import { LinkButton } from '@/components/LinkButton';
-import {leadModalHref,type LeadModalFilters} from '@/lib/leads/modal-navigation';
+import {leadModalHref,PAID_LEAD_SOURCES,type LeadModalFilters} from '@/lib/leads/modal-navigation';
 
 export const metadata = { title: 'CRM e Leads' };
-type SP = { view?: string; q?: string; owner?: string; origin?: string; channel?: string };
+type SP = { view?: string; q?: string; owner?: string; origin?: string; channel?: string; scope?: string };
 
 export default async function CRM({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase,profile } = await requireModule('crm');
   const sp = await searchParams;
   const view = ['kanban', 'lista', 'calendario'].includes(sp.view ?? '') ? sp.view! : 'kanban';
+  const scope=sp.scope==='all'?'all':'paid';
   const [y, m] = todayBR().split('-').map(Number);
   const { from, to } = monthRange(y, m);
 
@@ -31,6 +32,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   const origin = sp.origin === 'quote' || sp.origin === 'sites' || sp.origin === 'diagnostico' || sp.origin === 'gmn' || sp.origin === 'meta_gmn' ? sp.origin : '';
   const channels = ['Google Ads', 'Meta Ads', 'Google Orgânico', 'Social Orgânico', 'Tráfego Direto', 'Outros', 'Facebook Ads', 'Instagram Ads'];
   const channel = channels.includes(sp.channel ?? '') ? sp.channel! : '';
+  if (scope==='paid') query=query.in('source',[...PAID_LEAD_SOURCES]);
   if (channel) query = query.eq('source', channel);
   if (origin === 'quote') query = query.or('form_name.eq.LP Criação de Sites,notes.ilike.*origem formulario: LP Criação de Sites*');
   else if (origin) query = query.eq('form_origin', origin);
@@ -53,8 +55,8 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   });
   const c = (conv ?? {}) as Record<string, number>;
   const stale = k.filter((l) => l.stale && stages?.find((s) => s.id === l.stage_id)?.kind === 'open').length;
-  const modalFilters:LeadModalFilters={from:view as 'kanban'|'lista'|'calendario',q,owner:sp.owner,origin,channel};
-  const href = (v: string) => `/crm?view=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}${sp.owner ? `&owner=${encodeURIComponent(sp.owner)}` : ''}${origin ? `&origin=${origin}` : ''}${channel ? `&channel=${encodeURIComponent(channel)}` : ''}`;
+  const modalFilters:LeadModalFilters={from:view as 'kanban'|'lista'|'calendario',q,owner:sp.owner,origin,channel,scope};
+  const href = (v: string) => `/crm?view=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}${sp.owner ? `&owner=${encodeURIComponent(sp.owner)}` : ''}${origin ? `&origin=${origin}` : ''}${channel ? `&channel=${encodeURIComponent(channel)}` : ''}${scope==='all'?'&scope=all':''}`;
 
   // agenda: próximas ações + lembretes agrupados por dia
   const agenda = new Map<string, { when: string; label: string; lead: string; id: string }[]>();
@@ -62,7 +64,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
     const day = l.next_action_at.slice(0, 10); (agenda.get(day) ?? agenda.set(day, []).get(day)!).push({ when: l.next_action_at, label: l.next_action, lead: l.name, id: l.id });
   }
   for (const r of reminders ?? []) {
-    if ((origin || channel) && !(leads ?? []).some(l => l.id === r.lead_id)) continue;
+    if ((scope==='paid'||origin||channel) && !(leads ?? []).some(l => l.id === r.lead_id)) continue;
     const day = r.due_at.slice(0, 10); const lead = Array.isArray(r.leads) ? r.leads[0] : r.leads;
     (agenda.get(day) ?? agenda.set(day, []).get(day)!).push({ when: r.due_at, label: `Lembrete: ${r.title}`, lead: lead?.name ?? '', id: r.lead_id });
   }
@@ -71,25 +73,26 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   return (
     <>
       <div className="crm-workspace min-w-0 [&>header]:!mb-3 [&>header]:gap-2 [&>header_.h1]:text-2xl [&>nav]:!mb-2 [&>form]:!mb-3 [&>form]:!p-2">
-      <PageHeader title="CRM e Leads" subtitle="Funil comercial da Muvens." actions={<>{profile.role==='admin'&&<form action={syncMetaNow}><SubmitButton className="btn btn-sm" pendingText="Sincronizando Meta…">Sincronizar Meta</SubmitButton></form>}<LinkButton href="/configuracoes#funil" className="btn btn-sm">Personalizar etapas</LinkButton><LinkButton href="/crm/novo" className="btn btn-primary btn-sm">Novo lead</LinkButton></>} />
+      <PageHeader title="CRM e Leads" subtitle={scope==='paid'?'Leads recebidos pelos anúncios Meta e Google.':'Histórico completo de leads da Muvens.'} actions={<>{profile.role==='admin'&&<form action={syncMetaNow}><SubmitButton className="btn btn-sm" pendingText="Sincronizando Meta…">Sincronizar Meta</SubmitButton></form>}<LinkButton href="/configuracoes#funil" className="btn btn-sm">Personalizar etapas</LinkButton><LinkButton href="/crm/novo" className="btn btn-primary btn-sm">Novo lead</LinkButton></>} />
 
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">Visualizar:</span><Link href="/crm" aria-current={scope==='paid'?'page':undefined} className={'rounded-lg border px-3 py-2 '+(scope==='paid'?'border-lime bg-lime/10 font-semibold':'border-line text-muted hover:bg-subtle')}>Leads de anúncios</Link><Link href="/crm?scope=all" aria-current={scope==='all'?'page':undefined} className={'rounded-lg border px-3 py-2 '+(scope==='all'?'border-lime bg-lime/10 font-semibold':'border-line text-muted hover:bg-subtle')}>Histórico completo</Link></div>
       <section className="mb-3 grid grid-cols-2 gap-2 xl:grid-cols-4 [&_.card]:!rounded-xl [&_.card]:!p-3 [&_.card>div:nth-child(2)]:!mt-1 [&_.card>div:nth-child(2)]:!text-xl [&_.card>div:first-child]:!text-[11px]">
-        <Stat label="Leads no mês" value={c.total ?? 0} />
-        <Stat label="Taxa de conversão (mês)" value={c.total ? pct((c.won / c.total) * 100) : '—'} hint={`${c.won ?? 0} fechados · ${c.lost ?? 0} perdidos · ${c.open ?? 0} abertos`} />
-        <Stat label="Valor fechado (mês)" value={money(c.won_value)} />
+        <Stat label={scope==='paid'?'Leads de anúncios':'Leads no mês'} value={scope==='paid'?k.length:(c.total??0)} />
+        {scope==='all'&&<Stat label="Taxa de conversão (mês)" value={c.total ? pct((c.won / c.total) * 100) : '—'} hint={`${c.won ?? 0} fechados · ${c.lost ?? 0} perdidos · ${c.open ?? 0} abertos`} />}
+        {scope==='all'&&<Stat label="Valor fechado (mês)" value={money(c.won_value)} />}
         <Stat label="Sem acompanhamento" value={stale} tone={stale ? 'danger' : undefined} hint="Abertos há 3+ dias sem contato" />
       </section>
 
-      {['admin','comercial'].includes(profile.role)&&<CommercialPriorities supabase={supabase} compact collapsed/>}
+      {scope==='all'&&['admin','comercial'].includes(profile.role)&&<CommercialPriorities supabase={supabase} compact collapsed/>}
       {scoreResult.error&&<p className="text-xs text-warn mb-2">Pontuações de questionários indisponíveis.</p>}
       <Tabs current={view} items={[{ key: 'kanban', label: 'Kanban', href: href('kanban') }, { key: 'lista', label: 'Lista', href: href('lista') }, { key: 'calendario', label: 'Calendário', href: href('calendario') }]} />
-      <FilterPanel ariaLabel="Filtrar leads" className="flex flex-wrap items-center gap-2"><input type="hidden" name="view" value={view} />
+      <FilterPanel ariaLabel="Filtrar leads" className="flex flex-wrap items-center gap-2"><input type="hidden" name="view" value={view} />{scope==='all'&&<input type="hidden" name="scope" value="all" />}
           <input name="q" defaultValue={q} maxLength={80} placeholder="Buscar nome, empresa, e-mail" className="input min-w-0 flex-[2_1_190px] !py-1.5" aria-label="Buscar leads" />
           <select name="owner" defaultValue={sp.owner ?? ''} className="input min-w-0 flex-[1_1_145px] !py-1.5" aria-label="Responsável"><option value="">Todos</option>{owners?.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</select>
           <select name="origin" defaultValue={origin} className="input min-w-0 flex-[1_1_160px] !py-1.5" aria-label="Origem do formulário"><option value="">Todas as origens</option><option value="quote">LP CRIAÇÃO DE SITES</option><option value="sites">LP SITE CONTABILIDADE</option><option value="diagnostico">DIAGNÓSTICO SITE</option><option value="gmn">LP GOOGLE MEU NEGÓCIO</option><option value="meta_gmn">META ADS – GOOGLE MEU NEGÓCIO</option></select>
           <select name="channel" defaultValue={channel} className="input min-w-0 flex-[1_1_145px] !py-1.5" aria-label="Canal de aquisição"><option value="">Todos os canais</option>{channels.map(c => <option key={c} value={c}>{c}</option>)}</select>
           <button className="btn btn-primary btn-sm">Aplicar</button>
-          {(q||sp.owner||origin||channel)&&<Link href={'/crm?view='+view} className="px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">Limpar filtros</Link>}
+          {(q||sp.owner||origin||channel)&&<Link href={'/crm?view='+view+(scope==='all'?'&scope=all':'')} className="px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">Limpar filtros</Link>}
       </FilterPanel>
 
       {!k.length ? (
