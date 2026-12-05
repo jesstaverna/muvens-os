@@ -68,7 +68,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {seeSales && <><LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton><LinkButton href="/propostas/nova">Nova proposta</LinkButton></>}
         {seeFinance && <LinkButton href="/financeiro?tab=novo">Novo lançamento</LinkButton>}
         {['admin', 'comercial', 'designer', 'trafego'].includes(profile.role) && <LinkButton href="/projetos/tarefas/nova">Nova tarefa</LinkButton>}
-        {seeSales && <LinkButton href="/prospeccao" icon={Radar}>Prospecção</LinkButton>}
+        {seeSales && <LinkButton href="/crm" icon={Radar}>Central Comercial</LinkButton>}
       </section>
 
       <form className="card mb-8 flex flex-wrap items-end gap-3 !p-4" method="get">

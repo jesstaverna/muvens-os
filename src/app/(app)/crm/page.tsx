@@ -14,7 +14,7 @@ import { monthRange, todayBR } from '@/lib/domain';
 import { LinkButton } from '@/components/LinkButton';
 import {leadModalHref,PAID_LEAD_SOURCES,type LeadModalFilters} from '@/lib/leads/modal-navigation';
 
-export const metadata = { title: 'CRM e Leads' };
+export const metadata = { title: 'Central Comercial' };
 type SP = { view?: string; q?: string; owner?: string; origin?: string; channel?: string; scope?: string };
 
 export default async function CRM({ searchParams }: { searchParams: Promise<SP> }) {
@@ -25,19 +25,19 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   const [y, m] = todayBR().split('-').map(Number);
   const { from, to } = monthRange(y, m);
 
-  const q = (sp.q ?? '').replace(/[%,()]/g, ' ').trim();
+  const q = (sp.q ?? '').replace(/[%,()]/g, ' ').trim().slice(0,80);
   let query = supabase.from('leads').select('id, name, company, whatsapp, phone, email, source, service_interest, notes, form_origin, form_name, potential_value, stage_id, owner:profiles!leads_owner_id_fkey(full_name), owner_id, last_contact_at, created_at, next_action, next_action_at, pipeline_stages(name, kind)').order('created_at', { ascending: false }).limit(500);
   if (q) query = query.or(`name.ilike.%${q}%,company.ilike.%${q}%,email.ilike.%${q}%`);
   if (sp.owner) query = query.eq('owner_id', sp.owner);
   const origin = sp.origin === 'quote' || sp.origin === 'sites' || sp.origin === 'diagnostico' || sp.origin === 'gmn' || sp.origin === 'meta_gmn' ? sp.origin : '';
-  const channels = ['Google Ads', 'Meta Ads', 'Google Orgânico', 'Social Orgânico', 'Tráfego Direto', 'Outros', 'Facebook Ads', 'Instagram Ads'];
+  const channels: string[] = scope==='paid' ? [...PAID_LEAD_SOURCES] : [...PAID_LEAD_SOURCES,'Google Orgânico','Social Orgânico','Tráfego Direto','Outros'];
   const channel = channels.includes(sp.channel ?? '') ? sp.channel! : '';
   if (scope==='paid') query=query.in('source',[...PAID_LEAD_SOURCES]);
   if (channel) query = query.eq('source', channel);
   if (origin === 'quote') query = query.or('form_name.eq.LP Criação de Sites,notes.ilike.*origem formulario: LP Criação de Sites*');
   else if (origin) query = query.eq('form_origin', origin);
 
-  const [{ data: stages }, { data: leads }, { data: conv }, { data: owners }, { data: reminders }] = await Promise.all([
+  const [{ data: stages }, { data: leads, error: leadsError }, { data: conv }, { data: owners }, { data: reminders }] = await Promise.all([
     supabase.from('pipeline_stages').select('id, name, kind').eq('active', true).order('position'),
     query,
     supabase.rpc('crm_conversion', { p_from: from, p_to: to }),
@@ -53,6 +53,8 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
     const owner = Array.isArray(l.owner) ? l.owner[0] : l.owner;
     return { questionnaire:scores.get(l.id)??null,id: l.id, name: l.name, company: l.company, potential_value: Number(l.potential_value), owner: owner?.full_name ?? null, stage_id: l.stage_id, daysSinceContact: d, stale: d >= 3, channel: l.source, interest: l.service_interest, origin: formOrigin(l.service_interest, l.notes, l.form_origin, l.form_name) };
   });
+  const metaCount=k.filter(l=>['Meta Ads','Facebook Ads','Instagram Ads'].includes(l.channel??'')).length;
+  const googleCount=k.filter(l=>l.channel==='Google Ads').length;
   const c = (conv ?? {}) as Record<string, number>;
   const stale = k.filter((l) => l.stale && stages?.find((s) => s.id === l.stage_id)?.kind === 'open').length;
   const modalFilters:LeadModalFilters={from:view as 'kanban'|'lista'|'calendario',q,owner:sp.owner,origin,channel,scope};
@@ -64,7 +66,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
     const day = l.next_action_at.slice(0, 10); (agenda.get(day) ?? agenda.set(day, []).get(day)!).push({ when: l.next_action_at, label: l.next_action, lead: l.name, id: l.id });
   }
   for (const r of reminders ?? []) {
-    if ((scope==='paid'||origin||channel) && !(leads ?? []).some(l => l.id === r.lead_id)) continue;
+    if ((scope==='paid'||origin||channel||q||sp.owner) && !(leads ?? []).some(l => l.id === r.lead_id)) continue;
     const day = r.due_at.slice(0, 10); const lead = Array.isArray(r.leads) ? r.leads[0] : r.leads;
     (agenda.get(day) ?? agenda.set(day, []).get(day)!).push({ when: r.due_at, label: `Lembrete: ${r.title}`, lead: lead?.name ?? '', id: r.lead_id });
   }
@@ -73,16 +75,19 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   return (
     <>
       <div className="crm-workspace min-w-0 [&>header]:!mb-3 [&>header]:gap-2 [&>header_.h1]:text-2xl [&>nav]:!mb-2 [&>form]:!mb-3 [&>form]:!p-2">
-      <PageHeader title="CRM e Leads" subtitle={scope==='paid'?'Leads recebidos pelos anúncios Meta e Google.':'Histórico completo de leads da Muvens.'} actions={<>{profile.role==='admin'&&<form action={syncMetaNow}><SubmitButton className="btn btn-sm" pendingText="Sincronizando Meta…">Sincronizar Meta</SubmitButton></form>}<LinkButton href="/configuracoes#funil" className="btn btn-sm">Personalizar etapas</LinkButton><LinkButton href="/crm/novo" className="btn btn-primary btn-sm">Novo lead</LinkButton></>} />
+      <PageHeader title="Central Comercial" subtitle={scope==='paid'?'Leads recebidos pelos anúncios Meta e Google.':'Histórico completo de leads da Muvens.'} actions={<>{profile.role==='admin'&&<form action={syncMetaNow}><SubmitButton className="btn btn-sm" pendingText="Sincronizando Meta…">Sincronizar Meta</SubmitButton></form>}{profile.role==='admin'&&<LinkButton href="/configuracoes#funil" className="btn btn-sm">Personalizar etapas</LinkButton>}<LinkButton href="/crm/novo" className="btn btn-primary btn-sm">Novo lead</LinkButton></>} />
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">Visualizar:</span><Link href="/crm" aria-current={scope==='paid'?'page':undefined} className={'rounded-lg border px-3 py-2 '+(scope==='paid'?'border-lime bg-lime/10 font-semibold':'border-line text-muted hover:bg-subtle')}>Leads de anúncios</Link><Link href="/crm?scope=all" aria-current={scope==='all'?'page':undefined} className={'rounded-lg border px-3 py-2 '+(scope==='all'?'border-lime bg-lime/10 font-semibold':'border-line text-muted hover:bg-subtle')}>Histórico completo</Link></div>
       <section className="mb-3 grid grid-cols-2 gap-2 xl:grid-cols-4 [&_.card]:!rounded-xl [&_.card]:!p-3 [&_.card>div:nth-child(2)]:!mt-1 [&_.card>div:nth-child(2)]:!text-xl [&_.card>div:first-child]:!text-[11px]">
-        <Stat label={scope==='paid'?'Leads de anúncios':'Leads no mês'} value={scope==='paid'?k.length:(c.total??0)} />
+        <Stat label={scope==='paid'?'Leads de anúncios':'Leads no mês'} value={leadsError?'—':scope==='paid'?k.length:(c.total??0)} />
+        {scope==='paid'&&<Stat label="Meta Ads" value={leadsError?'—':metaCount} hint="Facebook e Instagram" />}
+        {scope==='paid'&&<Stat label="Google Ads" value={leadsError?'—':googleCount} />}
         {scope==='all'&&<Stat label="Taxa de conversão (mês)" value={c.total ? pct((c.won / c.total) * 100) : '—'} hint={`${c.won ?? 0} fechados · ${c.lost ?? 0} perdidos · ${c.open ?? 0} abertos`} />}
         {scope==='all'&&<Stat label="Valor fechado (mês)" value={money(c.won_value)} />}
-        <Stat label="Sem acompanhamento" value={stale} tone={stale ? 'danger' : undefined} hint="Abertos há 3+ dias sem contato" />
+        <Stat label="Acompanhar" value={leadsError?'—':stale} tone={stale ? 'danger' : undefined} hint="Abertos há 3+ dias sem contato" />
       </section>
 
+      {scope==='all'&&<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-subtle/40 p-3"><div><p className="text-sm font-semibold">Prospecção anterior</p><p className="text-xs text-muted">Empresas pesquisadas, diagnósticos e histórico de contatos, separados dos leads de anúncios.</p></div><LinkButton href="/prospeccao?tab=prospectos&grp=todos&min=0" className="btn btn-sm">Consultar prospectos antigos</LinkButton></div>}
       {scope==='all'&&['admin','comercial'].includes(profile.role)&&<CommercialPriorities supabase={supabase} compact collapsed/>}
       {scoreResult.error&&<p className="text-xs text-warn mb-2">Pontuações de questionários indisponíveis.</p>}
       <Tabs current={view} items={[{ key: 'kanban', label: 'Kanban', href: href('kanban') }, { key: 'lista', label: 'Lista', href: href('lista') }, { key: 'calendario', label: 'Calendário', href: href('calendario') }]} />
@@ -95,8 +100,8 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
           {(q||sp.owner||origin||channel)&&<Link href={'/crm?view='+view+(scope==='all'?'&scope=all':'')} className="px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">Limpar filtros</Link>}
       </FilterPanel>
 
-      {!k.length ? (
-        <Empty title={q || sp.owner || origin || channel ? 'Nenhum lead encontrado' : 'Nenhum lead ainda'} text="Cadastre o primeiro lead manualmente. Quando o RD Station/RD Conversas for conectado (Fase 3), os leads chegam automaticamente." action={<LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton>} />
+      {leadsError ? <Empty title="Não foi possível carregar os leads" text="Tente atualizar a página." /> : !k.length ? (
+        <Empty title={q || sp.owner || origin || channel ? 'Nenhum lead encontrado' : 'Nenhum lead ainda'} text={q||sp.owner||origin||channel?'Altere os filtros para localizar outros contatos.':scope==='paid'?'Os contatos das campanhas Meta e Google aparecem aqui quando chegam ao CRM.':'Cadastre um contato ou aguarde novas entradas.'} action={scope==='paid'?<LinkButton href="/crm?scope=all" className="btn">Consultar histórico</LinkButton>:<LinkButton href="/crm/novo" className="btn btn-primary">Novo lead</LinkButton>} />
       ) : view === 'kanban' ? (
         <KanbanBoard stages={(stages ?? []) as { id: string; name: string; kind: 'open' | 'won' | 'lost' }[]} leads={k} modalFilters={modalFilters} />
       ) : view === 'lista' ? (

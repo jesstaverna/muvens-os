@@ -23,17 +23,18 @@ export default async function InterceptedLeadDetail({
   const q=(sp.q??'').replace(/[%,()]/g,' ').trim().slice(0,80);
   const owner=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sp.owner??'')
     ?sp.owner:undefined;
-  const origin=['sites','diagnostico','gmn','meta_gmn'].includes(sp.origin??'')?sp.origin:undefined;
-  const channels=['Google Ads','Meta Ads','Google Orgânico','Social Orgânico','Tráfego Direto','Outros','Facebook Ads','Instagram Ads'];
-  const channel=channels.includes(sp.channel??'')?sp.channel:undefined;
+  const origin=['quote','sites','diagnostico','gmn','meta_gmn'].includes(sp.origin??'')?sp.origin:undefined;
   const scope=sp.scope==='all'?'all':'paid';
+  const channels:string[]=scope==='paid'?[...PAID_LEAD_SOURCES]:[...PAID_LEAD_SOURCES,'Google Orgânico','Social Orgânico','Tráfego Direto','Outros'];
+  const channel=channels.includes(sp.channel??'')?sp.channel:undefined;
   const filters:LeadModalFilters={from:leadView(sp.from),q,owner,origin,channel,scope};
 
   // Navegação entre cards do recorte atual, respeitando os mesmos filtros e RLS.
   let query=supabase.from('leads').select('id,name').order('created_at',{ascending:false}).limit(500);
   if(q)query=query.or(`name.ilike.%${q}%,company.ilike.%${q}%,email.ilike.%${q}%`);
   if(owner)query=query.eq('owner_id',owner);
-  if(origin)query=query.eq('form_origin',origin);
+  if(origin==='quote')query=query.or('form_name.eq.LP Criação de Sites,notes.ilike.*origem formulario: LP Criação de Sites*');
+  else if(origin)query=query.eq('form_origin',origin);
   if(scope==='paid')query=query.in('source',[...PAID_LEAD_SOURCES]);
   if(channel)query=query.eq('source',channel);
   const {data:visible,error:neighborsError}=await query;

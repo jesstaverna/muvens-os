@@ -56,9 +56,13 @@ describe('Acesso rápido sem módulos duplicados',()=>{
    expect(destinations.map(d=>d.key).sort()).toEqual(items.map(i=>i.key).sort());
   }
  });
- it('shows four daily destinations and groups marketing without hiding access',()=>{
+ it('shows three daily destinations and groups marketing without hiding access',()=>{
   const items=forRole('admin');
-  expect(navigationSections(items).daily.map(i=>i.key)).toEqual(['projetos','calendario','crm','prospeccao']);
+  expect(navigationSections(items).daily.map(i=>i.key)).toEqual(['projetos','calendario','crm']);
+  expect(navigationSections(items).daily.find(i=>i.key==='crm')?.label).toBe('Central Comercial');
+  const legacy=navigationSections(items).groups.find(g=>g.name==='Clientes e comercial')?.items.find(i=>i.key==='prospeccao');
+  expect(legacy?.href).toBe('/prospeccao?tab=prospectos&grp=todos&min=0');
+  expect(isNavigationActive('/prospeccao',legacy!.href)).toBe(true);
   const marketing=navigationSections(items).groups.find(group=>group.name==='Marketing');
   expect(marketing?.items.map(item=>item.key)).toEqual(['marketing','trafego']);
   expect(searchNavigation(items,'Marketing').map(item=>item.key)).toContain('marketing');

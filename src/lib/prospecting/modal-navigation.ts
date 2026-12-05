@@ -26,6 +26,6 @@ export function prospectBoardHref(source:ProspectModalSource):string{
   case 'kanban':return '/prospeccao?tab=kanban';
   case 'prospectos':return '/prospeccao?tab=prospectos&grp=todos';
   case 'fila':return '/prospeccao?tab=fila';
-  default:return '/prospeccao';
+  default:return '/prospeccao?tab=radar';
  }
 }
