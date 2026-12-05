@@ -286,38 +286,21 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
                 </a>)}
             </div>}
           </section>
-          {!!events?.length&&<details className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
-            <summary className="cursor-pointer text-xs font-semibold text-warn">
-              {events.length} atividades registradas pelo sistema
-            </summary>
-            <ul className="mt-3 space-y-2 text-[11px] text-muted">
-              {events.slice(0,6).map(event=><li key={event.id} className="flex flex-wrap justify-between gap-2">
-                <span>{EVT[event.kind]??event.kind}{event.detail?': '+event.detail:''}</span>
-                <time dateTime={event.created_at}>{dateTimeBR(event.created_at)}</time>
-              </li>)}
-            </ul>
-          </details>}
-
           <section className="card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-base font-semibold"><MessageCircle className="h-5 w-5" aria-hidden/>Conversas da tarefa</h2><span className="text-xs text-muted">{commentsError?'Histórico indisponível':(comments??[]).length+' comentários'}</span></div>
-            <p className="text-xs text-muted">Suas mensagens ficam à direita. As demais, à esquerda. A indicação de visibilidade informa quem pode ler cada mensagem.</p>
-            {commentsError?<p className="rounded-xl border border-line p-4 text-sm text-warn">Não foi possível carregar a conversa. Atualize a página.</p>:<div className="max-h-[min(62vh,680px)] overflow-y-auto overscroll-contain rounded-2xl"><CommentConversation comments={comments??[]} viewerId={profile.id}/></div>}
+            <p className="text-xs text-muted">Suas mensagens ficam à direita, as demais à esquerda. Atividades do sistema aparecem em destaque na ordem em que ocorreram.</p>
+            {commentsError?<p className="rounded-xl border border-line p-4 text-sm text-warn">Não foi possível carregar a conversa. Atualize a página.</p>:<div className="max-h-[min(62vh,680px)] overflow-y-auto overscroll-contain rounded-2xl"><CommentConversation comments={comments??[]} viewerId={profile.id}
+              activities={(events??[]).map(event=>({
+                id:event.id,created_at:event.created_at,actor:event.actor,
+                description:event.kind==='criada'?'Criou a tarefa':event.kind==='status'
+                  ?'Moveu a tarefa: '+(event.detail??'').split(' → ').map((status:string)=>TASK_STATUS[status]?.label??status).join(' → ')
+                  :(EVT[event.kind]??event.kind)+(event.detail?': '+event.detail:'')
+              }))}/></div>}
             {canWrite && <TaskActionForm embedded={embedded} action={addComment.bind(null,id)} inlineAction={addCommentInline.bind(null,id)} className="space-y-3 border-t border-line pt-3"><Field label="Nova mensagem"><textarea name="body" rows={3} required placeholder="Escreva uma mensagem…" className="input resize-y" aria-label="Mensagem da tarefa"/></Field><div className="flex flex-wrap items-center justify-between gap-3"><label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="client_visible" className="mt-0.5"/><span>Visível ao cliente no portal<span className="mt-0.5 flex items-center gap-1"><LockKeyhole className="h-3 w-3" aria-hidden/>Desmarcado: somente equipe</span></span></label><SubmitButton pendingText="Enviando…" icon={Send}>Enviar mensagem</SubmitButton></div></TaskActionForm>}
           </section>
 
         </>}
         sidebar={<>
-          <section aria-label="Dados principais da tarefa" className="card !p-4">
-            <h2 className="mb-3 text-[14px] font-semibold">Detalhes da tarefa</h2>
-            <dl className="space-y-2.5 text-[12px]">
-              <div><dt className="text-muted">Cliente</dt>
-                <dd className="mt-0.5 font-semibold">{one(proj?.clients)?.name??'Cliente não definido'}</dd></div>
-              <div><dt className="text-muted">Tipo</dt>
-                <dd className="mt-0.5 font-semibold">{t.category||t.area||'Não informado'}</dd></div>
-              <div><dt className="text-muted">Projeto</dt>
-                <dd className="mt-0.5 font-semibold">{proj?.name??'—'}</dd></div>
-            </dl>
-          </section>
           <section aria-label="Atribuições da tarefa" className="card !p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-[14px] font-semibold"><UsersRound className="h-4 w-4 text-lime" aria-hidden/>Atribuições</h2>
@@ -345,6 +328,17 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
             </details>}
           </section>
 
+          <section aria-label="Dados principais da tarefa" className="card !p-4">
+            <h2 className="mb-3 text-[14px] font-semibold">Detalhes da tarefa</h2>
+            <dl className="space-y-2.5 text-[12px]">
+              <div><dt className="text-muted">Cliente</dt>
+                <dd className="mt-0.5 font-semibold">{one(proj?.clients)?.name??'Cliente não definido'}</dd></div>
+              <div><dt className="text-muted">Tipo</dt>
+                <dd className="mt-0.5 font-semibold">{t.category||t.area||'Não informado'}</dd></div>
+              <div><dt className="text-muted">Projeto</dt>
+                <dd className="mt-0.5 font-semibold">{proj?.name??'—'}</dd></div>
+            </dl>
+          </section>
           <section className="card !p-4">
             <h2 className="text-[14px] font-semibold">Etapa da tarefa</h2>
             <div className="mt-3"><span className={'inline-flex rounded-lg px-3 py-2 text-[12px] font-semibold '+st.tone}>{st.label}</span></div>
