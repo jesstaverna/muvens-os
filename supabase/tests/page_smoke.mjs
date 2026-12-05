@@ -45,7 +45,7 @@ let fails = 0;
 const hit = async (who, path) => {
   const r = await fetch(`http://127.0.0.1:${APP}${path}`, { headers: { cookie: cookie(U[who]) }, redirect: 'manual' });
   const html = r.status === 200 ? await r.text() : '';
-  const bad = r.status >= 500 || /Application error|Internal Server Error/i.test(html);
+  const bad = r.status >= 500 || /Application error|Internal Server Error|Não foi possível carregar as tarefas/i.test(html);
   if (bad) { fails++; console.error(`✗ [${who}] ${path} → ${r.status}`); } else console.log(`✓ [${who}] ${path} → ${r.status}${r.status >= 300 ? ' → ' + r.headers.get('location') : ''}`);
   return { r, html };
 };
