@@ -41,7 +41,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'contratos', group: 'Clientes e comercial', label: 'Contratos', href: '/contratos', roles: ['admin', 'comercial', 'financeiro'], phase: 2, done: true, icon: 'file-signature', summary: 'Contratos gerados a partir das propostas aceitas.' },
   { key: 'clientes', group: 'Clientes e comercial', label: 'Clientes', href: '/clientes', roles: STAFF, phase: 1, icon: 'users', summary: 'Cadastro e visão 360° de cada cliente.' },
   { key: 'brand', group: 'Mais ferramentas', label: 'Brand Center', href: '/brand', roles: ['admin', 'comercial', 'designer', 'trafego'], phase: 2, done: true, icon: 'palette', summary: 'Biblioteca de identidade visual por cliente.' },
-  { key: 'projetos', group: 'Meu trabalho', label: 'Projetos e Tarefas', href: '/projetos', roles: STAFF, phase: 2, done: true, icon: 'list-checks', summary: 'Kanban, lista e controle de entregáveis.' },
+  { key: 'projetos', group: 'Meu trabalho', label: 'Tarefas', href: '/projetos', roles: STAFF, phase: 2, done: true, icon: 'list-checks', summary: 'Kanban, lista e controle de entregáveis.' },
   { key: 'calendario', group: 'Meu trabalho', label: 'Calendário', href: '/calendario', roles: STAFF, phase: 2, done: true, icon: 'calendar', summary: 'Prazos e entregas de produção.' },
 
   { key: 'marketing', group: 'Marketing', label: 'Central de Marketing', href: '/marketing', roles: ['admin'], phase: 3, done: true, icon: 'calendar', summary: 'Conexões do Instagram; publicação e automações em desenvolvimento.' },

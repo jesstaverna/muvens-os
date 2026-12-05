@@ -5,19 +5,21 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
 import { taskCode } from '@/lib/projects/task-label';
 import { moveTask } from './actions';
+import {TaskStopwatch} from './TaskStopwatch';
 import { AREAS } from '@/lib/projects/board';
+import {PRODUCTION_COLUMNS as COLS,columnFor,productionFunction,columnLabel} from '@/lib/projects/production-board';
 
-export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number; checklistTotal:number; checklistDone:number; tags?:{id:string;name:string;color:string}[] }
-const COLS = [['solicitada', 'Solicitadas'], ['aguardando_cliente', 'Aguardando cliente'], ['a_fazer', 'A fazer'], ['em_andamento', 'Em andamento'], ['produzido', 'Produzido'], ['enviado', 'Enviado ao cliente'], ['ajustes', 'Ajustes'], ['aprovado', 'Aprovado'], ['entregue', 'Entregue']] as const;
+export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number; checklistTotal:number; checklistDone:number; tags?:{id:string;name:string;color:string}[]; productionLinks?:{doc?:string;af?:string}; loggedMinutes?:number; category?:string|null; productionStage?:string|null }
 const PRI: Record<string, string> = { urgente: 'bg-danger', alta: 'bg-amber-500', media: 'bg-blue-500', baixa: 'bg-muted' };
 
-export function TaskBoard({ tasks }: { tasks: KTask[] }) {
+export function TaskBoard({ tasks, canWrite=false, productionReady=true }: { tasks: KTask[]; canWrite?:boolean; productionReady?:boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
   const [tagFilter,setTagFilter]=useState('');
+  const [functionFilter,setFunctionFilter]=useState('');
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const scrollArea = useRef<HTMLDivElement>(null);
@@ -25,10 +27,10 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
   const allTags=new Map<string,{id:string;name:string;color:string}>();
   for(const task of tasks)for(const tag of task.tags??[])allTags.set(tag.id,tag);
   const tagOptions=[...allTags.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
-  const shownTasks=tagFilter?tasks.filter(task=>(task.tags??[]).some(tag=>tag.id===tagFilter)):tasks;
+  const shownTasks=tasks.filter(task=>(!tagFilter||(task.tags??[]).some(tag=>tag.id===tagFilter))&&(!functionFilter||productionFunction(task)===functionFilter));
   // Oculta etapas vazias sem retirar do fluxo: o seletor de cada card oferece todas.
   const visibleColumns = COLS.filter(([key])=>
-    showEmpty || shownTasks.some(task=>task.status===key) || key==='a_fazer' || key==='em_andamento'
+    showEmpty || shownTasks.some(task=>columnFor(task)===key) || ['solicitada','analise','a_fazer','pc','design','web','trafego','produzido','enviado'].includes(key)
   );
   function syncScroll(){
     const el=scrollArea.current;
@@ -43,11 +45,12 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
     const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(syncScroll):null;
     observer?.observe(el);
     return ()=>observer?.disconnect();
-  },[showEmpty,tasks.length]);
+  },[showEmpty,tasks.length,tagFilter,functionFilter]);
 
   function move(id: string, status: string) {
     const t = tasks.find((x) => x.id === id);
-    if (!t || t.status === status) return;
+    if (!canWrite || !t || columnFor(t) === status) return;
+    if(!productionReady){setError('A atualização de produção ainda precisa ser aplicada no banco.');return;}
     setError(null);
     start(async () => { const err = await moveTask(id, status); if (err) setError(err); router.refresh(); });
   }
@@ -60,6 +63,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
           {visibleColumns.length} etapas visíveis · {shownTasks.length} de {tasks.length} tarefas
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Filtrar por função" value={functionFilter} onChange={e=>setFunctionFilter(e.target.value)} className="rounded-lg border border-line bg-surface px-2 py-2 text-xs"><option value="">Todas as funções</option>{['pc','design','web','trafego','outra_producao'].map(key=><option key={key} value={key}>{columnLabel(key)}</option>)}</select>
           {tagOptions.length>0&&<label className="flex items-center gap-2 text-[11px] text-muted">
             <span>Tag</span>
             <select aria-label="Filtrar tarefas por tag" value={tagFilter} onChange={e=>setTagFilter(e.target.value)}
@@ -89,7 +93,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
         className={`flex gap-3 overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:thin] ${pending ? 'opacity-70' : ''}`}>
 
         {visibleColumns.map(([key, label]) => {
-          const items = shownTasks.filter((t) => t.status === key);
+          const items = shownTasks.filter((t) => columnFor(t) === key);
           return (
             <section key={key} aria-label={label} onDragOver={(e) => { e.preventDefault(); setOver(key); }} onDragLeave={() => setOver(null)}
               onDrop={(e) => { e.preventDefault(); setOver(null); move(e.dataTransfer.getData('text/plain'), key); }}
@@ -97,7 +101,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
               <header className="mb-3 flex items-baseline justify-between px-1.5"><h3 className="text-sm font-semibold">{label}</h3><span className="text-xs text-muted">{items.length}</span></header>
               <div className="max-h-[min(67vh,680px)] min-h-[90px] space-y-2.5 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]">
                 {items.map((t) => (
-                  <article key={t.id} data-task-card data-task-id={t.id} data-task-title={t.title} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 transition hover:border-lime/50 hover:shadow-sm active:cursor-grabbing">
+                  <article key={t.id} data-task-card data-task-id={t.id} data-task-title={t.title} draggable={canWrite&&productionReady&&!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 transition hover:border-lime/50 hover:shadow-sm active:cursor-grabbing">
                     <Link href={`/projetos/tarefas/${t.id}`} scroll={false} draggable={false}
                       aria-label={'Abrir detalhes da tarefa '+t.title}
                       className="absolute inset-0 z-0 rounded-xl outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
@@ -127,10 +131,15 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
                       {t.tags.length>3&&<span className="rounded-md bg-subtle px-1.5 py-1 text-[10px] text-muted">+{t.tags.length-3}</span>}
                     </div>}
                     {(t.area || t.origin === 'cliente') && <div className="mt-2 flex flex-wrap gap-1">{t.area && <span className="badge">{AREAS[t.area]}</span>}{t.origin === 'cliente' && <span className="badge bg-lime/40">Pedido do cliente</span>}</div>}
+                    {(t.productionLinks?.doc||t.productionLinks?.af)&&<div className="relative z-10 mt-2 flex gap-2" aria-label="Links de produção">
+                      {t.productionLinks.doc&&<a href={t.productionLinks.doc} onClick={e=>e.stopPropagation()} target="_blank" rel="noopener noreferrer" draggable={false} className="rounded-md border border-line px-2 py-1 text-xs font-semibold hover:border-lime">DOC ↗</a>}
+                      {t.productionLinks.af&&<a href={t.productionLinks.af} onClick={e=>e.stopPropagation()} target="_blank" rel="noopener noreferrer" draggable={false} className="rounded-md border border-line px-2 py-1 text-xs font-semibold hover:border-lime">AF ↗</a>}
+                    </div>}
                     {t.contacts.length > 0 && <div className="mt-2 text-xs text-muted" title="Contatos do cliente">Cliente: {t.contacts.map((c) => c.name.split(' ')[0]).join(', ')}</div>}
                     {t.out_of_scope && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Fora do escopo contratado</div>}
+                    <TaskStopwatch taskId={t.id} loggedMinutes={t.loggedMinutes??0} canEdit={canWrite&&!['entregue','cancelada'].includes(t.status)} compact/>
                     <label className="sr-only" htmlFor={`mv-${t.id}`}>Mover {t.title}</label>
-                    <select id={`mv-${t.id}`} value={t.status} onChange={(e) => move(t.id, e.target.value)} className="relative z-10 mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs">{COLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                    <select id={`mv-${t.id}`} value={columnFor(t)} disabled={!canWrite||!productionReady||pending} onChange={(e) => move(t.id, e.target.value)} className="relative z-10 mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs">{COLS.filter(([k])=>t.origin==='cliente'||!['solicitada','analise'].includes(k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                   </article>))}
                 {!items.length && <p className="px-1.5 py-6 text-center text-xs text-muted">—</p>}
               </div>

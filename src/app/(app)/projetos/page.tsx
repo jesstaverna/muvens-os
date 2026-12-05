@@ -8,6 +8,7 @@ import { taskCode } from '@/lib/projects/task-label';
 import { PRIMARY_PROJECT_VIEWS, ADVANCED_PROJECT_VIEWS, availableProjectViews, projectViewHref, normalizeTaskSearch, PROJECT_LIST_PAGE_SIZE, projectListPage, projectListPageHref, type ProjectView } from '@/lib/projects/view-navigation';
 import { SubmitButton } from '@/components/SubmitButton';
 import { TaskBoard, type KTask } from './TaskBoard';
+import { productionLinks, productionTags } from '@/lib/projects/production-links';
 import { CalendarView, TimelineView } from '@/components/BoardViews';
 import { AREAS, lateness, type BoardTask } from '@/lib/projects/board';
 import { ProjectPeopleCard } from '@/components/ProjectPeopleCard';
@@ -18,7 +19,7 @@ import { PRIORITY, PROJECT_STATUS, TASK_STATUS, fmtMinutes, todayBR } from '@/li
 import { dateBR, money } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
 
-export const metadata = { title: 'Projetos e Tarefas' };
+export const metadata = { title: 'Tarefas' };
 type SP = { by?: string; d?: string; view?: string; client?: string; project?: string; me?: string; m?: string; q?: string; status?: string; priority?: string; assignee?: string; page?: string };
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
 
@@ -46,7 +47,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
     supabase.from('profiles').select('id, full_name, email').eq('active',true).in('role',['admin','comercial','designer','trafego']).order('full_name'),
   ]);
 
-  let tq = supabase.from('tasks').select('id, title, status, priority, due_on, starts_on, review_due_on, changes_due_on, area, origin, out_of_scope, task_number, project_id, assignee_id, assignee:profiles!tasks_assignee_id_fkey(full_name, email), co:task_assignees(who:profiles(full_name, email)), tc:task_contacts(c:client_contacts(name, role_title)), projects!inner(name, client_id, clients(name))',view==='lista'?{count:'exact'}:{}).neq('status', 'cancelada').order('due_on', { ascending: true, nullsFirst: false }).order('id',{ascending:true});
+  let tq = supabase.from('tasks').select('id, title, status, priority, due_on, starts_on, review_due_on, changes_due_on, area, category, origin, out_of_scope, task_number, project_id, assignee_id, assignee:profiles!tasks_assignee_id_fkey(full_name, email), co:task_assignees(who:profiles(full_name, email)), tc:task_contacts(c:client_contacts(name, role_title)), projects!inner(name, client_id, clients(name)), task_links(kind,label,url,from_client,created_at), time_entries(minutes)',view==='lista'?{count:'exact'}:{}).neq('status', 'cancelada').order('due_on', { ascending: true, nullsFirst: false }).order('id',{ascending:true});
   if (sp.project && /^[0-9a-f-]{36}$/.test(sp.project)) tq = tq.eq('project_id', sp.project);
   if(status) tq=tq.eq('status',status);
   if(priority) tq=tq.eq('priority',priority);
@@ -87,8 +88,14 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
     if(item.done)count.done+=1;
     checklistOf.set(item.task_id,count);
   }
+  // Consulta auxiliar: mantém o quadro legível durante a implantação da nova coluna.
+  const stageProbe=await supabase.from('tasks').select('id,production_stage').limit(0);
+  const productionReady=!stageProbe.error;
+  const stageRows=productionReady?await Promise.all(batches.map(ids=>supabase.from('tasks').select('id,production_stage').in('id',ids))):[];
+  const stageOf=new Map<string,string|null>();
+  for(const result of stageRows)for(const row of result.data??[])stageOf.set(row.id,row.production_stage);
   const tasks: KTask[] = (tasksRaw ?? []).map((t: any) => ({ client_wait_days: waitOf.get(t.id) ?? 0, checklistTotal:checklistOf.get(t.id)?.total??0, checklistDone:checklistOf.get(t.id)?.done??0,
-    id: t.id, title: t.title, tags:tagsOf.get(t.id)??[], task_number: t.task_number, status: t.status, priority: t.priority, due_on: t.due_on, starts_on: t.starts_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, area: t.area, origin: t.origin, project_id: t.project_id, assignee: (one(t.assignee) ? personName(one(t.assignee)) : null), contacts: (t.tc ?? []).map((x: any) => ({ name: one(x.c)?.name, role: one(x.c)?.role_title ?? null })).filter((c: any) => c.name), assignees: (t.co ?? []).map((c: any) => personName(one(c.who), '')).filter(Boolean),
+    id: t.id, title: t.title, tags:productionTags(one(t.projects)?.client_id,tagsOf.get(t.id)??[]), productionLinks:productionLinks(t.task_links??[]), loggedMinutes:(t.time_entries??[]).reduce((sum:number,e:{minutes:number})=>sum+e.minutes,0), task_number: t.task_number, status: t.status, priority: t.priority, due_on: t.due_on, starts_on: t.starts_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, area: t.area, category:t.category, productionStage:stageOf.get(t.id)??null, origin: t.origin, project_id: t.project_id, assignee: (one(t.assignee) ? personName(one(t.assignee)) : null), contacts: (t.tc ?? []).map((x: any) => ({ name: one(x.c)?.name, role: one(x.c)?.role_title ?? null })).filter((c: any) => c.name), assignees: (t.co ?? []).map((c: any) => personName(one(c.who), '')).filter(Boolean),
     client: one(one(t.projects)?.clients)?.name ?? null, project: one(t.projects)?.name ?? null, out_of_scope: t.out_of_scope,
     late: lateness({ status: t.status, due_on: t.due_on, review_due_on: t.review_due_on, changes_due_on: t.changes_due_on, client_wait_days: waitOf.get(t.id) ?? 0 }, today).late,
   }));
@@ -99,8 +106,8 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader title="Projetos e Tarefas" subtitle="Produção por cliente, com fluxo de aprovação, entregáveis e controle de horas."
-        actions={canWrite ? <>{['admin', 'comercial'].includes(profile.role) && <LinkButton href="/portal/visualizar" className="btn">Ver como o cliente</LinkButton>}<LinkButton href="/projetos/novo" className="btn">Novo projeto</LinkButton><LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton></> : undefined} />
+      <PageHeader title="Tarefas" subtitle="Central de produção de todos os clientes."
+        actions={canWrite ? <>{['admin', 'comercial'].includes(profile.role) && <LinkButton href="/portal/visualizar" className="btn">Ver como o cliente</LinkButton>}{view==='projetos'&&<LinkButton href="/projetos/novo" className="btn">Novo projeto</LinkButton>}<LinkButton href="/projetos/tarefas/nova?mode=monthly" className="btn">Planejamento mensal</LinkButton><LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton></> : undefined} />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
         <nav aria-label="Visualizações principais de tarefas" className="flex flex-wrap items-center gap-1">
           {PRIMARY_PROJECT_VIEWS.map(item=><Link key={item.key} href={href(item.key)}
@@ -186,7 +193,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
             </div>
           </FilterPanel>
           {!tasks.length ? <Empty title={hasFilters?'Nenhuma tarefa encontrada':'Nenhuma tarefa'} text={hasFilters?'Experimente limpar os filtros ou pesquisar outro termo.':'Crie um projeto para o cliente e adicione tarefas. Ao assinar um contrato, o projeto de onboarding é criado automaticamente.'} action={canWrite ? <LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton> : undefined} />
-            : view === 'kanban' ? <TaskBoard tasks={tasks} /> : view === 'timeline' ? <TimelineView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : view === 'calendario' ? <CalendarView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : (
+            : view === 'kanban' ? <TaskBoard tasks={tasks} canWrite={canWrite} productionReady={productionReady} /> : view === 'timeline' ? <TimelineView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : view === 'calendario' ? <CalendarView tasks={boardTasks} today={today} hrefFor={(id) => `/projetos/tarefas/${id}`} /> : (
               <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Tarefa</th><th className="th">Cliente / projeto</th><th className="th">Responsável</th><th className="th">Prazo</th><th className="th">Prioridade</th><th className="th">Status</th></tr></thead>
                 <tbody>{tasks.map((t) => (<tr key={t.id} className="border-b border-line last:border-0 hover:bg-subtle/60"><td className="td"><Link className="font-medium hover:underline" href={`/projetos/tarefas/${t.id}`}>{taskCode(t.task_number)&&<span className="mr-2 font-mono text-[11px] font-medium text-muted">{taskCode(t.task_number)}</span>}{t.title}</Link>{t.out_of_scope && <span className="ml-2 badge border-amber-500/40 text-warn">fora do escopo</span>}</td>
                   <td className="td text-muted">{t.client}<div className="text-xs">{t.project}</div></td><td className="td">{[...new Set([...(t.assignee ? [t.assignee] : []), ...t.assignees])].join(', ') || '—'}</td><td className={`td whitespace-nowrap ${t.late ? 'font-medium text-danger' : ''}`}>{dateBR(t.due_on)}</td>

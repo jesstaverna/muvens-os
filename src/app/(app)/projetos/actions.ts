@@ -4,6 +4,9 @@ import { z } from 'zod';
 import { flash, requireModule } from '@/lib/session';
 import { parseDuration } from '@/lib/domain';
 import { resolveAssignees } from '@/lib/projects/assignees';
+import { columnMove } from '@/lib/projects/production-board';
+import {parseMonthlyPlan,monthlyTitle} from '@/lib/projects/monthly-plan';
+import {isMuvensTask} from '@/lib/projects/production-links';
 
 const optId = z.preprocess((v) => v || null, z.string().uuid().nullable());
 const optDate = z.preprocess((v) => v || null, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida').nullable());
@@ -51,11 +54,19 @@ export async function createTask(fd: FormData) {
   const projectId = String(fd.get('project_id') ?? '');
   const back = `/projetos/tarefas/nova?project=${projectId}`;
   if (!/^[0-9a-f-]{36}$/.test(projectId)) flash('/projetos/tarefas/nova', 'err', 'Escolha o projeto.');
-  const r = taskSchema.safeParse(Object.fromEntries(fd));
+  const monthly=fd.get('monthly')==='1';
+  const monthlyPlan=monthly?parseMonthlyPlan(fd):null;
+  if(monthly&&!monthlyPlan)flash(back+'&mode=monthly','err','Revise o mês, estratégia, objetivos e quantidades.');
+  const fields=Object.fromEntries(fd);
+  if(monthlyPlan){fields.title=monthlyTitle(monthlyPlan.period);fields.area='social_media';}
+  const r = taskSchema.safeParse(fields);
   if (!r.success) flash(back, 'err', r.error.issues[0].message);
-  const plan = String(fd.get('deliverable_plan_id') ?? '') || null;
+  const plan = monthlyPlan?null:String(fd.get('deliverable_plan_id') ?? '') || null;
   const who = resolveAssignees(fd);
-  const { data, error } = await supabase.from('tasks').insert({ ...r.data, assignee_id: who.principal, project_id: projectId, deliverable_plan_id: plan, created_by: profile.id }).select('id, out_of_scope').single();
+  const {data:project}=await supabase.from('projects').select('client_id').eq('id',projectId).maybeSingle();
+  if(!project)flash(back,'err','Projeto não encontrado.');
+  const { data, error } = await supabase.from('tasks').insert({ ...r.data, assignee_id: who.principal, project_id: projectId, deliverable_plan_id: plan, created_by: profile.id, ...(monthlyPlan?{monthly_plan:monthlyPlan,internal:isMuvensTask(project.client_id)}:{}) }).select('id, out_of_scope').single();
+  if(error&&monthlyPlan&&error.code==='23505')flash(back+'&mode=monthly','err','Já existe um planejamento mensal para este cliente e mês.');
   if (error) dbErr(back, error);
   if (who.others.length) await supabase.from('task_assignees').insert(who.others.map((user_id) => ({ task_id: data!.id, user_id, added_by: profile.id })));
   revalidatePath('/projetos');
@@ -65,6 +76,21 @@ export async function createTask(fd: FormData) {
 export type InlineTaskResult={ok:boolean;message:string};
 const success=(message:string):InlineTaskResult=>({ok:true,message});
 const failure=(message:string):InlineTaskResult=>({ok:false,message});
+
+async function persistMonthlyPlan(id:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  if(!['admin','comercial','designer','trafego'].includes(profile.role))return failure('Sem permissão.');
+  const plan=parseMonthlyPlan(fd);
+  if(!plan)return failure('Revise estratégia, objetivos e quantidades.');
+  const {data:task,error:readError}=await supabase.from('tasks').select('monthly_plan').eq('id',id).maybeSingle();
+  if(readError||!task?.monthly_plan||task.monthly_plan.period!==plan.period)return failure('Planejamento mensal não encontrado.');
+  const {data,error}=await supabase.from('tasks').update({monthly_plan:plan}).eq('id',id).select('id').maybeSingle();
+  if(error||!data)return failure('Não foi possível salvar o planejamento.');
+  revalidatePath('/projetos');revalidatePath('/projetos/tarefas/'+id);
+  return success('Planejamento atualizado.');
+}
+export async function saveMonthlyPlan(id:string,fd:FormData){const r=await persistMonthlyPlan(id,fd);flash('/projetos/tarefas/'+id,r.ok?'ok':'err',r.message);}
+export async function saveMonthlyPlanInline(id:string,fd:FormData){return persistMonthlyPlan(id,fd);}
 
 /** Validação e persistência compartilhadas pela página tradicional e pelo modal. */
 async function persistTaskEdit(id:string,fd:FormData):Promise<InlineTaskResult>{
@@ -176,12 +202,32 @@ export async function saveTaskVisibilityInline(taskId:string,fd:FormData):Promis
 }
 
 /** Kanban: devolve mensagem de erro (ou null). As regras do fluxo de aprovação vêm do banco. */
-export async function moveTask(id: string, status: string): Promise<string | null> {
-  const { supabase } = await requireModule('projetos');
-  const { error } = await supabase.from('tasks').update({ status }).eq('id', id);
-  if (error) return error.code === '23514' || error.code === '42501' ? error.message : 'Não foi possível mover a tarefa.';
+export async function moveTask(id: string, column: string): Promise<string | null> {
+  const { supabase,profile } = await requireModule('projetos');
+  if(!['admin','comercial','designer','trafego'].includes(profile.role))return 'Sem permissão para mover tarefas.';
+  if(!z.string().uuid().safeParse(id).success)return 'Tarefa inválida.';
+  const {data:task,error:readError}=await supabase.from('tasks').select('status,origin,area,category,production_stage').eq('id',id).maybeSingle();
+  if(readError||!task)return 'Não foi possível carregar a etapa atual.';
+  const target=columnMove({...task,productionStage:task.production_stage},column);
+  if(!target)return 'Movimentação inválida. Respeite as etapas de revisão e aprovação.';
+  let update=supabase.from('tasks').update(target).eq('id',id).eq('status',task.status);
+  update=task.production_stage===null?update.is('production_stage',null):update.eq('production_stage',task.production_stage);
+  const {data,error}=await update.select('id').maybeSingle();
+  if(error)return error.code==='23514'||error.code==='42501'?error.message:'Não foi possível mover a tarefa.';
+  if(!data)return 'A tarefa foi alterada por outra pessoa. Atualize o quadro.';
   revalidatePath('/projetos');
+  revalidatePath('/projetos/tarefas/'+id);
   return null;
+}
+
+export async function recordTaskActivity(taskId:string,kind:'aberta'|'cronometro_iniciado'|'cronometro_pausado'):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  if(!z.string().uuid().safeParse(taskId).success||!['aberta','cronometro_iniciado','cronometro_pausado'].includes(kind))return failure('Atividade inválida.');
+  if(kind!=='aberta'&&!['admin','comercial','designer','trafego'].includes(profile.role))return failure('Sem permissão.');
+  const {error}=await supabase.from('task_events').insert({task_id:taskId,actor_id:profile.id,kind});
+  if(error)return failure('Não foi possível registrar a atividade.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Atividade registrada.');
 }
 
 async function persistTaskStatus(id:string,status:string,fd:FormData):Promise<InlineTaskResult>{
@@ -280,6 +326,7 @@ async function persistTaskTime(taskId:string,fd:FormData):Promise<InlineTaskResu
     note:String(fd.get('note')??'').trim()||null
   });
   if(error)return failure('Não foi possível registrar as horas.');
+  revalidatePath('/projetos');
   revalidatePath('/projetos/tarefas/'+taskId);
   return success('Horas registradas.');
 }
@@ -295,6 +342,7 @@ async function persistDeleteTime(taskId:string,entryId:string):Promise<InlineTas
   const {supabase}=await requireModule('projetos');
   const {error}=await supabase.from('time_entries').delete().eq('id',entryId).eq('task_id',taskId);
   if(error)return failure('Não foi possível remover o lançamento.');
+  revalidatePath('/projetos');
   revalidatePath('/projetos/tarefas/'+taskId);
   return success('Lançamento removido.');
 }
@@ -394,6 +442,7 @@ async function persistTaskLink(taskId:string,fd:FormData):Promise<InlineTaskResu
     url,client_visible:fd.get('client_visible')==='on',added_by:profile.id
   });
   if(error)return failure('Não foi possível adicionar o link.');
+  revalidatePath('/projetos');
   revalidatePath('/projetos/tarefas/'+taskId);
   return success('Link adicionado.');
 }
@@ -409,6 +458,7 @@ async function persistRemoveTaskLink(taskId:string,linkId:string):Promise<Inline
   const {supabase}=await requireModule('projetos');
   const {error}=await supabase.from('task_links').delete().eq('id',linkId).eq('task_id',taskId);
   if(error)return failure('Não foi possível remover o link.');
+  revalidatePath('/projetos');
   revalidatePath('/projetos/tarefas/'+taskId);
   return success('Link removido.');
 }

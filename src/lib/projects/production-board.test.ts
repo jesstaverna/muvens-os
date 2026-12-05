@@ -1,0 +1,6 @@
+import {it,expect} from 'vitest';
+import {columnFor,columnMove,productionFunction} from './production-board';
+const task={status:'solicitada',origin:'cliente',area:'social_media',category:'social_media'};
+it('reserva solicitação e análise para o portal',()=>{expect(columnFor(task)).toBe('solicitada');expect(columnMove(task,'analise')).toEqual({status:'solicitada',production_stage:'analise'});expect(columnFor({...task,productionStage:'analise'})).toBe('analise');expect(columnMove({...task,origin:'equipe'},'analise')).toBeNull();});
+it('preserva a categoria enquanto a equipe move PC para Design e Web',()=>{expect(columnFor({...task,status:'em_andamento'})).toBe('pc');expect(columnMove(task,'design')).toEqual({status:'em_andamento',production_stage:'design'});expect(columnFor({...task,status:'em_andamento',productionStage:'design'})).toBe('design');expect(productionFunction({...task,category:'site'})).toBe('web');expect(productionFunction({...task,category:'trafego_pago'})).toBe('trafego');});
+it('não altera aprovação, não simula aceite nem entrega',()=>{expect(columnFor({...task,status:'enviado',productionStage:'web'})).toBe('enviado');expect(columnMove(task,'aprovado')).toBeNull();expect(columnMove(task,'entregue')).toBeNull();expect(columnMove({...task,status:'enviado'},'aprovado')).toEqual({status:'aprovado'});});

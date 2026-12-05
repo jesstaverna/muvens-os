@@ -12,13 +12,19 @@ import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,add
 import {TaskActionForm} from './TaskActionForm';
 import {TaskTagsCard} from './TaskTagsCard';
 import {TaskStopwatch} from './TaskStopwatch';
+import {TaskActivityTracker} from './TaskActivityTracker';
+import {MonthlyPlanFields,MonthlyPlanSummary} from './MonthlyPlanFields';
+import {saveMonthlyPlan,saveMonthlyPlanInline} from './actions';
+import type {MonthlyPlan} from '@/lib/projects/monthly-plan';
+import {columnLabel,productionFunction} from '@/lib/projects/production-board';
+import { productionLinks, isMuvensTask } from '@/lib/projects/production-links';
 import { PRIORITY, TASK_STATUS, TASK_FLOW, fmtMinutes, todayBR } from '@/lib/domain';
 import { dateTimeBR, dateBR } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
 import { CommentConversation } from '@/components/CommentConversation';
 import { MessageCircle, Send, LockKeyhole, CalendarDays, Paperclip, Link2, ChevronDown, CheckCircle2, UsersRound, History, Clock3, Pencil, ArrowRight, Tag, Flag, Sparkles, Building2 } from 'lucide-react';
 
-const EVT: Record<string, string> = { criada: 'Criada', status: 'Status', responsavel: 'Responsável', prazo: 'Prazo', prioridade: 'Prioridade', fora_escopo: 'Escopo' };
+const EVT: Record<string, string> = { aberta:'Abriu a tarefa',cronometro_iniciado:'Iniciou o cronômetro',cronometro_pausado:'Pausou o cronômetro',producao:'Mudou a etapa de produção', criada: 'Criada', status: 'Status', responsavel: 'Responsável', prazo: 'Prazo', prioridade: 'Prioridade', fora_escopo: 'Escopo' };
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
 
 export async function TaskDetailContent({ params, embedded=false }: { params: Promise<{ id: string }>; embedded?:boolean }) {
@@ -34,7 +40,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
     supabase.from('task_comments').select('id, author_id, body, created_at, from_client, client_visible, author:profiles(full_name, email)').eq('task_id', id).order('created_at', { ascending: false }),
     supabase.from('task_events').select('id, kind, detail, created_at, actor:profiles(full_name, email)').eq('task_id', id).order('created_at', { ascending: false }).limit(60),
     supabase.from('task_files').select('id, name, size, created_at, client_visible').eq('task_id', id).order('created_at', { ascending: false }),
-    supabase.from('time_entries').select('id, minutes, worked_on, note, user_id, who:profiles(full_name, email)').eq('task_id', id).order('worked_on', { ascending: false }),
+    supabase.from('time_entries').select('id, minutes, worked_on, note, user_id, created_at, who:profiles(full_name, email)').eq('task_id', id).order('worked_on', { ascending: false }),
     supabase.from('task_links').select('id, kind, label, url, from_client, client_visible, created_at').eq('task_id', id).order('created_at'),
     supabase.from('task_assignees').select('user_id').eq('task_id', id),
     supabase.rpc('staff_service_options', { p_client: null }),
@@ -72,6 +78,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
   const late = t.due_on && t.due_on < todayBR() && !['entregue', 'aprovado', 'cancelada'].includes(t.status);
   const progressPercent=totalItems?Math.round(completedItems/totalItems*100):0;
   const canManagePortal=['admin','comercial'].includes(profile.role);
+  const linksBySlot=productionLinks(links??[]);
   const portalVisible=!t.internal&&!!proj?.client_visible&&proj?.status!=='cancelado';
   const nextPending=(items??[]).find(item=>!item.done);
   const btn = (status: string, label: string, opts: { primary?: boolean; ask?: boolean; confirm?: string } = {}) => (
@@ -92,6 +99,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
 
   return (
     <>
+      <TaskActivityTracker taskId={id}/>
       {!embedded&&<PageHeader
         icon={false}
         title={taskDisplayTitle(t.task_number, one(proj?.clients)?.name, t.title)}
@@ -104,6 +112,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
       />}
       {embedded&&<section aria-label="Resumo da tarefa" className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-[11px] sm:gap-5">
         <span className={`inline-flex items-center rounded-lg px-3 py-1.5 font-semibold ${st.tone}`}>{st.label}</span>
+        {isMuvensTask(proj?.client_id)&&<span className="rounded-md bg-violet-500/15 px-2 py-1 font-semibold text-violet-600 dark:text-violet-300">Demanda interna</span>}
         <span className="inline-flex items-center gap-1.5 text-muted"><CalendarDays className="h-3.5 w-3.5" aria-hidden/>
           <strong className={late?'text-danger':'text-fg'}>{dateBR(t.due_on)}{late?' · Atrasada':''}</strong>
         </span>
@@ -131,6 +140,22 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
         fileCount={(files??[]).length}
         historyCount={(events??[]).length}
         description={<>
+          {t.monthly_plan&&<section className="card !p-4 space-y-3" aria-label="Planejamento mensal"><h2 className="text-base font-semibold">Planejamento mensal</h2><MonthlyPlanSummary plan={t.monthly_plan as MonthlyPlan}/>{canWrite&&<details className="border-t border-line pt-3"><summary className="cursor-pointer text-xs font-semibold">Editar estratégia e entregáveis</summary><TaskActionForm embedded={embedded} action={saveMonthlyPlan.bind(null,id)} inlineAction={saveMonthlyPlanInline.bind(null,id)} className="mt-3 space-y-3"><MonthlyPlanFields plan={t.monthly_plan as MonthlyPlan} period={t.monthly_plan.period} editing/><SubmitButton>Salvar planejamento</SubmitButton></TaskActionForm></details>}</section>}
+          <section className="card !p-4 space-y-3" aria-label="Links de produção">
+            <h2 className="text-base font-semibold">Links de produção</h2>
+            {([{key:'doc',label:'DOC — Documento de planejamento',kind:'referencia'},{key:'af',label:'AF — Artes finais',kind:'entrega'}] as const).map(slot=><div key={slot.key} className="rounded-xl border border-line p-3">
+              <p className="mb-2 text-xs font-semibold">{slot.label}</p>
+              {linksBySlot[slot.key]?<a href={linksBySlot[slot.key]} target="_blank" rel="noopener noreferrer" className="block break-all text-xs underline">Abrir {slot.key.toUpperCase()} ↗</a>:<p className="text-xs text-muted">Ainda não vinculado.</p>}
+              {canWrite&&<details className="mt-2"><summary className="cursor-pointer text-xs text-muted">{linksBySlot[slot.key]?'Atualizar link':'Adicionar link'}</summary>
+                <TaskActionForm embedded={embedded} action={addTaskLink.bind(null,id)} inlineAction={addTaskLinkInline.bind(null,id)} className="mt-2 flex flex-wrap gap-2">
+                  <input type="hidden" name="kind" value={slot.kind}/><input type="hidden" name="label" value={slot.key.toUpperCase()}/>
+                  <input type="url" name="url" required aria-label={slot.label} defaultValue={linksBySlot[slot.key]??''} placeholder="https://…" className="input flex-1"/>
+                  <SubmitButton className="btn btn-sm" pendingText="…">Salvar</SubmitButton>
+                </TaskActionForm>
+                <p className="mt-1 text-[10px] text-muted">Somente equipe. Links anteriores permanecem em Anexos.</p>
+              </details>}
+            </div>)}
+          </section>
           <section className="card space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -236,7 +261,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
             <ul className="mb-4 space-y-2 text-sm">{links?.map((l) => (<li key={l.id} className="flex items-center justify-between gap-2"><span className="min-w-0"><span className="block text-xs text-muted">{{ conteudo: 'Conteúdo do cliente', referencia: 'Referência', entrega: 'Entrega' }[l.kind as string]}{l.from_client ? ' · enviado pelo cliente' : ''}{l.client_visible ? '' : ' · oculto ao cliente'}</span><a href={l.url} target="_blank" rel="noopener noreferrer" className="block truncate underline">{l.label || l.url}</a></span>{canWrite && <TaskActionForm embedded={embedded} action={removeTaskLink.bind(null,id,l.id)} inlineAction={removeTaskLinkInline.bind(null,id,l.id)}><button className="text-xs text-muted hover:text-danger" aria-label="Remover link">remover</button></TaskActionForm>}</li>))}{!links?.length && <li className="text-muted">Nenhum link.</li>}</ul>
             {canWrite && <TaskActionForm embedded={embedded} action={addTaskLink.bind(null,id)} inlineAction={addTaskLinkInline.bind(null,id)} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]"><Field label="Link"><input type="url" name="url" required placeholder="https://…" className="input" /></Field><Field label="Tipo"><select name="kind" defaultValue="entrega" className="input"><option value="entrega">Entrega (arquivos finais)</option><option value="conteudo">Conteúdo do cliente</option><option value="referencia">Referência</option></select></Field><Field label="Nome"><input name="label" maxLength={120} className="input" placeholder="Pasta final" /></Field>
               <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="client_visible" defaultChecked /> Visível ao cliente no portal</label><SubmitButton className="btn btn-sm" pendingText="…">Adicionar link</SubmitButton></TaskActionForm>}</section>
-          <section className="card !p-4"><h2 className="mb-4 text-base font-semibold">Arquivos</h2>
+          <section className="card !p-4"><h2 className="mb-4 text-base font-semibold">Anexos</h2>
             <ul className="mb-4 space-y-2 text-sm">{files?.map((f) => (<li key={f.id} className="flex items-center justify-between gap-2"><a className="truncate underline" href={`/projetos/tarefas/${id}/arquivo?f=${f.id}`} target="_blank" rel="noreferrer">{f.name}</a>{canWrite && <span className="flex shrink-0 items-center gap-2"><TaskActionForm embedded={embedded} action={toggleFileVisible.bind(null,id,f.id,!f.client_visible)} inlineAction={toggleFileVisibleInline.bind(null,id,f.id,!f.client_visible)}><button className={`badge ${f.client_visible ? 'bg-lime/40' : ''}`} title="Alternar visibilidade para o cliente">{f.client_visible ? 'visível ao cliente' : 'só equipe'}</button></TaskActionForm><TaskActionForm embedded={embedded} action={deleteTaskFile.bind(null,id,f.id)} inlineAction={deleteTaskFileInline.bind(null,id,f.id)}><button className="text-xs text-muted hover:text-danger">remover</button></TaskActionForm></span>}</li>))}{!files?.length && <li className="text-muted">Nenhum arquivo.</li>}</ul>
             {canWrite && <FileUploader taskId={id} />}</section>
         </>}
@@ -286,22 +311,10 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
                 </a>)}
             </div>}
           </section>
-          {!!events?.length&&<details className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
-            <summary className="cursor-pointer text-xs font-semibold text-warn">
-              {events.length} atividades registradas pelo sistema
-            </summary>
-            <ul className="mt-3 space-y-2 text-[11px] text-muted">
-              {events.slice(0,6).map(event=><li key={event.id} className="flex flex-wrap justify-between gap-2">
-                <span>{EVT[event.kind]??event.kind}{event.detail?': '+event.detail:''}</span>
-                <time dateTime={event.created_at}>{dateTimeBR(event.created_at)}</time>
-              </li>)}
-            </ul>
-          </details>}
-
           <section className="card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-base font-semibold"><MessageCircle className="h-5 w-5" aria-hidden/>Conversas da tarefa</h2><span className="text-xs text-muted">{commentsError?'Histórico indisponível':(comments??[]).length+' comentários'}</span></div>
             <p className="text-xs text-muted">Suas mensagens ficam à direita. As demais, à esquerda. A indicação de visibilidade informa quem pode ler cada mensagem.</p>
-            {commentsError?<p className="rounded-xl border border-line p-4 text-sm text-warn">Não foi possível carregar a conversa. Atualize a página.</p>:<div className="max-h-[min(62vh,680px)] overflow-y-auto overscroll-contain rounded-2xl"><CommentConversation comments={comments??[]} viewerId={profile.id}/></div>}
+            {commentsError?<p className="rounded-xl border border-line p-4 text-sm text-warn">Não foi possível carregar a conversa. Atualize a página.</p>:<div className="max-h-[min(62vh,680px)] overflow-y-auto overscroll-contain rounded-2xl"><CommentConversation comments={comments??[]} viewerId={profile.id} activities={[...(events??[]).map(e=>({id:String(e.id),created_at:e.created_at,body:personName(one(e.actor),'Sistema')+(e.kind==='status'?' moveu a tarefa para '+(TASK_STATUS[e.detail?.split(' → ').at(-1)??'']?.label??e.detail??'outra etapa'):e.kind==='criada'?' criou a tarefa':e.kind==='aberta'?' abriu a tarefa':e.kind==='cronometro_iniciado'?' iniciou o cronômetro':e.kind==='cronometro_pausado'?' pausou o cronômetro':e.kind==='producao'?' moveu a tarefa para '+columnLabel(e.detail??''):' · '+(EVT[e.kind]??e.kind)+(e.detail?': '+e.detail:''))})),...(time??[]).map(e=>({id:'time-'+e.id,created_at:e.created_at,body:personName(one(e.who),'Sistema')+' registrou '+fmtMinutes(e.minutes)+' de trabalho'}))]}/></div>}
             {canWrite && <TaskActionForm embedded={embedded} action={addComment.bind(null,id)} inlineAction={addCommentInline.bind(null,id)} className="space-y-3 border-t border-line pt-3"><Field label="Nova mensagem"><textarea name="body" rows={3} required placeholder="Escreva uma mensagem…" className="input resize-y" aria-label="Mensagem da tarefa"/></Field><div className="flex flex-wrap items-center justify-between gap-3"><label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="client_visible" className="mt-0.5"/><span>Visível ao cliente no portal<span className="mt-0.5 flex items-center gap-1"><LockKeyhole className="h-3 w-3" aria-hidden/>Desmarcado: somente equipe</span></span></label><SubmitButton pendingText="Enviando…" icon={Send}>Enviar mensagem</SubmitButton></div></TaskActionForm>}
           </section>
 
@@ -314,6 +327,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
                 <dd className="mt-0.5 font-semibold">{one(proj?.clients)?.name??'Cliente não definido'}</dd></div>
               <div><dt className="text-muted">Tipo</dt>
                 <dd className="mt-0.5 font-semibold">{t.category||t.area||'Não informado'}</dd></div>
+              <div><dt className="text-muted">Função de produção</dt><dd className="mt-0.5 font-semibold">{columnLabel(productionFunction({status:t.status,origin:t.origin,area:t.area,category:t.category,productionStage:t.production_stage}))}</dd></div>
               <div><dt className="text-muted">Projeto</dt>
                 <dd className="mt-0.5 font-semibold">{proj?.name??'—'}</dd></div>
             </dl>

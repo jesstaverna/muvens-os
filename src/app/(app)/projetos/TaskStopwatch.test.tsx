@@ -23,3 +23,5 @@ describe('Cronômetro da tarefa',()=>{
     expect(html).not.toContain('>Registrar</button>');
   });
 });
+
+it('mostra o relógio compacto no card sem criar outro registro de horas',()=>{const h=renderToStaticMarkup(<TaskStopwatch taskId="abc" loggedMinutes={95} canEdit compact/>);expect(h).toContain('00:00:00');expect(h).toContain('Iniciar cronômetro');expect(h).toContain('Registrar horas');expect(h).toContain('Registrado: 1h35');});

@@ -11,11 +11,11 @@ import NovaTarefa from '../../../tarefas/nova/page';
 export default function InterceptedNewTask({
   searchParams,
 }:{
-  searchParams:Promise<{project?:string}>;
+  searchParams:Promise<{project?:string;mode?:string}>;
 }){
   return <DetailOverlay
     title="Nova tarefa"
-    eyebrow="Projetos e Tarefas"
+    eyebrow="Tarefas"
     subtitle="Crie uma tarefa sem sair do painel"
     fullHref="/projetos/tarefas/nova"
     panelClassName="sm:h-[90dvh] sm:w-[86vw] sm:max-w-[1120px]"
