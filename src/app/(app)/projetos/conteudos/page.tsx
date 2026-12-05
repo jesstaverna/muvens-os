@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CalendarDays, FileText, Plus } from 'lucide-react';
+import { CalendarDays, FileText } from 'lucide-react';
 import {requireModule} from '@/lib/session';
 import {PageHeader,Field} from '@/components/ui';
 import {SubmitButton} from '@/components/SubmitButton';
@@ -40,7 +40,7 @@ export default async function MonthlyContent({searchParams}:{searchParams:Promis
           <input type="hidden" name="month" value={month}/>
           <Field label="Projeto Muvens"><select name="project_id" required className="input">{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
           <Field label="Responsável"><select name="assignee_id" className="input"><option value="">Sem responsável</option>{people?.map(p=><option key={p.id} value={p.id}>{p.full_name||p.email}</option>)}</select></Field>
-          <SubmitButton icon={Plus}>Criar tarefa mensal</SubmitButton>
+          <SubmitButton>Criar tarefa mensal</SubmitButton>
         </form>:<p className="text-sm text-muted">Cadastre um projeto ativo da Muvens para criar a tarefa mensal. <Link href="/projetos/novo" className="underline">Novo projeto</Link></p>)}
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><CalendarDays className="h-4 w-4"/>Use o calendário abaixo para consultar as datas e briefings existentes. Não há um segundo quadro de produção.</div>
     </section>}
