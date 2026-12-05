@@ -1,11 +1,12 @@
 import Link from 'next/link';
+import {redirect} from 'next/navigation';
+import {monthlyContentHref} from '@/lib/monthly-editorial';
 import { Activity, CalendarDays, CircleCheck, Eye, Grid3X3, LayoutDashboard, Megaphone, MessageCircle, Send, Settings, Target, Users, Workflow, type LucideIcon } from 'lucide-react';
 import { requireModule } from '@/lib/session';
 import { PageHeader, Tabs } from '@/components/ui';
 import { MetricTile } from './MetricTile';
 import { checkInstagramBrand, checkInstagramAccounts, getRecentPosts, getInstagramInsights, type InstagramBrand, type InstagramInsights } from '@/lib/instagram/connection';
 
-import { EditorialCalendar } from './EditorialCalendar';
 import { VisualFeed } from './VisualFeed';
 import { PlannedFeed } from './PlannedFeed';
 import { SchedulingQueue } from './SchedulingQueue';
@@ -22,12 +23,11 @@ export const dynamic = 'force-dynamic';
 
 const sections = [
   { key: 'overview', label: 'Visão geral', ready: true, description: 'Indicadores atuais da conta selecionada.' },
-  { key: 'calendar', label: 'Calendário editorial', ready: true, description: 'Consulte o planejamento e os briefings de produção.' },
   { key: 'feed', label: 'Feed', ready: true, description: 'Grade visual das publicações recentes no Instagram.' },
   { key: 'schedule', label: 'Agendamento', ready: true, description: 'Prepare conteúdos aprovados; publicação automática ainda desativada.' },
   { key: 'automation', label: 'Automações', ready: true, description: 'Fluxos, palavras-chave, condições e respostas.' },
-  { key: 'inbox', label: 'Inbox', ready: true, description: 'Comentários e Direct após validação dos webhooks.' },
-  { key: 'analytics', label: 'Analytics', ready: true, description: 'Totais do perfil, comparação de períodos e conteúdos em destaque.' },
+  { key: 'inbox', label: 'Mensagens', ready: true, description: 'Comentários e Direct após validação dos webhooks.' },
+  { key: 'analytics', label: 'Desempenho das redes', ready: true, description: 'Totais do perfil, comparação de períodos e conteúdos em destaque.' },
   { key: 'ads', label: 'Meta Ads', ready: true, description: 'Métricas das campanhas da Meta (somente leitura).' },
   { key: 'google-ads', label: 'Google Ads', ready: true, description: 'Investimento, conversões e funil das campanhas do Google Ads (somente leitura).' },
   { key: 'integrations', label: 'Integrações', ready: true, description: 'Status das duas conexões com a Meta.' },
@@ -67,6 +67,7 @@ function AccountCard({ a }: { a: Awaited<ReturnType<typeof checkInstagramBrand>>
 export default async function Marketing({ searchParams }: { searchParams: Promise<GoogleAdsParams & { brand?: string; tab?: string; month?: string; view?: string; selected?: string; format?: string; status?: string; inboxKind?:string; inboxState?:string; inboxEvent?:string; days?:string }> }) {
   const { supabase, profile: currentUser } = await requireModule('marketing');
   const sp = await searchParams;
+  if(sp.tab==='calendar')redirect(monthlyContentHref({...sp}));
   const brand: InstagramBrand = sp.brand === 'guria' ? 'guria' : 'muvens';
   const section = sections.find(s => s.key === sp.tab) ?? sections[0];
   const href = (tab: string, b: InstagramBrand = brand) => '/marketing?brand=' + b + '&tab=' + tab;
@@ -79,7 +80,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
   const plannedView = sp.view === 'planned';
   const feed = section.key === 'feed' && !plannedView ? await getRecentPosts(brand) : null;
   return <>
-    <PageHeader title="Central de Marketing" subtitle="Gerencie suas marcas em um único lugar, com operações independentes." actions={<Link href={href(section.key)} className="btn btn-sm">Atualizar dados</Link>} />
+    <PageHeader title="Central de Marketing" subtitle="Gerencie suas marcas em um único lugar, com operações independentes." actions={<><Link href={monthlyContentHref({brand})} className="btn btn-sm">Planejamento em tarefas</Link><Link href={href(section.key)} className="btn btn-sm">Atualizar dados</Link></>} />
     <div className="mb-6 flex flex-wrap items-center gap-2" aria-label="Selecionar marca">
       {(['muvens', 'guria'] as const).map(b => <Link key={b} href={href(section.key, b)} aria-current={brand === b ? 'true' : undefined} className={'rounded-xl border px-4 py-2 text-sm font-medium ' + (brand === b ? 'bg-lime text-black border-transparent' : 'border-line text-muted hover:text-fg')}>{b === 'muvens' ? 'Muvens Agência' : 'Guria do Design'}</Link>)}
     </div>
@@ -97,7 +98,6 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     {section.key === 'feed' && <div className="mb-5 flex flex-wrap gap-2">{[{key:'published',label:'Publicados'},{key:'planned',label:'Planejados'}].map(v=><Link key={v.key} href={href('feed')+'&view='+v.key} className={'rounded-lg border px-4 py-2 text-sm font-medium '+((plannedView?v.key==='planned':v.key==='published')?'bg-lime text-black border-transparent':'border-line text-muted')}>{v.label}</Link>)}</div>}
     {section.key === 'feed' && plannedView && <PlannedFeed brand={brand}/>}
     {feed && <>{feed.error ? <section className="card text-sm text-muted">{feed.error}</section> : <VisualFeed key={brand} posts={feed.posts} />}<p className="mt-4 text-xs text-muted">Até 12 publicações recentes da conta selecionada. O recorte das miniaturas é apenas visual; os arquivos originais não são alterados.</p><Link className="btn btn-sm mt-4" href={href('calendar')}>Ver conteúdos planejados</Link></>}
-    {section.key === 'calendar' && <EditorialCalendar supabase={supabase} brand={brand} month={sp.month} view={sp.view} selected={sp.selected} format={sp.format} status={sp.status} canEdit={currentUser.role === "admin" && brand === "muvens"} />}
     {section.key === 'schedule' && <SchedulingQueue brand={brand}/>}
     {section.key === 'automation' && <AutomationWorkspace key={brand} brand={brand}/>}
     {section.key === 'inbox' && <InstagramInbox key={brand} brand={brand} kind={sp.inboxKind} state={sp.inboxState} eventId={sp.inboxEvent}/>}

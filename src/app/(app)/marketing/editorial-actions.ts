@@ -2,9 +2,10 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireModule, flash } from '@/lib/session';
+import {shiftCalendarMonth} from '@/lib/editorial-calendar';
 import { EDITORIAL_PLAN_IDS, EDITORIAL_STATES, validDay, validTime, updateBriefTime } from '@/lib/editorial';
 
-const base = '/marketing?brand=muvens&tab=calendar';
+const base = '/projetos/conteudos?brand=muvens';
 const fields = z.object({
   title: z.string().trim().min(2).max(180),
   planned_on: z.string().refine(validDay),
@@ -27,7 +28,37 @@ export async function saveEditorial(id: string, fd: FormData) {
     .eq('id', id).eq('plan_id', EDITORIAL_PLAN_IDS.muvens).eq('kind', 'conteudo').in('status', EDITORIAL_STATES.map(s => s.value)).select('id').maybeSingle();
   if (error || !data) flash(base, 'err', 'Não foi possível salvar este conteúdo.');
   revalidatePath('/marketing');
+  revalidatePath('/projetos/conteudos');
+  revalidatePath('/projetos');
   flash(base + '&month=' + v.planned_on.slice(0,7), 'ok', 'Conteúdo atualizado. Nenhuma publicação foi agendada.');
+}
+
+/** Edit a publication from its monthly task; do not change or schedule the task itself. */
+export async function saveMonthlyEditorialInline(taskId:string,id:string,fd:FormData):Promise<{ok:boolean;message:string}>{
+  const {supabase,profile}=await requireModule('marketing');
+  if(profile.role!=='admin'||!profile.active)return {ok:false,message:'Acesso restrito à administração.'};
+  if(!z.string().uuid().safeParse(taskId).success||!z.string().uuid().safeParse(id).success)return {ok:false,message:'Conteúdo inválido.'};
+  const parsed=fields.safeParse(Object.fromEntries(fd));
+  if(!parsed.success)return {ok:false,message:'Revise título, data, formato e situação.'};
+  const {data:task,error:taskError}=await supabase.from('tasks').select('editorial_month')
+    .eq('id',taskId).eq('editorial_plan_id',EDITORIAL_PLAN_IDS.muvens).maybeSingle();
+  if(taskError||!task?.editorial_month)return {ok:false,message:'Tarefa mensal indisponível.'};
+  const month=task.editorial_month.slice(0,7);
+  const v=parsed.data;
+  const {data,error}=await supabase.from('marketing_activities')
+    .update({title:v.title,planned_on:v.planned_on,format:v.format||null,description:updateBriefTime(v.description,v.time),cta:v.cta||null,destination_url:v.destination_url||null,status:v.status})
+    .eq('id',id).eq('plan_id',EDITORIAL_PLAN_IDS.muvens).eq('kind','conteudo')
+    .gte('planned_on',month+'-01').lt('planned_on',shiftCalendarMonth(month,1)+'-01')
+    .in('status',EDITORIAL_STATES.map(s=>s.value)).select('id').maybeSingle();
+  if(error||!data)return {ok:false,message:'Não foi possível salvar. Confira se o conteúdo ainda pertence a este mês.'};
+  revalidatePath('/marketing');
+  revalidatePath('/projetos/conteudos');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return {ok:true,message:'Conteúdo atualizado. Nenhuma publicação foi agendada.'};
+}
+export async function saveMonthlyEditorial(taskId:string,id:string,fd:FormData){
+  const result=await saveMonthlyEditorialInline(taskId,id,fd);
+  flash('/projetos/tarefas/'+taskId,result.ok?'ok':'err',result.message);
 }
 
 /** Move only the editorial production status; never schedule or publish. */
@@ -40,7 +71,7 @@ export async function moveEditorial(id: string, fd: FormData) {
   if(format.length<=80&&format)params.set('format',format);
   const filter=String(fd.get('filterStatus')??'');
   if(EDITORIAL_STATES.some(s=>s.value===filter))params.set('status',filter);
-  const target='/marketing?'+params.toString();
+  const target='/projetos/conteudos?'+params.toString();
   if(profile.role!=='admin')flash(target,'err','Acesso restrito à administração.');
   const status=String(fd.get('status')??'');
   if(!z.string().uuid().safeParse(id).success||!EDITORIAL_STATES.some(s=>s.value===status))flash(target,'err','Etapa inválida.');
@@ -49,6 +80,8 @@ export async function moveEditorial(id: string, fd: FormData) {
     .in('status',EDITORIAL_STATES.map(s=>s.value)).select('id').maybeSingle();
   if(error||!data)flash(target,'err','Não foi possível mover o conteúdo.');
   revalidatePath('/marketing');
+  revalidatePath('/projetos/conteudos');
+  revalidatePath('/projetos');
   flash(target,'ok','Etapa atualizada. Nenhuma publicação foi agendada.');
 }
 
@@ -72,6 +105,8 @@ export async function toggleEditorialCheck(id:string,index:number,label:string,c
     .eq('id',id).eq('plan_id',EDITORIAL_PLAN_IDS.muvens).eq('kind','conteudo').eq('description',before).select('id').maybeSingle();
   if(saveError||!saved)return {ok:false,message:'Não foi possível salvar. Atualize e tente novamente.'};
   revalidatePath('/marketing');
+  revalidatePath('/projetos/conteudos');
+  revalidatePath('/projetos');
   return {ok:true};
 }
 
@@ -99,5 +134,7 @@ export async function moveEditorialCard(id:string,from:string,to:string):
   if(error)return {ok:false,message:'Não foi possível salvar a mudança. Tente novamente.'};
   if(!data)return {ok:false,message:'Esse conteúdo foi alterado em outra sessão. Atualize o quadro.'};
   revalidatePath('/marketing');
+  revalidatePath('/projetos/conteudos');
+  revalidatePath('/projetos');
   return {ok:true};
 }

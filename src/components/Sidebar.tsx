@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import {usePathname, useSearchParams} from 'next/navigation';
-import {Suspense, useEffect, useRef, useState} from 'react';
+import {usePathname} from 'next/navigation';
+import {useEffect, useRef, useState} from 'react';
 import {
-  BarChart3, BriefcaseBusiness, ChevronDown, ChevronRight, House,
+  BarChart3, BriefcaseBusiness, ChevronDown, House,
   LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search,
   Settings, UsersRound, X, Megaphone,
 } from 'lucide-react';
-import {GROUP_ORDER} from '@/lib/permissions';
+import {isNavigationActive,navigationSections} from '@/lib/navigation';
 import {Icon} from './Icon';
 
 export interface NavItem {
@@ -29,65 +29,28 @@ const GROUP_ICONS={
   'Gestão':BarChart3,
   'Mais ferramentas':LayoutGrid,
 };
-const MARKETING_PAGES=[
-  {key:'overview',label:'Visão geral'},
-  {key:'calendar',label:'Conteúdos'},
-  {key:'schedule',label:'Agendamento'},
-  {key:'analytics',label:'Redes sociais'},
-  {key:'inbox',label:'Mensagens'},
-  {key:'automation',label:'Automações de marketing'},
-];
-
-function MarketingLinks({onNavigate}:{onNavigate:()=>void}){
-  const search=useSearchParams();
-  const brand=search.get('brand')==='guria'?'guria':'muvens';
-  const current=search.get('tab')||'overview';
-  const pathname=usePathname();
-  return <nav aria-label="Áreas da Central de Marketing" className="my-1 ml-7 space-y-0.5 border-l border-line pl-2.5">
-    {MARKETING_PAGES.map(page=>{
-      const active=pathname.startsWith('/marketing')&&current===page.key;
-      return <Link key={page.key}
-        href={'/marketing?brand='+brand+'&tab='+page.key}
-        onClick={onNavigate}
-        aria-current={active?'page':undefined}
-        className={'block rounded-lg px-2.5 py-1.5 text-[12px] transition '+
-          (active?'bg-lime/15 font-semibold text-fg':'text-muted hover:bg-subtle hover:text-fg')}>
-        {page.label}
-      </Link>;
-    })}
-  </nav>;
-}
-
 /** Navegação consistente em desktop e mobile; nunca exibe links sem permissão. */
 export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Props){
   const pathname=usePathname();
   const [mobileOpen,setMobileOpen]=useState(false);
   const [expanded,setExpanded]=useState<string|null>(null);
-  const [showMarketingLinks,setShowMarketingLinks]=useState(false);
   const [showPlanned,setShowPlanned]=useState(false);
   const mobileTrigger=useRef<HTMLButtonElement|null>(null);
   const closeButton=useRef<HTMLButtonElement|null>(null);
-  const home=items.find(item=>item.key==='dashboard');
-  const settings=items.find(item=>item.key==='configuracoes'&&item.phase===1);
-  const planned=items.filter(item=>item.phase>1);
-  const primary=items.filter(item=>item.phase===1&&item.key!=='dashboard'&&item.key!=='configuracoes');
-  const groups=GROUP_ORDER.map(g=>({name:g,items:primary.filter(item=>item.group===g)}))
-    .filter(group=>group.items.length);
-  const isActive=(item:NavItem)=>
-    pathname===item.href||pathname.startsWith(item.href+'/');
+  const {home,settings,planned,daily,groups}=navigationSections(items);
+  const isActive=(item:NavItem)=>isNavigationActive(pathname,item.href);
   const isHome=!!home&&isActive(home);
 
   useEffect(()=>{
     const current=groups.find(group=>group.items.some(item=>isActive(item)));
     // A seção que contém a página ativa tem prioridade; fora dela,
     // restaura a última seção escolhida pelo usuário.
-    let remembered='Meu trabalho';
+    let remembered:string|null=groups[0]?.name??null;
     try {
       const stored=localStorage.getItem('muvens-nav-expanded');
-      if(stored&&GROUP_ORDER.some(group=>group===stored))remembered=stored;
+      if(stored&&groups.some(group=>group.name===stored))remembered=stored;
     } catch { /* preferências indisponíveis */ }
     setExpanded(current?.name??remembered);
-    setShowMarketingLinks(pathname.startsWith('/marketing'));
     setMobileOpen(false);
   },[pathname]);
 
@@ -134,7 +97,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
     </span>}
   </div>;
 
-  const nav=(compact:boolean)=><nav aria-label="Navegação principal"
+  const nav=(compact:boolean,surface:string)=><nav aria-label="Navegação principal"
     className={'min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 [scrollbar-width:thin] '+
       (compact?'space-y-2 px-2':'space-y-2 px-2.5')}>
     {home&&<Link href={home.href} onClick={close} aria-current={isHome?'page':undefined}
@@ -143,10 +106,19 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
       <House aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8}/>
       {!compact&&<span>Início</span>}
     </Link>}
+    {!compact&&<p className="px-3 pt-2 text-[10px] font-semibold uppercase tracking-wide text-muted">Dia a dia</p>}
+    <div className="space-y-0.5">
+      {daily.map(item=><Link key={item.key} href={item.href} onClick={close}
+        title={item.label} aria-label={compact?item.label:undefined} aria-current={isActive(item)?'page':undefined}
+        className={linkStyle(isActive(item),compact)}>
+        <Icon name={item.icon}/>{!compact&&<span className="truncate">{item.label}</span>}
+      </Link>)}
+    </div>
     <div className={'my-3 border-t border-line/70 '+(compact?'mx-2':'mx-2.5')}/>
+    {!compact&&<p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">Outras áreas</p>}
 
     {groups.map(group=>{
-      const menuId='muvens-menu-'+group.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'-');
+      const menuId='muvens-menu-'+surface+'-'+group.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'-');
       const IconComponent=GROUP_ICONS[group.name as keyof typeof GROUP_ICONS];
       const active=group.items.some(isActive);
       const open=expanded===group.name;
@@ -168,27 +140,10 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
             <ChevronDown className={'h-4 w-4 shrink-0 transition-transform '+(open?'rotate-180':'')} aria-hidden/>
           </button>
           {open&&<div id={menuId} className="mt-0.5 space-y-0.5 pl-2.5">
-            {group.items.map(item=>{
-              const selected=isActive(item);
-              return <div key={item.key}>
-                <div className="flex min-w-0 items-center gap-0.5">
-                  <Link href={item.href} onClick={()=>{close();if(item.key==='marketing')setShowMarketingLinks(true);}}
-                    aria-current={selected?'page':undefined} className={linkStyle(selected)+' min-w-0 flex-1'}>
-                    <Icon name={item.icon}/>
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  </Link>
-                  {item.key==='marketing'&&<button type="button" aria-label="Mostrar áreas de Marketing"
-                    aria-expanded={showMarketingLinks}
-                    onClick={()=>setShowMarketingLinks(value=>!value)}
-                    className="grid h-9 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-subtle">
-                    <ChevronRight className={'h-3.5 w-3.5 transition-transform '+(showMarketingLinks?'rotate-90':'')} aria-hidden/>
-                  </button>}
-                </div>
-                {item.key==='marketing'&&showMarketingLinks&&<Suspense fallback={null}>
-                  <MarketingLinks onNavigate={close}/>
-                </Suspense>}
-              </div>;
-            })}
+            {group.items.map(item=><Link key={item.key} href={item.href} onClick={close}
+              aria-current={isActive(item)?'page':undefined} className={linkStyle(isActive(item))}>
+              <Icon name={item.icon}/><span className="min-w-0 flex-1 truncate">{item.label}</span>
+            </Link>)}
           </div>}
         </>}
       </section>;
@@ -257,7 +212,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
     </div>
     <aside className={'fixed inset-y-0 left-0 z-20 hidden flex-col border-r border-line bg-surface transition-[width] lg:flex '+
       (collapsed?'w-[68px]':'w-64')}>
-      {brand(collapsed)}{nav(collapsed)}{footer(collapsed)}
+      {brand(collapsed)}{nav(collapsed,'desktop')}{footer(collapsed)}
     </aside>
     {mobileOpen&&<div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu do MUVENS OS">
       <button type="button" className="absolute inset-0 bg-black/60" aria-label="Fechar menu" onClick={close}/>
@@ -266,7 +221,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
           className="absolute right-3 top-5 z-10 grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-subtle">
           <X className="h-5 w-5"/>
         </button>
-        {brand(false)}{nav(false)}{footer(false)}
+        {brand(false)}{nav(false,'mobile')}{footer(false)}
       </aside>
     </div>}
   </>;

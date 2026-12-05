@@ -17,6 +17,7 @@ import { createPlan, saveBoardSettings, saveRate } from './actions';
 import { PRIORITY, PROJECT_STATUS, TASK_STATUS, fmtMinutes, todayBR } from '@/lib/domain';
 import { dateBR, money } from '@/lib/format';
 import { LinkButton } from '@/components/LinkButton';
+import {monthlyContentHref} from '@/lib/monthly-editorial';
 
 export const metadata = { title: 'Projetos e Tarefas' };
 type SP = { by?: string; d?: string; view?: string; client?: string; project?: string; me?: string; m?: string; q?: string; status?: string; priority?: string; assignee?: string; page?: string };
@@ -100,7 +101,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Projetos e Tarefas" subtitle="Produção por cliente, com fluxo de aprovação, entregáveis e controle de horas."
-        actions={canWrite ? <>{['admin', 'comercial'].includes(profile.role) && <LinkButton href="/portal/visualizar" className="btn">Ver como o cliente</LinkButton>}<LinkButton href="/projetos/novo" className="btn">Novo projeto</LinkButton><LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton></> : undefined} />
+        actions={canWrite ? <>{profile.role==='admin'&&<Link href={monthlyContentHref()} className="btn">Planejamento mensal</Link>}{['admin', 'comercial'].includes(profile.role) && <LinkButton href="/portal/visualizar" className="btn">Ver como o cliente</LinkButton>}<LinkButton href="/projetos/novo" className="btn">Novo projeto</LinkButton><LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton></> : undefined} />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
         <nav aria-label="Visualizações principais de tarefas" className="flex flex-wrap items-center gap-1">
           {PRIMARY_PROJECT_VIEWS.map(item=><Link key={item.key} href={href(item.key)}

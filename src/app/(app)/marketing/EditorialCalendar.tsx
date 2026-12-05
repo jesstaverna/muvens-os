@@ -1,12 +1,11 @@
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, CalendarDays, List, Columns3, Clapperboard, Copy, Image as ImageIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, List, Clapperboard, Copy, Image as ImageIcon } from 'lucide-react';
 import { calendarMonth, shiftCalendarMonth, calendarDays, brasiliaMonth } from '@/lib/editorial-calendar';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { InstagramBrand } from '@/lib/instagram/connection';
 import { EDITORIAL_PLAN_IDS, EDITORIAL_STATES, editorialStatus } from '@/lib/editorial';
 import { saveEditorial } from './editorial-actions';
-import { EditorialKanban } from './EditorialKanban';
-import type { ProductionData } from './EditorialProductionLink';
+import {monthlyContentHref} from '@/lib/monthly-editorial';
 import { Field } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { EditorialBriefingTabs, EditorialProgress } from './EditorialBriefingTabs';
@@ -36,68 +35,23 @@ export async function EditorialCalendar({ supabase, brand, month, view, selected
   const formats=[...new Set(activities.map(a=>a.format).filter((v):v is string=>!!v))];
   const statuses=[...new Set(activities.map(a=>a.status))];
   const listView=view==='list';
-  const kanbanView=view==='kanban';
-  // No quadro todos os status precisam estar visíveis para receber os cartões arrastados.
-  // O filtro de situação permanece somente nas visões Mês e Lista.
-  const filtered=monthItems.filter(a=>(!format||a.format===format)&&(kanbanView||!status||a.status===status));
-  // O calendário é a fonte de verdade do briefing e da publicação.
-  // Produção mantém seu próprio prazo, responsável e fluxo de aprovação.
-  let production:ProductionData|null=null;
-  if(canEdit&&brand==='muvens'&&kanbanView){
-    const MUVENS_CLIENT='7f12f038-a259-4287-b549-5e5e8c7f6ee9';
-    const [{data:projectRows},{data:staffRows},{data:relations}]=await Promise.all([
-      supabase.from('projects').select('id,name').eq('client_id',MUVENS_CLIENT)
-        .in('status',['planejamento','em_andamento','pausado']).order('name'),
-      supabase.from('profiles').select('id,full_name').eq('active',true)
-        .in('role',['admin','comercial','designer','trafego']).order('full_name'),
-      supabase.from('marketing_activities').select('task_id')
-        .eq('plan_id',EDITORIAL_PLAN_IDS.muvens).eq('kind','conteudo')
-        .not('task_id','is',null),
-    ]);
-    const projectIds=(projectRows??[]).map(p=>p.id);
-    const {data:taskRows}=projectIds.length
-      ?await supabase.from('tasks')
-        .select('id,project_id,title,task_number,status,due_on,assignee_id')
-        .in('project_id',projectIds).order('created_at',{ascending:false}).limit(400)
-      :{data:[]};
-    production={
-      projects:(projectRows??[]).map(p=>({id:p.id,name:p.name})),
-      people:(staffRows??[]).map(p=>({id:p.id,name:p.full_name??'Equipe'})),
-      tasks:(taskRows??[]).map(t=>({
-        id:t.id,project_id:t.project_id,title:t.title,task_number:t.task_number,
-        status:t.status,due_on:t.due_on,assignee_id:t.assignee_id
-      })),
-      linkedTaskIds:(relations??[]).flatMap(row=>row.task_id?[row.task_id]:[]),
-    };
-  }
 
-  const currentView=kanbanView?'kanban':listView?'list':'month';
-  const href=(m:string,v:string=currentView,id?:string)=>{
-    const params=new URLSearchParams({brand,tab:'calendar',month:m,view:v});
-    if(format)params.set('format',format);if(status)params.set('status',status);if(id)params.set('selected',id);
-    return '/marketing?'+params.toString();
-  };
+  const filtered=monthItems.filter(a=>(!format||a.format===format)&&(!status||a.status===status));
+  const currentView=listView?'list':'month';
+  const href=(m:string,v:string=currentView,id?:string)=>monthlyContentHref({brand,month:m,view:v,format,status,selected:id});
   const active=filtered.find(a=>a.id===selected);
   const detailItems=listView?filtered:active?[active]:[];
   return <section>
     <div className="card mb-4 !p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Calendário editorial</h3><p className="mt-1 text-xs text-muted">{plan.title} · {activities.length} conteúdos no plano</p></div><div className="flex flex-wrap gap-2"><Link className="btn btn-sm" href={href(today)}>Hoje</Link><Link className={'btn btn-sm '+(currentView==='month'?'btn-primary':'')} href={href(current,'month')}><CalendarDays className="h-4 w-4"/>Mês</Link><Link className={'btn btn-sm '+(listView?'btn-primary':'')} href={href(current,'list')}><List className="h-4 w-4"/>Lista</Link><Link className={'btn btn-sm '+(kanbanView?'btn-primary':'')} href={href(current,'kanban')}><Columns3 className="h-4 w-4"/>Kanban</Link></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Calendário de publicações</h3><p className="mt-1 text-xs text-muted">{plan.title} · {activities.length} conteúdos no plano</p></div><div className="flex flex-wrap gap-2"><Link className="btn btn-sm" href={href(today)}>Hoje</Link><Link className={'btn btn-sm '+(currentView==='month'?'btn-primary':'')} href={href(current,'month')}><CalendarDays className="h-4 w-4"/>Mês</Link><Link className={'btn btn-sm '+(listView?'btn-primary':'')} href={href(current,'list')}><List className="h-4 w-4"/>Lista</Link></div></div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Link aria-label="Mês anterior" className="btn btn-sm" href={href(shiftCalendarMonth(current,-1))}><ChevronLeft className="h-4 w-4"/></Link><h4 className="min-w-36 text-center text-lg font-semibold capitalize">{monthLabel(current)}</h4><Link aria-label="Próximo mês" className="btn btn-sm" href={href(shiftCalendarMonth(current,1))}><ChevronRight className="h-4 w-4"/></Link></div><span className="text-xs text-muted">{filtered.length} de {monthItems.length} conteúdos · Brasília</span></div>
-      <form method="get" className="mt-4 flex flex-wrap items-center gap-2"><input type="hidden" name="brand" value={brand}/><input type="hidden" name="tab" value="calendar"/><input type="hidden" name="month" value={current}/><input type="hidden" name="view" value={currentView}/><select className="input !w-auto !py-1.5 text-sm" name="format" aria-label="Filtrar formato" defaultValue={format??''}><option value="">Todos os formatos</option>{formats.map(f=><option key={f} value={f}>{f}</option>)}</select><select className="input !w-auto !py-1.5 text-sm" name="status" aria-label="Filtrar situação" defaultValue={status??''}><option value="">Todas as situações</option>{statuses.map(s=><option key={s} value={s}>{editorialStatus(s).label}</option>)}</select><button className="btn btn-sm">Filtrar</button></form>
+      <form method="get" className="mt-4 flex flex-wrap items-center gap-2"><input type="hidden" name="brand" value={brand}/><input type="hidden" name="month" value={current}/><input type="hidden" name="view" value={currentView}/><select className="input !w-auto !py-1.5 text-sm" name="format" aria-label="Filtrar formato" defaultValue={format??''}><option value="">Todos os formatos</option>{formats.map(f=><option key={f} value={f}>{f}</option>)}</select><select className="input !w-auto !py-1.5 text-sm" name="status" aria-label="Filtrar situação" defaultValue={status??''}><option value="">Todas as situações</option>{statuses.map(s=><option key={s} value={s}>{editorialStatus(s).label}</option>)}</select><button className="btn btn-sm">Filtrar</button></form>
     </div>
     {currentView==='month'&&<div className="card mb-4 overflow-x-auto !p-0"><div className="min-w-[730px]">
       <div className="grid grid-cols-7 border-b border-line bg-subtle">{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(d=><div key={d} className="p-2 text-center text-xs font-medium text-muted">{d}</div>)}</div>
       <div className="grid grid-cols-7">{calendarDays(current).map((day,i)=><div key={day??'empty-'+i} className={'min-h-[110px] min-w-0 border-b border-r border-line p-1.5 '+(!day?'bg-subtle/60':'bg-surface')}>{day&&<><span className="text-xs font-medium text-muted">{Number(day.slice(-2))}</span><div className="mt-1 space-y-1">{filtered.filter(a=>a.planned_on===day).map(a=>{const Icon=/reels|video|vídeo/i.test(a.format??'')?Clapperboard:/carrossel/i.test(a.format??'')?Copy:ImageIcon;return <Link key={a.id} href={href(current,'month',a.id)+'#editorial-detail'} className={'block rounded-lg border p-1.5 text-xs '+(a.id===selected?'border-fg':'border-line')+' '+editorialStatus(a.status).tone}><span className="flex items-center gap-1"><Icon className="h-3 w-3 shrink-0"/><span className="truncate">{a.format??'Post'}</span></span><span className="mt-1 line-clamp-2 font-medium">{a.title}</span><span className="mt-1 block text-[10px]">{a.description?.match(/Horário Brasília:\s*(\d{2}:\d{2})/)?.[1]??'—'} · {editorialStatus(a.status).label}</span></Link>})}</div></>}</div>)}</div>
     </div></div>}
-    {kanbanView&&<EditorialKanban
-      initialCards={filtered}
-      brand={brand}
-      month={current}
-      format={format}
-      canEdit={canEdit}
-      production={production}
-    />}
-    {!listView&&!active&&filtered.length>0&&<p className="mb-4 text-sm text-muted">Selecione um conteúdo para abrir o briefing, editar ou anexar mídias.</p>}
+    {!listView&&!active&&filtered.length>0&&<p className="mb-4 text-sm text-muted">Selecione uma publicação para consultar seu briefing e suas mídias.</p>}
     <div id="editorial-detail" className="scroll-mt-6 space-y-3">{detailItems.map(a => {
       const time = a.description?.match(/Horário Brasília:\s*(\d{2}:\d{2})/)?.[1];
       return <details className="card" key={a.id} open={!listView || undefined}>
