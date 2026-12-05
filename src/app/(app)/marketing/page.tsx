@@ -69,6 +69,8 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const brand: InstagramBrand = sp.brand === 'guria' ? 'guria' : 'muvens';
   const section = sections.find(s => s.key === sp.tab) ?? sections[0];
+  // O editorial legado permanece acessível por links antigos e pelo histórico; a produção nova da Muvens fica em Tarefas.
+  const navigationSections=sections.filter(s=>brand!=='muvens'||s.key!=='calendar');
   const href = (tab: string, b: InstagramBrand = brand) => '/marketing?brand=' + b + '&tab=' + tab;
   const selected = brand === 'guria' ? 'Guria do Design' : 'Muvens Agência';
   const showProfile = section.key === 'overview' || section.key === 'analytics';
@@ -83,20 +85,22 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     <div className="mb-6 flex flex-wrap items-center gap-2" aria-label="Selecionar marca">
       {(['muvens', 'guria'] as const).map(b => <Link key={b} href={href(section.key, b)} aria-current={brand === b ? 'true' : undefined} className={'rounded-xl border px-4 py-2 text-sm font-medium ' + (brand === b ? 'bg-lime text-black border-transparent' : 'border-line text-muted hover:text-fg')}>{b === 'muvens' ? 'Muvens Agência' : 'Guria do Design'}</Link>)}
     </div>
-    <Tabs current={section.key} items={sections.map(s => ({ key: s.key, label: s.label, href: href(s.key), icon: sectionIcons[s.key] }))} />
+    <Tabs current={section.key} items={navigationSections.map(s => ({ key: s.key, label: s.label, href: href(s.key), icon: sectionIcons[s.key] }))} />
     <div className="mb-5"><h2 className="text-xl font-semibold">{section.label} · {section.key === 'integrations' ? 'Todas as marcas' : selected}</h2><p className="mt-1 text-sm text-muted">{section.description}</p></div>
     {profile && (profile.profile ? <section className="mb-6"><div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4"><div><p className="font-semibold">{profile.brand}</p><p className="text-xs text-muted">@{profile.username}</p></div><span className="flex items-center gap-1.5 text-xs font-medium text-ok"><CircleCheck className="h-4 w-4"/> Conectado ao Instagram</span></div><InsightsCards insights={insights} profile={profile.profile}/></section> : <AccountCard a={profile} />)}
     {section.key === 'overview' && <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {sections.filter(s => s.key !== 'overview').map(s => <Link key={s.key} href={href(s.key)} className="card block transition hover:border-fg">
+      {navigationSections.filter(s => s.key !== 'overview').map(s => <Link key={s.key} href={href(s.key)} className="card block transition hover:border-fg">
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold">{(() => { const I = sectionIcons[s.key]; return <I className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.7}/>; })()}{s.label}</h3><span className="text-xs text-muted">{s.ready ? 'Disponível parcialmente' : 'Em desenvolvimento'}</span></div>
         <p className="mt-2 text-sm text-muted">{s.description}</p>
       </Link>)}
     </div>}
+    {brand==='muvens'&&section.key==='overview'&&<div className="mt-4 flex flex-wrap gap-2 text-xs"><Link href="/projetos/tarefas/nova?mode=monthly" className="btn btn-sm">Novo planejamento em Tarefas</Link><Link href={href('calendar')} className="btn btn-sm">Histórico editorial</Link></div>}
+    {brand==='muvens'&&section.key==='calendar'&&<p className="mb-4 rounded-xl border border-line p-3 text-sm text-muted">Planejamentos anteriores preservados. <Link href="/projetos" className="underline">Novas demandas e planejamento mensal em Tarefas.</Link></p>}
     {section.key === 'analytics' && <InstagramAnalytics brand={brand} days={days} current={insights}/>}
     {section.key === 'integrations' && <><div className="grid gap-4 md:grid-cols-2">{accounts.map(a => <AccountCard key={a.username} a={a} />)}</div><p className="mt-4 text-sm text-muted">Webhooks e permissões avançadas pendentes. Mantenha o ManyChat ativo.</p></>}
     {section.key === 'feed' && <div className="mb-5 flex flex-wrap gap-2">{[{key:'published',label:'Publicados'},{key:'planned',label:'Planejados'}].map(v=><Link key={v.key} href={href('feed')+'&view='+v.key} className={'rounded-lg border px-4 py-2 text-sm font-medium '+((plannedView?v.key==='planned':v.key==='published')?'bg-lime text-black border-transparent':'border-line text-muted')}>{v.label}</Link>)}</div>}
     {section.key === 'feed' && plannedView && <PlannedFeed brand={brand}/>}
-    {feed && <>{feed.error ? <section className="card text-sm text-muted">{feed.error}</section> : <VisualFeed key={brand} posts={feed.posts} />}<p className="mt-4 text-xs text-muted">Até 12 publicações recentes da conta selecionada. O recorte das miniaturas é apenas visual; os arquivos originais não são alterados.</p><Link className="btn btn-sm mt-4" href={href('calendar')}>Ver conteúdos planejados</Link></>}
+    {feed && <>{feed.error ? <section className="card text-sm text-muted">{feed.error}</section> : <VisualFeed key={brand} posts={feed.posts} />}<p className="mt-4 text-xs text-muted">Até 12 publicações recentes da conta selecionada. O recorte das miniaturas é apenas visual; os arquivos originais não são alterados.</p><Link className="btn btn-sm mt-4" href={href('calendar')}>{brand==='muvens'?'Histórico editorial':'Ver conteúdos planejados'}</Link></>}
     {section.key === 'calendar' && <EditorialCalendar supabase={supabase} brand={brand} month={sp.month} view={sp.view} selected={sp.selected} format={sp.format} status={sp.status} canEdit={currentUser.role === "admin" && brand === "muvens"} />}
     {section.key === 'schedule' && <SchedulingQueue brand={brand}/>}
     {section.key === 'automation' && <AutomationWorkspace key={brand} brand={brand}/>}

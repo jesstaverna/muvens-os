@@ -44,7 +44,7 @@ function MarketingLinks({onNavigate}:{onNavigate:()=>void}){
   const current=search.get('tab')||'overview';
   const pathname=usePathname();
   return <nav aria-label="Áreas da Central de Marketing" className="my-1 ml-7 space-y-0.5 border-l border-line pl-2.5">
-    {MARKETING_PAGES.map(page=>{
+    {MARKETING_PAGES.filter(page=>brand!=='muvens'||page.key!=='calendar').map(page=>{
       const active=pathname.startsWith('/marketing')&&current===page.key;
       return <Link key={page.key}
         href={'/marketing?brand='+brand+'&tab='+page.key}

@@ -5,6 +5,8 @@ import { flash, requireModule } from '@/lib/session';
 import { parseDuration } from '@/lib/domain';
 import { resolveAssignees } from '@/lib/projects/assignees';
 import { columnMove } from '@/lib/projects/production-board';
+import {parseMonthlyPlan,monthlyTitle} from '@/lib/projects/monthly-plan';
+import {isMuvensTask} from '@/lib/projects/production-links';
 
 const optId = z.preprocess((v) => v || null, z.string().uuid().nullable());
 const optDate = z.preprocess((v) => v || null, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida').nullable());
@@ -52,11 +54,19 @@ export async function createTask(fd: FormData) {
   const projectId = String(fd.get('project_id') ?? '');
   const back = `/projetos/tarefas/nova?project=${projectId}`;
   if (!/^[0-9a-f-]{36}$/.test(projectId)) flash('/projetos/tarefas/nova', 'err', 'Escolha o projeto.');
-  const r = taskSchema.safeParse(Object.fromEntries(fd));
+  const monthly=fd.get('monthly')==='1';
+  const monthlyPlan=monthly?parseMonthlyPlan(fd):null;
+  if(monthly&&!monthlyPlan)flash(back+'&mode=monthly','err','Revise o mês, estratégia, objetivos e quantidades.');
+  const fields=Object.fromEntries(fd);
+  if(monthlyPlan){fields.title=monthlyTitle(monthlyPlan.period);fields.area='social_media';}
+  const r = taskSchema.safeParse(fields);
   if (!r.success) flash(back, 'err', r.error.issues[0].message);
-  const plan = String(fd.get('deliverable_plan_id') ?? '') || null;
+  const plan = monthlyPlan?null:String(fd.get('deliverable_plan_id') ?? '') || null;
   const who = resolveAssignees(fd);
-  const { data, error } = await supabase.from('tasks').insert({ ...r.data, assignee_id: who.principal, project_id: projectId, deliverable_plan_id: plan, created_by: profile.id }).select('id, out_of_scope').single();
+  const {data:project}=await supabase.from('projects').select('client_id').eq('id',projectId).maybeSingle();
+  if(!project)flash(back,'err','Projeto não encontrado.');
+  const { data, error } = await supabase.from('tasks').insert({ ...r.data, assignee_id: who.principal, project_id: projectId, deliverable_plan_id: plan, created_by: profile.id, ...(monthlyPlan?{monthly_plan:monthlyPlan,internal:isMuvensTask(project.client_id)}:{}) }).select('id, out_of_scope').single();
+  if(error&&monthlyPlan&&error.code==='23505')flash(back+'&mode=monthly','err','Já existe um planejamento mensal para este cliente e mês.');
   if (error) dbErr(back, error);
   if (who.others.length) await supabase.from('task_assignees').insert(who.others.map((user_id) => ({ task_id: data!.id, user_id, added_by: profile.id })));
   revalidatePath('/projetos');
@@ -66,6 +76,21 @@ export async function createTask(fd: FormData) {
 export type InlineTaskResult={ok:boolean;message:string};
 const success=(message:string):InlineTaskResult=>({ok:true,message});
 const failure=(message:string):InlineTaskResult=>({ok:false,message});
+
+async function persistMonthlyPlan(id:string,fd:FormData):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  if(!['admin','comercial','designer','trafego'].includes(profile.role))return failure('Sem permissão.');
+  const plan=parseMonthlyPlan(fd);
+  if(!plan)return failure('Revise estratégia, objetivos e quantidades.');
+  const {data:task,error:readError}=await supabase.from('tasks').select('monthly_plan').eq('id',id).maybeSingle();
+  if(readError||!task?.monthly_plan||task.monthly_plan.period!==plan.period)return failure('Planejamento mensal não encontrado.');
+  const {data,error}=await supabase.from('tasks').update({monthly_plan:plan}).eq('id',id).select('id').maybeSingle();
+  if(error||!data)return failure('Não foi possível salvar o planejamento.');
+  revalidatePath('/projetos');revalidatePath('/projetos/tarefas/'+id);
+  return success('Planejamento atualizado.');
+}
+export async function saveMonthlyPlan(id:string,fd:FormData){const r=await persistMonthlyPlan(id,fd);flash('/projetos/tarefas/'+id,r.ok?'ok':'err',r.message);}
+export async function saveMonthlyPlanInline(id:string,fd:FormData){return persistMonthlyPlan(id,fd);}
 
 /** Validação e persistência compartilhadas pela página tradicional e pelo modal. */
 async function persistTaskEdit(id:string,fd:FormData):Promise<InlineTaskResult>{

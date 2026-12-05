@@ -13,6 +13,9 @@ import {TaskActionForm} from './TaskActionForm';
 import {TaskTagsCard} from './TaskTagsCard';
 import {TaskStopwatch} from './TaskStopwatch';
 import {TaskActivityTracker} from './TaskActivityTracker';
+import {MonthlyPlanFields,MonthlyPlanSummary} from './MonthlyPlanFields';
+import {saveMonthlyPlan,saveMonthlyPlanInline} from './actions';
+import type {MonthlyPlan} from '@/lib/projects/monthly-plan';
 import {columnLabel,productionFunction} from '@/lib/projects/production-board';
 import { productionLinks, isMuvensTask } from '@/lib/projects/production-links';
 import { PRIORITY, TASK_STATUS, TASK_FLOW, fmtMinutes, todayBR } from '@/lib/domain';
@@ -137,6 +140,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
         fileCount={(files??[]).length}
         historyCount={(events??[]).length}
         description={<>
+          {t.monthly_plan&&<section className="card !p-4 space-y-3" aria-label="Planejamento mensal"><h2 className="text-base font-semibold">Planejamento mensal</h2><MonthlyPlanSummary plan={t.monthly_plan as MonthlyPlan}/>{canWrite&&<details className="border-t border-line pt-3"><summary className="cursor-pointer text-xs font-semibold">Editar estratégia e entregáveis</summary><TaskActionForm embedded={embedded} action={saveMonthlyPlan.bind(null,id)} inlineAction={saveMonthlyPlanInline.bind(null,id)} className="mt-3 space-y-3"><MonthlyPlanFields plan={t.monthly_plan as MonthlyPlan} period={t.monthly_plan.period} editing/><SubmitButton>Salvar planejamento</SubmitButton></TaskActionForm></details>}</section>}
           <section className="card !p-4 space-y-3" aria-label="Links de produção">
             <h2 className="text-base font-semibold">Links de produção</h2>
             {([{key:'doc',label:'DOC — Documento de planejamento',kind:'referencia'},{key:'af',label:'AF — Artes finais',kind:'entrega'}] as const).map(slot=><div key={slot.key} className="rounded-xl border border-line p-3">

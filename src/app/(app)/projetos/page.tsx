@@ -107,7 +107,7 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Tarefas" subtitle="Central de produção de todos os clientes."
-        actions={canWrite ? <>{['admin', 'comercial'].includes(profile.role) && <LinkButton href="/portal/visualizar" className="btn">Ver como o cliente</LinkButton>}{view==='projetos'&&<LinkButton href="/projetos/novo" className="btn">Novo projeto</LinkButton>}<LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton></> : undefined} />
+        actions={canWrite ? <>{['admin', 'comercial'].includes(profile.role) && <LinkButton href="/portal/visualizar" className="btn">Ver como o cliente</LinkButton>}{view==='projetos'&&<LinkButton href="/projetos/novo" className="btn">Novo projeto</LinkButton>}<LinkButton href="/projetos/tarefas/nova?mode=monthly" className="btn">Planejamento mensal</LinkButton><LinkButton href="/projetos/tarefas/nova" className="btn btn-primary">Nova tarefa</LinkButton></> : undefined} />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
         <nav aria-label="Visualizações principais de tarefas" className="flex flex-wrap items-center gap-1">
           {PRIMARY_PROJECT_VIEWS.map(item=><Link key={item.key} href={href(item.key)}
