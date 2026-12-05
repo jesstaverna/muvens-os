@@ -1,7 +1,7 @@
 import {GROUP_ORDER} from './permissions';
 
 export type NavigationItem={key:string;label:string;href:string;icon:string;phase:number;group:string};
-const DAILY_KEYS=['projetos','calendario','crm','prospeccao','marketing','trafego'] as const;
+const DAILY_KEYS=['projetos','calendario','crm','prospeccao'] as const;
 const DAILY_LABELS:Record<string,string>={
   projetos:'Projetos e tarefas',calendario:'Agenda',crm:'CRM e leads',
   prospeccao:'Prospecção',marketing:'Marketing',trafego:'Tráfego pago',
