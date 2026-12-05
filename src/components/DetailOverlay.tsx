@@ -82,7 +82,7 @@ export function DetailOverlay({
 
   return <div data-detail-overlay="true"
     className="fixed inset-0 z-[110] flex items-center justify-center p-0 sm:p-3 lg:p-5">
-    <div aria-hidden="true" className={"absolute inset-0 "+(backdropClassName??"bg-black/75 backdrop-blur-[5px]")}/>
+    <button type="button" onClick={close} tabIndex={-1} aria-label="Fechar ficha clicando fora da janela" className={"absolute inset-0 cursor-default "+(backdropClassName??"bg-black/75 backdrop-blur-[5px]")}/>
     <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={headingId}
       className={"relative z-10 flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-line bg-surface shadow-[0_28px_100px_rgba(0,0,0,.45)] sm:rounded-2xl "+(panelClassName??"sm:h-[94dvh] sm:w-[94vw] sm:max-w-[1440px]")}>
       <header className="shrink-0 border-b border-line bg-surface px-4 py-3 sm:px-6">
