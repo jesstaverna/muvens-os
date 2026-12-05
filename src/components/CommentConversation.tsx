@@ -2,7 +2,7 @@ import { LockKeyhole, Users, Building2, Bot } from 'lucide-react';
 import { personName } from '@/lib/people';
 type Author={full_name?:string|null;email?:string|null};
 export type ConversationComment={id:string;author_id:string|null;body:string;created_at:string;from_client:boolean;client_visible:boolean;author?:Author|Author[]|null};
-export type ConversationActivity={id:string;created_at:string;actor?:Author|Author[]|null;description:string};
+export type ConversationActivity={id:string|number;created_at:string;actor?:Author|Author[]|null;description:string};
 const day=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'long',year:'numeric'});
 const clock=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function commentIdentity(c:ConversationComment,viewerId:string){
@@ -15,7 +15,7 @@ export function CommentConversation({comments,viewerId,activities=[]}:{comments:
  const ordered=[
   ...comments.map(comment=>({kind:'comment' as const,record:comment})),
   ...activities.map(activity=>({kind:'activity' as const,record:activity}))
- ].sort((a,b)=>a.record.created_at.localeCompare(b.record.created_at)||a.record.id.localeCompare(b.record.id));
+ ].sort((a,b)=>a.record.created_at.localeCompare(b.record.created_at)||String(a.record.id).localeCompare(String(b.record.id),undefined,{numeric:true}));
  let previousDay='';
  return <div className="rounded-2xl border border-line bg-subtle/50 px-3 py-4 sm:px-4" aria-label="Histórico da conversa">
  {ordered.length===0?<p className="py-7 text-center text-sm text-muted">Nenhum comentário ainda. Inicie a conversa abaixo.</p>:<ol className="space-y-3">{ordered.map(entry=>{
