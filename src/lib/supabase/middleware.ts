@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 const PUBLIC_PREFIXES = ['/login', '/auth/confirmar', '/p/', '/descadastro/', '/diagnostico/', '/d/', '/qualificar/', '/privacidade', '/termos-de-servico', '/diagnostico-gratis', '/auditoria-google/', '/relatorio-google/', '/api/leads/webhook', '/api/meta/leadgen', '/api/public/', '/api/worker', '/api/health', '/api/google-ads/sync'];
 
 /** Rotas acessíveis sem login. A raiz '/' é a página institucional (exigida na verificação OAuth do Google) e é tratada por igualdade exata. */
-const SIGNED_CALLBACKS = ['/api/instagram/webhook', '/api/instagram/publish-worker', '/api/whatsapp/webhook', '/api/industrial-radar', '/api/industrial-whatsapp', '/api/industrial-qualify'];
+const SIGNED_CALLBACKS = ['/api/instagram/webhook', '/api/instagram/publish-worker', '/api/whatsapp/webhook', '/api/industrial-radar', '/api/industrial-whatsapp', '/api/industrial-qualify', '/api/linkedin/queue'];
 export const isSignedCallback = (path: string) => SIGNED_CALLBACKS.includes(path);
 export const isPublicPath = (path: string) => path === '/' || isSignedCallback(path) || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p));
 
