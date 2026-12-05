@@ -12,7 +12,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const STAFF: Role[] = ['admin', 'comercial', 'financeiro', 'designer', 'trafego'];
 
 export type ModuleKey =
-  | 'dashboard' | 'crm' | 'prospeccao' | 'atendimento-ia' | 'propostas' | 'contratos' | 'clientes' | 'brand' | 'projetos'
+  | 'dashboard' | 'crm' | 'prospeccao' | 'linkedin' | 'atendimento-ia' | 'propostas' | 'contratos' | 'clientes' | 'brand' | 'projetos'
   | 'calendario' | 'marketing' | 'trafego' | 'inteligencia-mercado' | 'financeiro' | 'metas' | 'relatorios' | 'ia' | 'portal' | 'automacoes' | 'configuracoes';
 
 export interface ModuleDef {
@@ -34,6 +34,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'dashboard', group: 'Visão geral', label: 'Início', href: '/dashboard', roles: STAFF, phase: 1, icon: 'layout-dashboard', summary: 'Visão executiva com dados reais.' },
   { key: 'inteligencia-mercado', group: 'Clientes e comercial', label: 'Inteligência de Mercado', href: '/inteligencia-mercado', roles: ['admin', 'comercial', 'trafego'], phase: 1, icon: 'radar', summary: 'Demanda por nicho e região e oportunidades comerciais.' },
   { key: 'prospeccao', group: 'Clientes e comercial', label: 'Prospecção', href: '/prospeccao', roles: ['admin', 'comercial'], phase: 3, done: true, icon: 'radar', summary: 'Descoberta, análise e abordagem de novos clientes.' },
+  { key: 'linkedin', group: 'Clientes e comercial', label: 'LinkedIn', href: '/linkedin', roles: ['admin', 'comercial'], phase: 1, icon: 'linkedin', summary: 'Prospecção LinkedIn, cadências e fila de aprovação.' },
   { key: 'crm', group: 'Clientes e comercial', label: 'CRM e Leads', href: '/crm', roles: ['admin', 'comercial'], phase: 1, icon: 'kanban', summary: 'Funil, leads e follow-ups.' },
   { key: 'atendimento-ia', group: 'Clientes e comercial', label: 'Atendimento com IA', href: '/atendimento-ia', roles: ['admin', 'comercial'], phase: 3, icon: 'message-circle', summary: 'MUVENS AI — Atendimento Comercial via RD Conversas.',
     planned: ['Indicadores: leads atendidos pela IA, qualificados, transferidos, propostas originadas, conversões, faturamento atribuído', 'Regras de transferência para humano', 'Respeito à janela de 24h e templates do WhatsApp', 'Registro automático no CRM'] },

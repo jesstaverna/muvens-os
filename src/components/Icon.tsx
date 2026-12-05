@@ -1,10 +1,10 @@
 import {
-  BarChart3, Calendar, Radar, DoorOpen, FileBarChart, FileSignature, FileText, Kanban, LayoutDashboard, ListChecks, MessageCircle,
+  Linkedin, BarChart3, Calendar, Radar, DoorOpen, FileBarChart, FileSignature, FileText, Kanban, LayoutDashboard, ListChecks, MessageCircle,
   Palette, Settings, Sparkles, Target, Users, Wallet, Workflow, type LucideIcon,
 } from 'lucide-react';
 
 const MAP: Record<string, LucideIcon> = {
-  'layout-dashboard': LayoutDashboard, kanban: Kanban, 'message-circle': MessageCircle, 'file-text': FileText, 'file-signature': FileSignature,
+  linkedin: Linkedin, 'layout-dashboard': LayoutDashboard, kanban: Kanban, 'message-circle': MessageCircle, 'file-text': FileText, 'file-signature': FileSignature,
   users: Users, palette: Palette, 'list-checks': ListChecks, calendar: Calendar, 'bar-chart-3': BarChart3, wallet: Wallet, target: Target,
   'file-bar-chart': FileBarChart, sparkles: Sparkles, 'door-open': DoorOpen, radar: Radar, workflow: Workflow, settings: Settings,
 };
