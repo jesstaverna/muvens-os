@@ -21,14 +21,22 @@ export function parseQuoteRequest(b: Record<string,unknown>, origin: string):
   let site:string|null=null;
   const raw=clean(b.site);
   if(raw) { try {const u=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw);if(!/^https?:$/.test(u.protocol)||!u.hostname.includes('.')||u.username||u.password)throw new Error();site=u.origin+u.pathname;}catch{return {ok:false,error:'Informe um site válido.'};} }
+  const status=clean(b.situacao_site);
+  if(status && !["Já tenho site","Ainda não tenho site"].includes(status)) return {ok:false,error:"Confira a situação do site."};
+  if(status==="Já tenho site"&&!site) return {ok:false,error:"Informe o endereço do site atual."};
+  if(status==="Ainda não tenho site") site=null;
   const advertising=b.consent_advertising===true;
+  let url:URL|null=null;
+  try { const candidate=new URL(String(b.page_url??""),origin); if(candidate.origin===origin&&candidate.pathname.replace(/\/$/,"")==="/criacao-de-sites")url=candidate; }catch{/* invalid */}
   const a:Record<string,string>={};
-  for(const k of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term',...campaignKeys]) a[k]=clean(b[k]);
-  for(const k of ['gclid','gbraid','wbraid','fbclid']) a[k]=advertising?clean(b[k]):'';
+  for(const k of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term',...campaignKeys]) a[k]=clean(b[k])||clean(url?.searchParams.get(k));
+  for(const k of ['gclid','gbraid','wbraid','fbclid']) a[k]=advertising?(clean(b[k])||clean(url?.searchParams.get(k))):'';
   const fields:Record<string,string|boolean|null>={
-    nome,empresa,email:email||null,telefone:telefone||null,site,servico:QUOTE_SERVICE,
+    nome,empresa,email:email||null,telefone:telefone||null,site,servico:modalidade==="Landing page"?"Landing page":QUOTE_SERVICE,
+    situacao_site:site?"Já tenho site":status||"Não informado",
     modalidade,orcamento,oferta:'Orçamento de site',origem_formulario:QUOTE_FORM,capture_origin:'other',
     source:a.gclid||a.gbraid||a.wbraid?'Google Ads':sourceFromUtm(a.utm_source,a.utm_medium),
+    quote_referrer_url:(()=>{try{const u=new URL(clean(b.referrer_url,500));return /^https?:$/.test(u.protocol)?u.origin:'';}catch{return '';}})(),
     campaign_name:a.utm_campaign||null,ad_name:a.utm_content||null,
     utm_source:a.utm_source,utm_medium:a.utm_medium,utm_term:a.utm_term,
     pagina:origin+'/criacao-de-sites',quote_consent_advertising:advertising,

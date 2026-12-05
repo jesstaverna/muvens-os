@@ -3,7 +3,7 @@ import type { InboundLead } from './normalize';
 import { SITES_SERVICE } from './sites-request';
 
 export function formLeadNotification(lead: InboundLead, leadId: string, userId: string) {
-  const sites = lead.interest === SITES_SERVICE;
+  const sites = lead.interest === SITES_SERVICE || lead.extra.origem_formulario === 'LP Criação de Sites';
   const meta = lead.extra.capture_origin === 'meta_gmn';
   const gmn = (lead.extra.capture_origin === 'gmn' || meta) && lead.interest === 'Google Meu Negócio';
   if (!sites && !gmn && !/diagnóstico gratuito/i.test(lead.interest ?? '')) return null;

@@ -9,7 +9,7 @@ export function leadModalHref(id:string,filters:LeadModalFilters){
   const search=new URLSearchParams({from:filters.from});
   if(filters.q)search.set('q',filters.q.trim().slice(0,80));
   if(filters.owner)search.set('owner',filters.owner);
-  if(['sites','diagnostico','gmn','meta_gmn'].includes(filters.origin??''))search.set('origin',filters.origin!);
+  if(['quote','sites','diagnostico','gmn','meta_gmn'].includes(filters.origin??''))search.set('origin',filters.origin!);
   if(filters.channel)search.set('channel',filters.channel);
   return '/crm/'+encodeURIComponent(id)+'?'+search.toString();
 }
@@ -28,7 +28,7 @@ export function leadBoardHref(filters:LeadModalFilters):string{
  if(filters.from!=='kanban')qs.set('view',filters.from);
  if(filters.q)qs.set('q',filters.q.trim().slice(0,80));
  if(filters.owner)qs.set('owner',filters.owner);
- if(['sites','diagnostico','gmn','meta_gmn'].includes(filters.origin??''))qs.set('origin',filters.origin!);
+ if(['quote','sites','diagnostico','gmn','meta_gmn'].includes(filters.origin??''))qs.set('origin',filters.origin!);
  if(filters.channel)qs.set('channel',filters.channel);
  const search=qs.toString();
  return '/crm'+(search?'?'+search:'');

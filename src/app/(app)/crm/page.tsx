@@ -25,14 +25,15 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   const { from, to } = monthRange(y, m);
 
   const q = (sp.q ?? '').replace(/[%,()]/g, ' ').trim();
-  let query = supabase.from('leads').select('id, name, company, whatsapp, phone, email, source, service_interest, notes, form_origin, potential_value, stage_id, owner:profiles!leads_owner_id_fkey(full_name), owner_id, last_contact_at, created_at, next_action, next_action_at, pipeline_stages(name, kind)').order('created_at', { ascending: false }).limit(500);
+  let query = supabase.from('leads').select('id, name, company, whatsapp, phone, email, source, service_interest, notes, form_origin, form_name, potential_value, stage_id, owner:profiles!leads_owner_id_fkey(full_name), owner_id, last_contact_at, created_at, next_action, next_action_at, pipeline_stages(name, kind)').order('created_at', { ascending: false }).limit(500);
   if (q) query = query.or(`name.ilike.%${q}%,company.ilike.%${q}%,email.ilike.%${q}%`);
   if (sp.owner) query = query.eq('owner_id', sp.owner);
-  const origin = sp.origin === 'sites' || sp.origin === 'diagnostico' || sp.origin === 'gmn' || sp.origin === 'meta_gmn' ? sp.origin : '';
+  const origin = sp.origin === 'quote' || sp.origin === 'sites' || sp.origin === 'diagnostico' || sp.origin === 'gmn' || sp.origin === 'meta_gmn' ? sp.origin : '';
   const channels = ['Google Ads', 'Meta Ads', 'Google Orgânico', 'Social Orgânico', 'Tráfego Direto', 'Outros', 'Facebook Ads', 'Instagram Ads'];
   const channel = channels.includes(sp.channel ?? '') ? sp.channel! : '';
   if (channel) query = query.eq('source', channel);
-  if (origin) query = query.eq('form_origin', origin);
+  if (origin === 'quote') query = query.or('form_name.eq.LP Criação de Sites,notes.ilike.*origem formulario: LP Criação de Sites*');
+  else if (origin) query = query.eq('form_origin', origin);
 
   const [{ data: stages }, { data: leads }, { data: conv }, { data: owners }, { data: reminders }] = await Promise.all([
     supabase.from('pipeline_stages').select('id, name, kind').eq('active', true).order('position'),
@@ -48,7 +49,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
   const k: KLead[] = (leads ?? []).map((l) => {
     const d = relativeDays(l.last_contact_at ?? l.created_at, now) ?? 0;
     const owner = Array.isArray(l.owner) ? l.owner[0] : l.owner;
-    return { questionnaire:scores.get(l.id)??null,id: l.id, name: l.name, company: l.company, potential_value: Number(l.potential_value), owner: owner?.full_name ?? null, stage_id: l.stage_id, daysSinceContact: d, stale: d >= 3, channel: l.form_origin === 'gmn' || l.form_origin === 'meta_gmn' ? l.source : null, origin: formOrigin(l.service_interest, l.notes, l.form_origin) };
+    return { questionnaire:scores.get(l.id)??null,id: l.id, name: l.name, company: l.company, potential_value: Number(l.potential_value), owner: owner?.full_name ?? null, stage_id: l.stage_id, daysSinceContact: d, stale: d >= 3, channel: l.source, interest: l.service_interest, origin: formOrigin(l.service_interest, l.notes, l.form_origin, l.form_name) };
   });
   const c = (conv ?? {}) as Record<string, number>;
   const stale = k.filter((l) => l.stale && stages?.find((s) => s.id === l.stage_id)?.kind === 'open').length;
@@ -85,7 +86,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
       <FilterPanel ariaLabel="Filtrar leads" className="flex flex-wrap items-center gap-2"><input type="hidden" name="view" value={view} />
           <input name="q" defaultValue={q} maxLength={80} placeholder="Buscar nome, empresa, e-mail" className="input min-w-0 flex-[2_1_190px] !py-1.5" aria-label="Buscar leads" />
           <select name="owner" defaultValue={sp.owner ?? ''} className="input min-w-0 flex-[1_1_145px] !py-1.5" aria-label="Responsável"><option value="">Todos</option>{owners?.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</select>
-          <select name="origin" defaultValue={origin} className="input min-w-0 flex-[1_1_160px] !py-1.5" aria-label="Origem do formulário"><option value="">Todas as origens</option><option value="sites">LP SITE CONTABILIDADE</option><option value="diagnostico">DIAGNÓSTICO SITE</option><option value="gmn">LP GOOGLE MEU NEGÓCIO</option><option value="meta_gmn">META ADS – GOOGLE MEU NEGÓCIO</option></select>
+          <select name="origin" defaultValue={origin} className="input min-w-0 flex-[1_1_160px] !py-1.5" aria-label="Origem do formulário"><option value="">Todas as origens</option><option value="quote">LP CRIAÇÃO DE SITES</option><option value="sites">LP SITE CONTABILIDADE</option><option value="diagnostico">DIAGNÓSTICO SITE</option><option value="gmn">LP GOOGLE MEU NEGÓCIO</option><option value="meta_gmn">META ADS – GOOGLE MEU NEGÓCIO</option></select>
           <select name="channel" defaultValue={channel} className="input min-w-0 flex-[1_1_145px] !py-1.5" aria-label="Canal de aquisição"><option value="">Todos os canais</option>{channels.map(c => <option key={c} value={c}>{c}</option>)}</select>
           <button className="btn btn-primary btn-sm">Aplicar</button>
           {(q||sp.owner||origin||channel)&&<Link href={'/crm?view='+view} className="px-2 py-2 text-xs text-muted underline underline-offset-4 hover:text-fg">Limpar filtros</Link>}
@@ -101,7 +102,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
             <tbody>{(leads ?? []).map((l) => {
               const st = Array.isArray(l.pipeline_stages) ? l.pipeline_stages[0] : l.pipeline_stages; const ow = Array.isArray(l.owner) ? l.owner[0] : l.owner;
               return (<tr key={l.id} className="border-b border-line last:border-0 hover:bg-subtle/60">
-                <td className="td"><Link href={leadModalHref(l.id,modalFilters)} scroll={false} className="font-medium hover:underline">{l.name}</Link>{formOrigin(l.service_interest, l.notes, l.form_origin) && <div className="mt-1"><FormOriginTag origin={formOrigin(l.service_interest, l.notes, l.form_origin)} /></div>}<div className="text-xs text-muted">{l.company}</div></td>
+                <td className="td"><Link href={leadModalHref(l.id,modalFilters)} scroll={false} className="font-medium hover:underline">{l.name}</Link>{formOrigin(l.service_interest, l.notes, l.form_origin, l.form_name) && <div className="mt-1"><FormOriginTag origin={formOrigin(l.service_interest, l.notes, l.form_origin, l.form_name)} /></div>}<div className="text-xs text-muted">{l.company}</div>{l.service_interest&&<span className="badge">{l.service_interest}</span>}</td>
                 <td className="td"><StageTag name={st?.name ?? "Sem etapa"} kind={st?.kind} /></td><td className="td">{l.service_interest ?? '—'}</td><td className="td">{l.source ?? '—'}</td>
                 <td className="td">{money(l.potential_value)}</td><td className="td">{ow?.full_name ?? '—'}</td><td className="td whitespace-nowrap">{l.last_contact_at ? dateBR(l.last_contact_at) : 'Nunca'}</td></tr>);
             })}</tbody></table>

@@ -38,7 +38,7 @@ export function persistedAttribution(l: InboundLead) {
       gclid: advertising ? clean(l.extra.quote_gclid,200) : null,
       gbraid: advertising ? clean(l.extra.quote_gbraid,200) : null,
       wbraid: advertising ? clean(l.extra.quote_wbraid,200) : null,
-      consent_advertising: advertising, landing_page_url: clean(l.extra.pagina),
+      consent_advertising: advertising, landing_page_url: clean(l.extra.pagina), referrer_url: clean(l.extra.quote_referrer_url),
       acquired_at: at, conversion_at: at,
     };
   }

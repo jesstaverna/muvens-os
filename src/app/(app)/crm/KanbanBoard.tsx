@@ -7,7 +7,7 @@ import { GripVertical, ChevronLeft, ChevronRight, Hand } from 'lucide-react';
 import { moveLead } from './actions';
 import {leadModalHref,type LeadModalFilters} from '@/lib/leads/modal-navigation';
 
-export interface KLead { id: string; name: string; company: string | null; potential_value: number; owner: string | null; stage_id: string; daysSinceContact: number; stale: boolean; origin?: FormOrigin | null; channel?: string | null; questionnaire?:{points:number;label:string;priority:boolean}|null }
+export interface KLead { id: string; name: string; company: string | null; potential_value: number; owner: string | null; stage_id: string; daysSinceContact: number; stale: boolean; origin?: FormOrigin | null; interest?: string | null; channel?: string | null; questionnaire?:{points:number;label:string;priority:boolean}|null }
 export interface KStage { id: string; name: string; kind: 'open' | 'won' | 'lost' }
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -111,7 +111,7 @@ export function KanbanBoard({ stages, leads, modalFilters }: { stages: KStage[];
                       <GripVertical aria-hidden className="h-4 w-4 shrink-0 text-muted"/>
                       <Link draggable={false} onDragStart={e=>e.preventDefault()} onClick={e=>{if(suppressClick.current&&e.detail!==0)e.preventDefault();}} href={modalFilters?leadModalHref(l.id,modalFilters):'/crm/'+l.id} scroll={false}
                         title={l.name} className="min-w-0 flex-1 line-clamp-2 text-[13px] leading-snug font-semibold group-hover:text-lime hover:underline">{l.name}</Link>
-                    </div>{l.origin && <div className="mt-1"><FormOriginTag origin={l.origin} /></div>}
+                    </div>{l.origin && <div className="mt-1"><FormOriginTag origin={l.origin} /></div>}{l.interest&&<div className="mt-1"><span className="badge">{l.interest}</span></div>}
                     {l.questionnaire&&<div className={'mt-2 rounded-md px-2 py-1 text-[11px] font-medium '+(l.questionnaire.priority?'bg-lime/15 text-ok':'bg-subtle text-muted')}>Questionário · {l.questionnaire.points}/100 · {l.questionnaire.label}</div>}
                     
                     {l.company&&l.company.trim().toLowerCase()!==l.name.trim().toLowerCase()&&<div className="ml-6 mt-0.5 truncate text-xs text-muted" title={l.company}>{l.company}</div>}

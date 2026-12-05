@@ -233,3 +233,39 @@ export async function saveGmnDiagnostic(id:string,fd:FormData):Promise<InlineLea
  revalidatePath('/crm');revalidatePath('/crm/'+id);revalidatePath('/prospeccao');
  return {ok:true,message:'Diagnóstico salvo. Visualize e copie o link para enviar.'};
 }
+
+
+/** Generates a linked website report only on explicit staff request; no outreach is sent. */
+export async function generateSiteDiagnostic(id:string,fd:FormData):Promise<InlineLeadActionResult>{
+ const {supabase,profile}=await requireModule('crm');
+ if(!z.string().uuid().safeParse(id).success||!['admin','comercial'].includes(profile.role))return {ok:false,message:'Sem permissão para criar diagnóstico.'};
+ const mode=fd.get('siteMode');const raw=String(fd.get('website')??'').trim();
+ if(mode!=='existing'&&mode!=='missing')return {ok:false,message:'Confirme se a empresa possui site.'};
+ let website:string|null=null;
+ if(mode==='existing'){try{const u=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw);if(!/^https?:$/.test(u.protocol)||!u.hostname.includes('.')||u.username||u.password)throw new Error();website=u.origin+u.pathname;}catch{return {ok:false,message:'Informe o endereço válido do site atual.'};}}
+ const {data:lead,error:le}=await supabase.from('leads').select('id,name,company,segment,service_interest').eq('id',id).maybeSingle();
+ if(le||!lead)return {ok:false,message:'Lead não encontrado.'};
+ if(!/site|landing page/i.test(lead.service_interest??''))return {ok:false,message:'Este lead não solicitou um serviço de sites.'};
+ const {data:existing,error:pe}=await supabase.from('prospects').select('id,status,analysis').eq('lead_id',id).eq('recommended_service','site_institucional').order('created_at',{ascending:false}).limit(1).maybeSingle();
+ if(pe)return {ok:false,message:'Não foi possível consultar os diagnósticos.'};
+ if(existing&&['descartado','convertido'].includes(existing.status))return {ok:false,message:'Diagnóstico encerrado.'};
+ let analysis:Record<string,unknown>;let score:number|null=null;
+ if(website){
+  try{
+   const {analyzeSite}=await import('@/integrations/site-analyzer');
+   const {scoreProspect}=await import('@/lib/prospecting/analysis');
+   const site=await analyzeSite(website,{withPageSpeed:true});
+   const scored=scoreProspect({hasWebsite:true,site,rating:null,reviews:null,contact:{}});
+   score=scored.score;
+   analysis={site,observations:scored.observations,reasons:scored.reasons,need_score:scored.need,analyzed_with:'manual-inbound-site'};
+  }catch{return {ok:false,message:'Não foi possível analisar este endereço. Confira o site e tente novamente.'};}
+ }else{
+  analysis={site:null,observations:['Ausência de site confirmada pela equipe.'],analyzed_with:'manual-inbound-no-site'};
+ }
+ const patch={website,analysis,score,analyzed_at:new Date().toISOString(),recommended_service:'site_institucional',analysis_error:null};
+ const result=existing?await supabase.from('prospects').update(patch).eq('id',existing.id).eq('lead_id',id).select('id').single():await supabase.from('prospects').insert({...patch,name:lead.company||lead.name,category:lead.segment,lead_id:id,source:'inbound',status:'analisado',created_by:profile.id}).select('id').single();
+ if(result.error||!result.data)return {ok:false,message:'Não foi possível salvar o diagnóstico.'};
+ await supabase.from('lead_interactions').insert({lead_id:id,kind:'sistema',content:website?'Diagnóstico técnico de site gerado para revisão.':'Página de oportunidade de criação de site gerada para revisão.'});
+ revalidatePath('/crm');revalidatePath('/crm/'+id);revalidatePath('/prospeccao');
+ return {ok:true,message:'Diagnóstico gerado. Revise e copie o link para enviar.'};
+}
