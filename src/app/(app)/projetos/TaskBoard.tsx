@@ -7,8 +7,8 @@ import { taskCode } from '@/lib/projects/task-label';
 import { moveTask } from './actions';
 import { AREAS } from '@/lib/projects/board';
 
-export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number; checklistTotal:number; checklistDone:number; tags?:{id:string;name:string;color:string}[] }
-const COLS = [['solicitada', 'Solicitadas'], ['aguardando_cliente', 'Aguardando cliente'], ['a_fazer', 'A fazer'], ['em_andamento', 'Em andamento'], ['produzido', 'Produzido'], ['enviado', 'Enviado ao cliente'], ['ajustes', 'Ajustes'], ['aprovado', 'Aprovado'], ['entregue', 'Entregue']] as const;
+export interface KTask { id: string; title: string; task_number: number | null; status: string; priority: string; due_on: string | null; assignee: string | null; assignees: string[]; contacts: { name: string; role: string | null }[]; client: string | null; project: string | null; out_of_scope: boolean; late: boolean; starts_on: string | null; review_due_on: string | null; changes_due_on: string | null; area: string | null; origin: string; project_id: string; client_wait_days: number; checklistTotal:number; checklistDone:number; tags?:{id:string;name:string;color:string}[]; productionLinks?:{doc?:string;af?:string} }
+const COLS = [['solicitada', 'Solicitação do cliente'], ['aguardando_cliente', 'Aguardando cliente'], ['a_fazer', 'A fazer'], ['em_andamento', 'Em andamento'], ['produzido', 'Revisão interna'], ['enviado', 'Aprovação do cliente'], ['ajustes', 'Ajustes'], ['aprovado', 'Aprovado'], ['entregue', 'Entregue']] as const;
 const PRI: Record<string, string> = { urgente: 'bg-danger', alta: 'bg-amber-500', media: 'bg-blue-500', baixa: 'bg-muted' };
 
 export function TaskBoard({ tasks }: { tasks: KTask[] }) {
@@ -28,7 +28,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
   const shownTasks=tagFilter?tasks.filter(task=>(task.tags??[]).some(tag=>tag.id===tagFilter)):tasks;
   // Oculta etapas vazias sem retirar do fluxo: o seletor de cada card oferece todas.
   const visibleColumns = COLS.filter(([key])=>
-    showEmpty || shownTasks.some(task=>task.status===key) || key==='a_fazer' || key==='em_andamento'
+    showEmpty || shownTasks.some(task=>task.status===key) || key==='solicitada' || key==='a_fazer' || key==='em_andamento'
   );
   function syncScroll(){
     const el=scrollArea.current;
@@ -127,6 +127,10 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
                       {t.tags.length>3&&<span className="rounded-md bg-subtle px-1.5 py-1 text-[10px] text-muted">+{t.tags.length-3}</span>}
                     </div>}
                     {(t.area || t.origin === 'cliente') && <div className="mt-2 flex flex-wrap gap-1">{t.area && <span className="badge">{AREAS[t.area]}</span>}{t.origin === 'cliente' && <span className="badge bg-lime/40">Pedido do cliente</span>}</div>}
+                    {(t.productionLinks?.doc||t.productionLinks?.af)&&<div className="relative z-10 mt-2 flex gap-2" aria-label="Links de produção">
+                      {t.productionLinks.doc&&<a href={t.productionLinks.doc} onClick={e=>e.stopPropagation()} target="_blank" rel="noopener noreferrer" draggable={false} className="rounded-md border border-line px-2 py-1 text-xs font-semibold hover:border-lime">DOC ↗</a>}
+                      {t.productionLinks.af&&<a href={t.productionLinks.af} onClick={e=>e.stopPropagation()} target="_blank" rel="noopener noreferrer" draggable={false} className="rounded-md border border-line px-2 py-1 text-xs font-semibold hover:border-lime">AF ↗</a>}
+                    </div>}
                     {t.contacts.length > 0 && <div className="mt-2 text-xs text-muted" title="Contatos do cliente">Cliente: {t.contacts.map((c) => c.name.split(' ')[0]).join(', ')}</div>}
                     {t.out_of_scope && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Fora do escopo contratado</div>}
                     <label className="sr-only" htmlFor={`mv-${t.id}`}>Mover {t.title}</label>

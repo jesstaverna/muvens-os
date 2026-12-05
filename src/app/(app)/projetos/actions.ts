@@ -394,6 +394,7 @@ async function persistTaskLink(taskId:string,fd:FormData):Promise<InlineTaskResu
     url,client_visible:fd.get('client_visible')==='on',added_by:profile.id
   });
   if(error)return failure('Não foi possível adicionar o link.');
+  revalidatePath('/projetos');
   revalidatePath('/projetos/tarefas/'+taskId);
   return success('Link adicionado.');
 }
@@ -409,6 +410,7 @@ async function persistRemoveTaskLink(taskId:string,linkId:string):Promise<Inline
   const {supabase}=await requireModule('projetos');
   const {error}=await supabase.from('task_links').delete().eq('id',linkId).eq('task_id',taskId);
   if(error)return failure('Não foi possível remover o link.');
+  revalidatePath('/projetos');
   revalidatePath('/projetos/tarefas/'+taskId);
   return success('Link removido.');
 }

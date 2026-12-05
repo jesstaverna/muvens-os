@@ -1,0 +1,4 @@
+import {it,expect} from 'vitest';
+import {productionTags,productionLinks} from './production-links';
+it('identifica somente a marca interna sem alterar tags existentes',()=>{expect(productionTags('7f12f038-a259-4287-b549-5e5e8c7f6ee9',[])[0].name).toBe('Demanda interna');expect(productionTags('other',[])).toEqual([]);});
+it('usa o DOC e AF mais recentes, sem reclassificar links legados ou do cliente',()=>{const row={kind:'referencia',label:'DOC',url:'https://example.com/old',from_client:false,created_at:'2026-12-01'};expect(productionLinks([row,{...row,url:'https://example.com/new',created_at:'2026-12-02'},{...row,kind:'entrega',label:'AF',url:'https://example.com/artes'},{...row,from_client:true,url:'https://example.com/client',created_at:'2026-12-03'}])).toEqual({doc:'https://example.com/new',af:'https://example.com/artes'});});
