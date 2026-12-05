@@ -58,13 +58,13 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
   if (sp.direct === '1') pq = pq.neq('source','inbound');
   if (sp.status && sp.status in PROSPECT_STATUS) pq = pq.eq('status', sp.status);
   if (grp === 'manual') pq = pq.is('campaign_id', null); else if (groups.get(grp)) pq = pq.in('campaign_id', groups.get(grp)!.ids);
-  const minScore=sp.min===undefined&&!sp.status?61:Math.max(0,Math.min(100,Number(sp.min)||0));
+  const minScore=Math.max(61,Math.min(100,Number(sp.min)||61));
   if (minScore>0) pq=pq.gte('score',minScore);
   const qText = (sp.q ?? '').trim().replace(/[%,()]/g, ' ').slice(0, 60);
   if (qText) pq = pq.or(`name.ilike.%${qText}%,category.ilike.%${qText}%`);
-  const [{ data: prospects }, { data: counts, error: countsError }, { data: queue }, { data: priceRows }, { data: supp }] = await Promise.all([
-    listMode ? pq : Promise.resolve({ data: [] as never[] }),
-    supabase.from('prospects').select('status, campaign_id, score, source').limit(1000),
+  const [{ data: prospects, error: prospectsError }, { data: counts, error: countsError }, { data: queue }, { data: priceRows }, { data: supp }] = await Promise.all([
+    listMode ? pq : Promise.resolve({ data: [] as never[],error:null }),
+    tab==='radar'||(tab==='prospectos'&&!listMode)?supabase.from('prospects').select('status, campaign_id, score, source').limit(1000):Promise.resolve({data:[] as never[],error:null}),
     tab === 'fila' ? supabase.from('outreach_messages').select('id, prospect_id, channel, step, subject, status, created_at, sent_at, error, prospects(name, email)').eq('channel', 'email').order('created_at', { ascending: false }).limit(200) : Promise.resolve({ data: [] as never[] }),
     tab === 'config' ? supabase.from('service_prices').select('service, price_from, unit') : Promise.resolve({ data: [] as never[] }),
     tab === 'bloqueios' ? supabase.from('suppression_list').select('*').order('created_at', { ascending: false }).limit(300) : Promise.resolve({ data: [] as never[] }),
@@ -113,30 +113,22 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="Prospecção" subtitle="Encontre oportunidades reais, revise diagnósticos e prepare contatos consultivos." actions={<a href={nav('novo')} className="btn btn-sm btn-primary"><Plus className="h-4 w-4"/> Nova empresa</a>} />
-      <section className="mb-5 space-y-3" aria-label="Funcionalidades de prospecção">
-        <div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-sm">Central de prospecção</h2><p className="text-xs text-muted">Escolha uma área para trabalhar</p></div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            {label:'Radar geral',description:'Oportunidades e diagnósticos de todos os segmentos',href:nav('radar'),icon:Radar,active:tab==='radar'},
-            {label:'Radar Industrial',description:'Fabricantes B2B · qualificação e ranking Top 5',href:'/prospeccao/industrial',icon:Factory,active:false},
-            {label:'Piloto Automático',description:'Rotinas de pesquisa e acompanhamento',href:'/prospeccao/piloto',icon:Bot,active:false},
-            {label:'Inteligência de Mercado',description:'Nichos, demanda e regiões promissoras',href:'/inteligencia-mercado',icon:ChartNoAxesCombined,active:false},
-          ].map(({label,description,href,icon:Icon,active})=><a key={href} href={href} aria-current={active?'page':undefined} className={'group flex min-w-0 gap-3 rounded-xl border p-4 transition hover:border-lime/60 '+(active?'border-lime/60 bg-lime/5':'border-line bg-card')}><span className={'grid h-10 w-10 shrink-0 place-items-center rounded-lg '+(active?'bg-lime text-black':'bg-subtle text-fg')}><Icon className="h-5 w-5" strokeWidth={1.7}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{label}</span><span className="mt-1 block text-xs leading-relaxed text-muted">{description}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-muted group-hover:text-fg"/></a>)}
-        </div>
-        <div className="flex flex-wrap gap-2 rounded-xl border border-line bg-card p-3" aria-label="Operação comercial">
-          {[
-            {label:'Prospectos',href:nav('prospectos'),icon:Users,active:tab==='prospectos'},
-            {label:'Kanban',href:nav('kanban'),icon:LayoutGrid,active:tab==='kanban'},
-            {label:'Resultados',href:nav('resultados'),icon:TrendingUp,active:tab==='resultados'},
-            {label:'Prioridades',href:'/alertas',icon:Target,active:false},
-            {label:'Campanhas e buscas',href:nav('campanhas'),icon:Search,active:tab==='campanhas'},
-            {label:'Funil',href:nav('funil'),icon:Filter,active:tab==='funil'},
-            {label:'Fila de e-mails',href:nav('fila'),icon:Mail,active:tab==='fila'},
-            {label:'Configurações',href:nav('config'),icon:Settings,active:tab==='config'},
-          ].map(({label,href,icon:Icon,active})=><a key={href} href={href} aria-current={active?'page':undefined} className={'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition '+(active?'bg-lime text-black':'text-muted hover:bg-subtle hover:text-fg')}><Icon className="h-4 w-4"/>{label}</a>)}
-          <details className="relative"><summary className="cursor-pointer list-none rounded-lg px-3 py-2 text-xs font-medium text-muted hover:bg-subtle">Mais opções</summary><div className="absolute right-0 top-full z-20 mt-1 min-w-48 rounded-xl border border-line bg-card p-2 shadow-xl"><a href={nav('resumo')} className="block rounded-lg px-3 py-2 text-xs hover:bg-subtle">Resumo por período</a><a href={nav('bloqueios')} className="block rounded-lg px-3 py-2 text-xs hover:bg-subtle">Lista de bloqueio</a></div></details>
-        </div>
-      </section>
+      <nav aria-label="Funcionalidades de prospecção" className="mb-4 flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface p-2">
+        {[
+          {label:'Radar',href:nav('radar'),icon:Radar,active:tab==='radar'},
+          {label:'Empresas',href:'/prospeccao?tab=prospectos&grp=todos&direct=1',icon:Users,active:tab==='prospectos'},
+          {label:'Kanban',href:nav('kanban'),icon:LayoutGrid,active:tab==='kanban'},
+          {label:'Resultados',href:nav('resultados'),icon:TrendingUp,active:tab==='resultados'},
+        ].map(({label,href,icon:Icon,active})=><Link key={href} href={href} aria-current={active?'page':undefined} className={'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold '+(active?'bg-lime text-black':'text-muted hover:bg-subtle hover:text-fg')}><Icon className="h-4 w-4"/>{label}</Link>)}
+        <details className="relative ml-auto"><summary className="cursor-pointer list-none rounded-lg px-3 py-2 text-xs font-medium text-muted hover:bg-subtle">Mais opções ▾</summary>
+          <div className="absolute right-0 top-full z-20 mt-1 min-w-52 rounded-xl border border-line bg-card p-2 shadow-lg">
+            {[
+              ['Radar Industrial','/prospeccao/industrial'],['Piloto Automático','/prospeccao/piloto'],['Inteligência de Mercado','/inteligencia-mercado'],
+              ['Campanhas e buscas',nav('campanhas')],['Prioridades','/alertas'],['Fila de contatos',nav('fila')],['Funil',nav('funil')],['Resumo por período',nav('resumo')],['Lista de bloqueio',nav('bloqueios')],['Configurações',nav('config')]
+            ].map(([label,href])=><Link key={href} href={href} className="block rounded-lg px-3 py-2 text-xs hover:bg-subtle">{label}</Link>)}
+          </div>
+        </details>
+      </nav>
       {tab==='radar'&&<MarketRecommendations supabase={supabase}/>}
 
       {['radar','prospectos','campanhas'].includes(tab)&&<details className="card mb-4 !p-4" open={tab==='campanhas'||!!sp.niche||!!sp.city}><summary className="cursor-pointer font-medium text-sm">Buscar novas empresas</summary><form action={quickSearch} className="mt-4" role="search" aria-label="Buscar prospectos">
@@ -148,7 +140,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
         <p className="mt-2 text-xs text-muted">Busca empresas no Google Maps, analisa o site de cada uma e mostra os resultados abaixo, agrupados por nicho e cidade. {!placesOk && <><Pending>Google Maps pendente</Pending> — configure a chave na Vercel; até lá, use <Link href={nav('novo')} className="underline">Cadastrar manualmente</Link>.</>}</p>
       </form></details>}
 
-      {tab==='radar'&&<section className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {tab==='radar'&&<section className="mb-4 grid grid-cols-2 gap-2 xl:grid-cols-4 [&_.card]:!p-3">
         <Stat label="Empresas prospectadas" value={metric(directCounts.length)} hint={countsPartial?'Contagem indisponível':`${by('analisado')+by('aprovado')} analisadas/aprovadas · ${by('novo')} a analisar`} href="/prospeccao?tab=prospectos&grp=todos&direct=1" />
         <Stat label="Contatados" value={metric(by('contatado'))} />
         <Stat label="Responderam" value={metric(by('respondeu'))} tone="lime" />
@@ -193,22 +185,22 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
 
       {tab === 'prospectos' && listMode && (
         <>
-          <div className="mb-5 flex flex-wrap items-center gap-3"><LinkButton href="/prospeccao?tab=prospectos" className="btn btn-sm">← Todos os grupos</LinkButton><h2 className="text-lg font-semibold">{current!.title}</h2></div>
-          <AutoAnalyze grp={grp} pending={pendingCount} />
-          <ReanalyzeStale grp={grp} stale={staleCount} />
+          <div className="mb-3 flex flex-wrap items-center gap-2"><h2 className="text-base font-semibold">{current!.title}</h2><LinkButton href="/prospeccao?tab=prospectos" className="btn btn-sm">Grupos por nicho e cidade</LinkButton>{grp!=='todos'&&<LinkButton href="/prospeccao?tab=prospectos&grp=todos&direct=1" className="btn btn-sm">Todas as empresas</LinkButton>}<span className="text-xs font-medium text-ok">Score técnico acima de 60</span></div>
+          <details className="mb-3 rounded-xl border border-line p-3" open={pendingCount>0}><summary className="cursor-pointer text-xs font-medium">Análises pendentes e atualização</summary><div className="mt-2 space-y-2"><AutoAnalyze grp={grp} pending={pendingCount}/><ReanalyzeStale grp={grp} stale={staleCount}/></div></details>
           <form method="get" className="card mb-5 space-y-3 !p-4"><input type="hidden" name="tab" value="prospectos" /><input type="hidden" name="grp" value={grp} />{sp.direct==='1'&&<input type="hidden" name="direct" value="1"/>}
             <div className="flex flex-wrap items-end gap-2">
-              <label className="min-w-[14rem] flex-1"><span className="label">Buscar</span><input name="q" defaultValue={sp.q ?? ''} placeholder="Nome ou segmento da empresa" className="input" /></label>
+              <label className="min-w-0 flex-1"><span className="label">Buscar</span><input name="q" defaultValue={sp.q ?? ''} placeholder="Nome ou segmento da empresa" className="input" /></label>
               <label><span className="label">Status</span><select name="status" defaultValue={sp.status ?? ''} className="input w-44"><option value="">Todos</option>{Object.entries(PROSPECT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
-              <label><span className="label">Score técnico mín.</span><input name="min" type="number" min={0} max={100} defaultValue={minScore} placeholder="0" className="input w-28" /></label>
+              <details className="w-full" open={!!(sp.foco||sp.ord||sp.min||activeF.length)}><summary className="cursor-pointer py-2 text-xs font-semibold">Filtros avançados</summary><div className="flex flex-wrap gap-2">
+              <label><span className="label">Score técnico mín.</span><input name="min" type="number" min={61} max={100} defaultValue={Math.max(61,minScore)} className="input w-28" /></label>
               <label><span className="label">Foco de oportunidade</span><select name="foco" defaultValue={sp.foco ?? ''} className="input w-56"><option value="">Todas</option>{(Object.keys(FOCUS_LABEL) as (keyof typeof FOCUS_LABEL)[]).map((k) => <option key={k} value={k}>{FOCUS_LABEL[k]}</option>)}</select></label>
               <label><span className="label">Ordenar por</span><select name="ord" defaultValue={sp.ord ?? ''} className="input w-48"><option value="">Maior pontuação</option><option value="contato">Mais fácil de contatar</option><option value="nome">Nome (A–Z)</option></select></label>
             </div>
-            <fieldset><legend className="label">Contato disponível (marque os que você exige)</legend>
-              <div className="flex flex-wrap gap-2">{CONTACT_FILTERS.map((f) => <label key={f.key} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs has-[:checked]:border-transparent has-[:checked]:bg-lime has-[:checked]:font-medium has-[:checked]:text-black"><input type="checkbox" name="f" value={f.key} defaultChecked={activeF.includes(f.key)} className="sr-only" />{f.label}</label>)}</div></fieldset>
+            <fieldset className="mt-2"><legend className="label">Contato disponível</legend>
+              <div className="flex flex-wrap gap-2">{CONTACT_FILTERS.map((f) => <label key={f.key} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs has-[:checked]:border-transparent has-[:checked]:bg-lime has-[:checked]:font-medium has-[:checked]:text-black"><input type="checkbox" name="f" value={f.key} defaultChecked={activeF.includes(f.key)} className="sr-only" />{f.label}</label>)}</div></fieldset></details></div>
             <div className="flex flex-wrap items-center gap-3"><button className="btn btn-dark">Filtrar</button><LinkButton href={`/prospeccao?tab=prospectos&grp=${grp}&f=email&f=wa&ord=contato${sp.direct==='1'?'&direct=1':''}`} className="btn btn-sm">Prontos: e-mail + WhatsApp</LinkButton><LinkButton href={`/prospeccao?tab=prospectos&grp=${grp}${sp.direct==='1'?'&direct=1':''}`} className="btn btn-sm">Limpar filtros</LinkButton>
               <span className="text-sm text-muted">{activeF.length || sp.q || sp.status || sp.min || sp.foco ? `${shown.length} de ${totalFetched} prospecto(s) no grupo` : `${totalFetched} prospecto(s)`}{totalFetched >= 300 ? ' (mostrando os 300 primeiros)' : ''}</span></div></form>
-          {!shown.length ? <Empty title="Nenhum prospecto com esses filtros" text="Ajuste os filtros ou rode a busca da campanha novamente." /> : (
+          {prospectsError?<Empty title="Empresas indisponíveis" text="Não foi possível consultar os prospectos. Atualize a página."/>:!shown.length ? <Empty title="Nenhum prospecto com esses filtros" text="Ajuste os filtros ou rode a busca da campanha novamente." /> : (
             <div className="card overflow-x-auto !p-0"><table className="w-full"><thead><tr className="border-b border-line"><th className="th">Empresa</th><th className="th">Oportunidade</th><th className="th">Serviço sugerido</th><th className="th">Contato</th><th className="th">Status</th></tr></thead>
               <tbody>{shown.map((p: any) => (<tr key={p.id} className="border-b border-line last:border-0 hover:bg-subtle/60">
                 <td className="td"><Link href={prospectModalHref(p.id,'prospectos')} scroll={false} className="font-medium hover:underline">{p.name}</Link><div className="text-xs text-muted">{p.category ?? '—'}</div></td>

@@ -7,7 +7,7 @@ import { GripVertical, ChevronLeft, ChevronRight, Hand } from 'lucide-react';
 import { moveLead } from './actions';
 import {leadModalHref,type LeadModalFilters} from '@/lib/leads/modal-navigation';
 
-export interface KLead { id: string; name: string; company: string | null; potential_value: number; owner: string | null; stage_id: string; daysSinceContact: number; stale: boolean; origin?: FormOrigin | null; channel?: string | null; questionnaire?:{points:number;label:string;priority:boolean}|null }
+export interface KLead { id: string; name: string; company: string | null; potential_value: number; owner: string | null; stage_id: string; daysSinceContact: number; stale: boolean; origin?: FormOrigin | null; channel?: string | null; service?:string|null; nextAction?:string|null; nextActionAt?:string|null; questionnaire?:{points:number;label:string;priority:boolean}|null }
 export interface KStage { id: string; name: string; kind: 'open' | 'won' | 'lost' }
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -111,11 +111,12 @@ export function KanbanBoard({ stages, leads, modalFilters }: { stages: KStage[];
                       <GripVertical aria-hidden className="h-4 w-4 shrink-0 text-muted"/>
                       <Link draggable={false} onDragStart={e=>e.preventDefault()} onClick={e=>{if(suppressClick.current&&e.detail!==0)e.preventDefault();}} href={modalFilters?leadModalHref(l.id,modalFilters):'/crm/'+l.id} scroll={false}
                         title={l.name} className="min-w-0 flex-1 line-clamp-2 text-[13px] leading-snug font-semibold group-hover:text-lime hover:underline">{l.name}</Link>
-                    </div>{l.origin && <div className="mt-1"><FormOriginTag origin={l.origin} /></div>}
+                    </div>{(l.service||l.origin||l.channel)&&<div className="mt-1.5 space-y-1">{l.service&&<p className="truncate text-xs font-medium" title={l.service}>{l.service}</p>}{l.origin&&<FormOriginTag origin={l.origin}/>} {l.channel&&<p className="text-[10px] text-muted">{l.channel}</p>}</div>}
                     {l.questionnaire&&<div className={'mt-2 rounded-md px-2 py-1 text-[11px] font-medium '+(l.questionnaire.priority?'bg-lime/15 text-ok':'bg-subtle text-muted')}>Questionário · {l.questionnaire.points}/100 · {l.questionnaire.label}</div>}
                     
                     {l.company&&l.company.trim().toLowerCase()!==l.name.trim().toLowerCase()&&<div className="ml-6 mt-0.5 truncate text-xs text-muted" title={l.company}>{l.company}</div>}
                     
+                    {s.kind==='open'&&<div className="mt-2 rounded-md border border-line px-2 py-1.5 text-[11px]"><span className="block text-[10px] text-muted">Próxima ação</span><span className="line-clamp-2">{l.nextAction||'Definir próximo passo'}</span>{l.nextActionAt&&<span className="block text-[10px] text-muted">{new Date(l.nextActionAt).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})}</span>}</div>}
                     {l.stale && s.kind === 'open' && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Sem contato há {l.daysSinceContact} dias</div>}
                     <div className="mt-2 flex items-center justify-between gap-2 text-[11px]"><div className="min-w-0 truncate text-muted" title={l.owner??'Sem responsável'}>{Number(l.potential_value)>0&&<b className="mr-2 text-fg">{brl(Number(l.potential_value))}</b>}{l.owner??'Sem resp.'}</div><details className="relative text-xs" onClick={e=>e.stopPropagation()} onDragStart={e=>e.preventDefault()}><summary className="cursor-pointer text-muted">Mover</summary><div className="mt-2 grid gap-1">{stages.filter(x => x.id !== s.id).map(x => <button key={x.id} type="button" disabled={pending} onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); move(l.id, x); }} className="rounded-md border border-line px-2 py-1 text-left hover:bg-subtle">{x.name}</button>)}</div></details></div>
                   </article>
