@@ -1,5 +1,7 @@
 export type LeadView='kanban'|'lista'|'calendario';
-export type LeadModalFilters={from:LeadView;q?:string;owner?:string;origin?:string;channel?:string};
+export const PAID_LEAD_SOURCES=['Google Ads','Meta Ads','Facebook Ads','Instagram Ads'] as const;
+export type LeadScope='paid'|'all';
+export type LeadModalFilters={from:LeadView;q?:string;owner?:string;origin?:string;channel?:string;scope?:LeadScope};
 
 export function leadView(value:string|undefined):LeadView{
   return value==='lista'||value==='calendario'?value:'kanban';
@@ -11,6 +13,7 @@ export function leadModalHref(id:string,filters:LeadModalFilters){
   if(filters.owner)search.set('owner',filters.owner);
   if(['quote','sites','diagnostico','gmn','meta_gmn'].includes(filters.origin??''))search.set('origin',filters.origin!);
   if(filters.channel)search.set('channel',filters.channel);
+  if(filters.scope==='all')search.set('scope','all');
   return '/crm/'+encodeURIComponent(id)+'?'+search.toString();
 }
 
@@ -30,6 +33,7 @@ export function leadBoardHref(filters:LeadModalFilters):string{
  if(filters.owner)qs.set('owner',filters.owner);
  if(['quote','sites','diagnostico','gmn','meta_gmn'].includes(filters.origin??''))qs.set('origin',filters.origin!);
  if(filters.channel)qs.set('channel',filters.channel);
+ if(filters.scope==='all')qs.set('scope','all');
  const search=qs.toString();
  return '/crm'+(search?'?'+search:'');
 }
