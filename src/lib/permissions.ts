@@ -45,7 +45,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'calendario', group: 'Operação', label: 'Calendário', href: '/calendario', roles: STAFF, phase: 2, done: true, icon: 'calendar', summary: 'Prazos e entregas de produção.' },
 
   { key: 'marketing', group: 'Marketing', label: 'Central de Marketing', href: '/marketing', roles: ['admin'], phase: 3, done: true, icon: 'calendar', summary: 'Conexões do Instagram; publicação e automações em desenvolvimento.' },
-  { key: 'trafego', group: 'Marketing', label: 'Tráfego Pago', href: '/trafego', roles: ['admin', 'trafego'], phase: 3, done: true, icon: 'bar-chart-3', summary: 'Desempenho das contas Meta Ads conectadas.',
+  { key: 'trafego', group: 'Marketing', label: 'Tráfego Pago', href: '/trafego', roles: ['admin', 'trafego'], phase: 3, done: true, icon: 'bar-chart-3', summary: 'Meta Ads e Google Ads em um único painel.',
     planned: ['Investimento, CTR, CPC, CPM, CPL, ROAS', 'Alertas de custo por lead e orçamento', 'Relatórios compartilháveis', 'Integrações pendentes: contas e tokens Meta/Google'] },
   { key: 'financeiro', group: 'Gestão', label: 'Financeiro', href: '/financeiro', roles: ['admin', 'financeiro'], phase: 1, icon: 'wallet', summary: 'Entradas, saídas, recorrências e previsão.' },
   { key: 'metas', group: 'Gestão', label: 'Metas e resultados', href: '/metas', roles: ['admin', 'comercial', 'financeiro'], phase: 1, icon: 'target', summary: 'Metas mensais/anuais e projeções.' },

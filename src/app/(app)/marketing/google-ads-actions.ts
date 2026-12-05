@@ -5,7 +5,7 @@ import { flash, getSession } from '@/lib/session';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { revokeAndDisconnect } from '@/lib/google-ads/oauth';
 
-const back = '/marketing?brand=muvens&tab=google-ads';
+const back = '/trafego?brand=muvens&platform=google';
 async function admin() {
   const s = await getSession();
   if (!s || !s.profile.active || s.profile.role !== 'admin') flash(back, 'err', 'Apenas administradores podem alterar a conexão do Google Ads.');
@@ -15,6 +15,7 @@ export async function disconnectGoogleAds() {
   await admin();
   await revokeAndDisconnect();
   revalidatePath('/marketing');
+  revalidatePath('/trafego');
   flash(back, 'ok', 'Google Ads desconectado. Os dados já sincronizados foram mantidos.');
 }
 const linkSchema = z.object({ account: z.string().uuid(), brand: z.enum(['muvens', 'guria', 'none']) });
@@ -29,5 +30,6 @@ export async function linkAccountBrand(fd: FormData) {
   const { error } = await db.from('google_ads_accounts').update({ brand_id: brandId, updated_at: new Date().toISOString() }).eq('id', p.data.account);
   if (error) flash(back, 'err', 'Não foi possível vincular a conta.');
   revalidatePath('/marketing');
+  revalidatePath('/trafego');
   flash(back, 'ok', 'Conta vinculada à marca.');
 }

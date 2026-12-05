@@ -27,7 +27,7 @@ export async function GoogleAdsDashboard({ supabase, brand, sp, role }: { supaba
   let brandId: string | null = brand === 'muvens' ? MUVENS : null;
   if (brand === 'guria') brandId = (await supabase.from('clients').select('id').ilike('name', '%guria%').limit(1).maybeSingle()).data?.id ?? '00000000-0000-0000-0000-000000000000';
   const [conn, report] = await Promise.all([isAdmin || canSync ? connectionStatus().catch(() => null) : Promise.resolve(null), getGoogleAdsReport(supabase, { brandId, accountId: sp.gaccount || null, campaignStatus: status, from: range.from, to: range.to, prevFrom: range.prevFrom, prevTo: range.prevTo })]);
-  const base = '/marketing?brand=' + brand + '&tab=google-ads';
+  const base = '/trafego?brand=' + brand + '&platform=google';
   const qs = (o: Record<string, string | undefined>) => { const m: Record<string, string | undefined> = { gperiod: period === '30' ? undefined : period, gsince: sp.gsince, guntil: sp.guntil, gaccount: sp.gaccount, gstatus: status === 'all' ? undefined : status, gview: sp.gview, ...o }; return base + Object.entries(m).filter(([, v]) => v).map(([k, v]) => '&' + k + '=' + encodeURIComponent(v!)).join(''); };
   const t = report.total, p = report.previousTotal, cur = report.currency;
   const view = sp.gview === 'recomendacoes' ? 'recomendacoes' : sp.gview === 'funil' ? 'funil' : 'campanhas';
@@ -66,8 +66,8 @@ export async function GoogleAdsDashboard({ supabase, brand, sp, role }: { supaba
     {(report.state === 'ready') && <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5" aria-label="Período">{PERIODS.map(([k, l]) => <Link key={k} href={qs({ gperiod: k === '30' ? undefined : k, gsince: k === 'custom' ? sp.gsince : undefined, guntil: k === 'custom' ? sp.guntil : undefined, campaign: undefined })} aria-current={period === k ? 'true' : undefined} className={'rounded-lg border px-3 py-1.5 text-xs font-medium ' + (period === k ? 'border-transparent bg-lime text-black' : 'border-line text-muted hover:text-fg')}>{l}</Link>)}</div>
-        <form method="get" action="/marketing" className="flex flex-wrap items-center gap-2 text-xs">
-          <input type="hidden" name="brand" value={brand} /><input type="hidden" name="tab" value="google-ads" />
+        <form method="get" action="/trafego" className="flex flex-wrap items-center gap-2 text-xs">
+          <input type="hidden" name="brand" value={brand} /><input type="hidden" name="platform" value="google" />
           {period === 'custom' ? <><input type="hidden" name="gperiod" value="custom" /><input className="input !w-auto !py-1.5" type="date" name="gsince" defaultValue={sp.gsince} aria-label="Início" /><input className="input !w-auto !py-1.5" type="date" name="guntil" defaultValue={sp.guntil} aria-label="Fim" /></> : sp.gperiod && <input type="hidden" name="gperiod" value={sp.gperiod} />}
           {report.accounts.length > 1 && <select className="input !w-auto !py-1.5" name="gaccount" defaultValue={sp.gaccount ?? ''} aria-label="Conta"><option value="">Todas as contas</option>{report.accounts.map(a => <option key={a.id} value={a.id}>{a.name ?? a.customer_id}</option>)}</select>}
           <select className="input !w-auto !py-1.5" name="gstatus" defaultValue={status} aria-label="Status da campanha"><option value="all">Todos os status</option><option value="ENABLED">Ativas</option><option value="PAUSED">Pausadas</option></select>

@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import {redirect} from 'next/navigation';
+import {legacyTrafficHref} from '@/lib/marketing/traffic-navigation';
 import { Activity, CalendarDays, CircleCheck, Eye, Grid3X3, LayoutDashboard, Megaphone, MessageCircle, Send, Settings, Target, Users, Workflow, type LucideIcon } from 'lucide-react';
 import { requireModule } from '@/lib/session';
 import { PageHeader, Tabs } from '@/components/ui';
@@ -11,9 +13,7 @@ import { PlannedFeed } from './PlannedFeed';
 import { SchedulingQueue } from './SchedulingQueue';
 import { AutomationWorkspace } from './AutomationWorkspace';
 import { InstagramInbox } from './InstagramInbox';
-import { MetaAdsDashboard } from './MetaAdsDashboard';
-import { MetaGmnPanel } from './MetaGmnPanel';
-import { GoogleAdsDashboard, type GoogleAdsParams } from './GoogleAdsDashboard';
+import type { GoogleAdsParams } from './GoogleAdsDashboard';
 import { InstagramAnalytics } from './InstagramAnalytics';
 import { analyticsDays } from '@/lib/instagram/analytics-period';
 
@@ -28,8 +28,6 @@ const sections = [
   { key: 'automation', label: 'Automações', ready: true, description: 'Fluxos, palavras-chave, condições e respostas.' },
   { key: 'inbox', label: 'Inbox', ready: true, description: 'Comentários e Direct após validação dos webhooks.' },
   { key: 'analytics', label: 'Analytics', ready: true, description: 'Totais do perfil, comparação de períodos e conteúdos em destaque.' },
-  { key: 'ads', label: 'Meta Ads', ready: true, description: 'Métricas das campanhas da Meta (somente leitura).' },
-  { key: 'google-ads', label: 'Google Ads', ready: true, description: 'Investimento, conversões e funil das campanhas do Google Ads (somente leitura).' },
   { key: 'integrations', label: 'Integrações', ready: true, description: 'Status das duas conexões com a Meta.' },
 ];
 
@@ -67,6 +65,8 @@ function AccountCard({ a }: { a: Awaited<ReturnType<typeof checkInstagramBrand>>
 export default async function Marketing({ searchParams }: { searchParams: Promise<GoogleAdsParams & { brand?: string; tab?: string; month?: string; view?: string; selected?: string; format?: string; status?: string; inboxKind?:string; inboxState?:string; inboxEvent?:string; days?:string }> }) {
   const { supabase, profile: currentUser } = await requireModule('marketing');
   const sp = await searchParams;
+  const trafficHref=legacyTrafficHref(sp);
+  if(trafficHref)redirect(trafficHref);
   const brand: InstagramBrand = sp.brand === 'guria' ? 'guria' : 'muvens';
   const section = sections.find(s => s.key === sp.tab) ?? sections[0];
   // O editorial legado permanece acessível por links antigos e pelo histórico; a produção nova da Muvens fica em Tarefas.
@@ -75,7 +75,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
   const selected = brand === 'guria' ? 'Guria do Design' : 'Muvens Agência';
   const showProfile = section.key === 'overview' || section.key === 'analytics';
   const profile = showProfile ? await checkInstagramBrand(brand) : null;
-  const days=(section.key==='analytics'||section.key==='ads')?analyticsDays(sp.days):28;
+  const days=section.key==='analytics'?analyticsDays(sp.days):28;
   const insights = profile?.status === 'connected' ? await getInstagramInsights(brand,days,0,profile) : null;
   const accounts = section.key === 'integrations' ? await checkInstagramAccounts() : [];
   const plannedView = sp.view === 'planned';
@@ -90,7 +90,7 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     {profile && (profile.profile ? <section className="mb-6"><div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4"><div><p className="font-semibold">{profile.brand}</p><p className="text-xs text-muted">@{profile.username}</p></div><span className="flex items-center gap-1.5 text-xs font-medium text-ok"><CircleCheck className="h-4 w-4"/> Conectado ao Instagram</span></div><InsightsCards insights={insights} profile={profile.profile}/></section> : <AccountCard a={profile} />)}
     {section.key === 'overview' && <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {navigationSections.filter(s => s.key !== 'overview').map(s => <Link key={s.key} href={href(s.key)} className="card block transition hover:border-fg">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold">{(() => { const I = sectionIcons[s.key]; return <I className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.7}/>; })()}{s.label}</h3><span className="text-xs text-muted">{s.ready ? 'Disponível parcialmente' : 'Em desenvolvimento'}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold">{(() => { const I = sectionIcons[s.key]; return <I className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.7}/>; })()}{s.label}</h3><span className="text-xs text-muted">{s.ready ? 'Abrir' : 'Em desenvolvimento'}</span></div>
         <p className="mt-2 text-sm text-muted">{s.description}</p>
       </Link>)}
     </div>}
@@ -105,9 +105,6 @@ export default async function Marketing({ searchParams }: { searchParams: Promis
     {section.key === 'schedule' && <SchedulingQueue brand={brand}/>}
     {section.key === 'automation' && <AutomationWorkspace key={brand} brand={brand}/>}
     {section.key === 'inbox' && <InstagramInbox key={brand} brand={brand} kind={sp.inboxKind} state={sp.inboxState} eventId={sp.inboxEvent}/>}
-    {section.key === 'google-ads' && <GoogleAdsDashboard supabase={supabase} brand={brand} sp={sp} role={currentUser.role}/>}
-    {section.key === 'ads' && <MetaAdsDashboard brand={brand} days={days}/>}
-    {section.key === 'ads' && brand === 'muvens' && <MetaGmnPanel supabase={supabase} days={days}/>}
     {!section.ready && <section className="card"><h3 className="font-semibold">Em desenvolvimento</h3><p className="mt-2 text-sm text-muted">{section.description} Esta área ainda não executa ações nem apresenta dados simulados.</p></section>}
   </>;
 }
