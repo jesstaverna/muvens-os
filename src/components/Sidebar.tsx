@@ -8,7 +8,7 @@ import {
   LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search,
   Settings, UsersRound, X, Megaphone,
 } from 'lucide-react';
-import {GROUP_ORDER} from '@/lib/permissions';
+import {GROUP_ORDER,SECONDARY_GROUP,NAV_ORDER,type ModuleKey} from '@/lib/permissions';
 import {Icon} from './Icon';
 
 export interface NavItem {
@@ -23,19 +23,18 @@ interface Props {
   onToggle:()=>void;
 }
 const GROUP_ICONS={
-  'Meu trabalho':BriefcaseBusiness,
-  'Clientes e comercial':UsersRound,
+  'Operação':BriefcaseBusiness,
+  'Comercial':UsersRound,
   'Marketing':Megaphone,
   'Gestão':BarChart3,
   'Mais ferramentas':LayoutGrid,
 };
 const MARKETING_PAGES=[
-  {key:'overview',label:'Visão geral'},
   {key:'calendar',label:'Conteúdos'},
   {key:'schedule',label:'Agendamento'},
   {key:'analytics',label:'Redes sociais'},
   {key:'inbox',label:'Mensagens'},
-  {key:'automation',label:'Automações de marketing'},
+  {key:'automation',label:'Automações'},
 ];
 
 function MarketingLinks({onNavigate}:{onNavigate:()=>void}){
@@ -65,13 +64,15 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
   const [expanded,setExpanded]=useState<string|null>(null);
   const [showMarketingLinks,setShowMarketingLinks]=useState(false);
   const [showPlanned,setShowPlanned]=useState(false);
+  const [showSecondary,setShowSecondary]=useState(false);
   const mobileTrigger=useRef<HTMLButtonElement|null>(null);
   const closeButton=useRef<HTMLButtonElement|null>(null);
   const home=items.find(item=>item.key==='dashboard');
   const settings=items.find(item=>item.key==='configuracoes'&&item.phase===1);
   const planned=items.filter(item=>item.phase>1);
   const primary=items.filter(item=>item.phase===1&&item.key!=='dashboard'&&item.key!=='configuracoes');
-  const groups=GROUP_ORDER.map(g=>({name:g,items:primary.filter(item=>item.group===g)}))
+  const secondary=primary.filter(item=>item.group===SECONDARY_GROUP);
+  const groups=GROUP_ORDER.map(g=>({name:g,items:primary.filter(item=>item.group===g).sort((a,b)=>NAV_ORDER.indexOf(a.key as ModuleKey)-NAV_ORDER.indexOf(b.key as ModuleKey))}))
     .filter(group=>group.items.length);
   const isActive=(item:NavItem)=>
     pathname===item.href||pathname.startsWith(item.href+'/');
@@ -81,12 +82,13 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
     const current=groups.find(group=>group.items.some(item=>isActive(item)));
     // A seção que contém a página ativa tem prioridade; fora dela,
     // restaura a última seção escolhida pelo usuário.
-    let remembered='Meu trabalho';
+    let remembered='Operação';
     try {
       const stored=localStorage.getItem('muvens-nav-expanded');
       if(stored&&GROUP_ORDER.some(group=>group===stored))remembered=stored;
     } catch { /* preferências indisponíveis */ }
     setExpanded(current?.name??remembered);
+    if(secondary.some(isActive))setShowSecondary(true);
     setShowMarketingLinks(pathname.startsWith('/marketing'));
     setMobileOpen(false);
   },[pathname]);
@@ -120,7 +122,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
   };
   const linkStyle=(active:boolean,compact=false)=>
     'relative flex items-center rounded-xl text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime '+
-    (compact?'mx-auto h-10 w-10 justify-center ':'gap-2.5 px-3 py-2.5 ')+
+    (compact?'mx-auto h-10 w-10 justify-center ':'gap-2.5 px-3 py-2 ')+
     (active?'bg-lime font-semibold text-black':'text-fg/80 hover:bg-subtle hover:text-fg');
 
   const brand=(compact:boolean)=><div className={'flex items-center gap-2.5 border-b border-line/60 pb-4 pt-5 '+
@@ -149,7 +151,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
       const menuId='muvens-menu-'+group.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'-');
       const IconComponent=GROUP_ICONS[group.name as keyof typeof GROUP_ICONS];
       const active=group.items.some(isActive);
-      const open=expanded===group.name;
+      const open=true;
       return <section key={group.name} aria-label={group.name} className="min-w-0">
         {compact?
           <button type="button" title={'Abrir '+group.name} aria-label={'Abrir '+group.name}
@@ -159,14 +161,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
             <IconComponent className="h-[19px] w-[19px]" aria-hidden/>
           </button>
         :<>
-          <button type="button" aria-expanded={open} aria-controls={menuId}
-            onClick={()=>{const next=open?null:group.name;setExpanded(next);try{if(next)localStorage.setItem('muvens-nav-expanded',next);}catch{}}}
-            className={'flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors '+
-              (active?'text-fg':'text-muted hover:bg-subtle hover:text-fg')}>
-            <IconComponent className="h-[17px] w-[17px] shrink-0" aria-hidden/>
-            <span className="min-w-0 flex-1 truncate">{group.name}</span>
-            <ChevronDown className={'h-4 w-4 shrink-0 transition-transform '+(open?'rotate-180':'')} aria-hidden/>
-          </button>
+          <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-muted">{group.name}</div>
           {open&&<div id={menuId} className="mt-0.5 space-y-0.5 pl-2.5">
             {group.items.map(item=>{
               const selected=isActive(item);
@@ -193,6 +188,10 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
         </>}
       </section>;
     })}
+    {secondary.length>0&&(compact?<button type="button" aria-label="Mais ferramentas" title="Mais ferramentas" onClick={()=>{setShowSecondary(true);onToggle();}} className="mx-auto grid h-10 w-10 place-items-center rounded-xl text-muted hover:bg-subtle"><LayoutGrid className="h-5 w-5"/></button>:<section className="border-t border-line/60 pt-2">
+      <button type="button" aria-expanded={showSecondary} onClick={()=>setShowSecondary(v=>!v)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-muted hover:bg-subtle"><LayoutGrid className="h-4 w-4"/><span className="flex-1 text-left">Mais ferramentas</span><ChevronDown className={'h-4 w-4 '+(showSecondary?'rotate-180':'')}/></button>
+      {showSecondary&&secondary.map(item=><Link key={item.key} href={item.href} onClick={close} aria-current={isActive(item)?'page':undefined} className={linkStyle(isActive(item))}><Icon name={item.icon}/><span className="truncate">{item.label}</span></Link>)}
+    </section>)}
     {!compact&&planned.length>0&&<section className="mt-5 border-t border-line/70 px-2 pt-3">
       <button type="button" aria-expanded={showPlanned} onClick={()=>setShowPlanned(value=>!value)}
         className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[11px] text-muted hover:bg-subtle">

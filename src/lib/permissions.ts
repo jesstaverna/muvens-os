@@ -32,23 +32,23 @@ export interface ModuleDef {
 
 export const MODULES: ModuleDef[] = [
   { key: 'dashboard', group: 'Visão geral', label: 'Início', href: '/dashboard', roles: STAFF, phase: 1, icon: 'layout-dashboard', summary: 'Visão executiva com dados reais.' },
-  { key: 'inteligencia-mercado', group: 'Clientes e comercial', label: 'Inteligência de Mercado', href: '/inteligencia-mercado', roles: ['admin', 'comercial', 'trafego'], phase: 1, icon: 'radar', summary: 'Demanda por nicho e região e oportunidades comerciais.' },
-  { key: 'prospeccao', group: 'Clientes e comercial', label: 'Prospecção', href: '/prospeccao', roles: ['admin', 'comercial'], phase: 3, done: true, icon: 'radar', summary: 'Descoberta, análise e abordagem de novos clientes.' },
-  { key: 'crm', group: 'Clientes e comercial', label: 'CRM e Leads', href: '/crm', roles: ['admin', 'comercial'], phase: 1, icon: 'kanban', summary: 'Funil, leads e follow-ups.' },
-  { key: 'atendimento-ia', group: 'Clientes e comercial', label: 'Atendimento com IA', href: '/atendimento-ia', roles: ['admin', 'comercial'], phase: 3, icon: 'message-circle', summary: 'MUVENS AI — Atendimento Comercial via RD Conversas.',
+  { key: 'inteligencia-mercado', group: 'Mais ferramentas', label: 'Inteligência de Mercado', href: '/inteligencia-mercado', roles: ['admin', 'comercial', 'trafego'], phase: 1, icon: 'radar', summary: 'Demanda por nicho e região e oportunidades comerciais.' },
+  { key: 'prospeccao', group: 'Comercial', label: 'Prospecção', href: '/prospeccao', roles: ['admin', 'comercial'], phase: 3, done: true, icon: 'radar', summary: 'Descoberta, análise e abordagem de novos clientes.' },
+  { key: 'crm', group: 'Comercial', label: 'CRM e Leads', href: '/crm', roles: ['admin', 'comercial'], phase: 1, icon: 'kanban', summary: 'Funil, leads e follow-ups.' },
+  { key: 'atendimento-ia', group: 'Comercial', label: 'Atendimento com IA', href: '/atendimento-ia', roles: ['admin', 'comercial'], phase: 3, icon: 'message-circle', summary: 'MUVENS AI — Atendimento Comercial via RD Conversas.',
     planned: ['Indicadores: leads atendidos pela IA, qualificados, transferidos, propostas originadas, conversões, faturamento atribuído', 'Regras de transferência para humano', 'Respeito à janela de 24h e templates do WhatsApp', 'Registro automático no CRM'] },
-  { key: 'propostas', group: 'Clientes e comercial', label: 'Propostas', href: '/propostas', roles: ['admin', 'comercial', 'financeiro'], phase: 1, icon: 'file-text', summary: 'Propostas online com link exclusivo e aceite.' },
-  { key: 'contratos', group: 'Clientes e comercial', label: 'Contratos', href: '/contratos', roles: ['admin', 'comercial', 'financeiro'], phase: 2, done: true, icon: 'file-signature', summary: 'Contratos gerados a partir das propostas aceitas.' },
-  { key: 'clientes', group: 'Clientes e comercial', label: 'Clientes', href: '/clientes', roles: STAFF, phase: 1, icon: 'users', summary: 'Cadastro e visão 360° de cada cliente.' },
+  { key: 'propostas', group: 'Comercial', label: 'Propostas', href: '/propostas', roles: ['admin', 'comercial', 'financeiro'], phase: 1, icon: 'file-text', summary: 'Propostas online com link exclusivo e aceite.' },
+  { key: 'contratos', group: 'Gestão', label: 'Contratos', href: '/contratos', roles: ['admin', 'comercial', 'financeiro'], phase: 2, done: true, icon: 'file-signature', summary: 'Contratos gerados a partir das propostas aceitas.' },
+  { key: 'clientes', group: 'Comercial', label: 'Clientes', href: '/clientes', roles: STAFF, phase: 1, icon: 'users', summary: 'Cadastro e visão 360° de cada cliente.' },
   { key: 'brand', group: 'Mais ferramentas', label: 'Brand Center', href: '/brand', roles: ['admin', 'comercial', 'designer', 'trafego'], phase: 2, done: true, icon: 'palette', summary: 'Biblioteca de identidade visual por cliente.' },
-  { key: 'projetos', group: 'Meu trabalho', label: 'Tarefas', href: '/projetos', roles: STAFF, phase: 2, done: true, icon: 'list-checks', summary: 'Kanban, lista e controle de entregáveis.' },
-  { key: 'calendario', group: 'Meu trabalho', label: 'Calendário', href: '/calendario', roles: STAFF, phase: 2, done: true, icon: 'calendar', summary: 'Prazos e entregas de produção.' },
+  { key: 'projetos', group: 'Operação', label: 'Tarefas', href: '/projetos', roles: STAFF, phase: 2, done: true, icon: 'list-checks', summary: 'Kanban, lista e controle de entregáveis.' },
+  { key: 'calendario', group: 'Operação', label: 'Calendário', href: '/calendario', roles: STAFF, phase: 2, done: true, icon: 'calendar', summary: 'Prazos e entregas de produção.' },
 
   { key: 'marketing', group: 'Marketing', label: 'Central de Marketing', href: '/marketing', roles: ['admin'], phase: 3, done: true, icon: 'calendar', summary: 'Conexões do Instagram; publicação e automações em desenvolvimento.' },
   { key: 'trafego', group: 'Marketing', label: 'Tráfego Pago', href: '/trafego', roles: ['admin', 'trafego'], phase: 3, done: true, icon: 'bar-chart-3', summary: 'Desempenho das contas Meta Ads conectadas.',
     planned: ['Investimento, CTR, CPC, CPM, CPL, ROAS', 'Alertas de custo por lead e orçamento', 'Relatórios compartilháveis', 'Integrações pendentes: contas e tokens Meta/Google'] },
   { key: 'financeiro', group: 'Gestão', label: 'Financeiro', href: '/financeiro', roles: ['admin', 'financeiro'], phase: 1, icon: 'wallet', summary: 'Entradas, saídas, recorrências e previsão.' },
-  { key: 'metas', group: 'Gestão', label: 'Metas e Resultados', href: '/metas', roles: ['admin', 'comercial', 'financeiro'], phase: 1, icon: 'target', summary: 'Metas mensais/anuais e projeções.' },
+  { key: 'metas', group: 'Gestão', label: 'Metas e resultados', href: '/metas', roles: ['admin', 'comercial', 'financeiro'], phase: 1, icon: 'target', summary: 'Metas mensais/anuais e projeções.' },
   { key: 'relatorios', group: 'Gestão', label: 'Relatórios', href: '/relatorios', roles: ['admin', 'comercial', 'financeiro', 'trafego'], phase: 4, icon: 'file-bar-chart', summary: 'Relatórios gerenciais e de clientes.', planned: ['Relatórios financeiros, comerciais e de performance exportáveis'] },
   { key: 'ia', group: 'Mais ferramentas', label: 'Inteligência Artificial', href: '/ia', roles: ['admin', 'comercial', 'financeiro'], phase: 4, icon: 'sparkles', summary: 'MUVENS AI executiva.',
     planned: ['Perguntas em linguagem natural sobre dados reais (RLS do usuário)', 'Resumo diário automático', 'Rascunhos de proposta — sem ações críticas sem autorização'] },
@@ -62,4 +62,6 @@ export function canAccess(role: Role | null | undefined, key: ModuleKey) {
   return MODULES.find((m) => m.key === key)?.roles.includes(role) ?? false;
 }
 
-export const GROUP_ORDER = ['Meu trabalho', 'Clientes e comercial', 'Marketing', 'Gestão', 'Mais ferramentas'] as const;
+export const GROUP_ORDER = ['Operação', 'Comercial', 'Marketing', 'Gestão'] as const;
+export const SECONDARY_GROUP = 'Mais ferramentas';
+export const NAV_ORDER: readonly ModuleKey[] = ['projetos','calendario','crm','prospeccao','propostas','clientes','marketing','trafego','financeiro','contratos','metas','relatorios'];
