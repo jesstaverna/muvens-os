@@ -95,7 +95,7 @@ export function ProspectDetailOverlay({
   // still renders the existing full-page detail, so bookmarking remains possible.
   return <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-hidden p-0 sm:p-4"
     data-prospect-modal="true">
-    <div aria-hidden="true" className="absolute inset-0 bg-black/75 backdrop-blur-[5px]"/>
+    <button type="button" onClick={close} tabIndex={-1} aria-label="Fechar ficha clicando fora da janela" className="absolute inset-0 cursor-default bg-black/75 backdrop-blur-[5px]"/>
     <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId}
       className="relative z-10 flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-line bg-surface shadow-2xl sm:h-[min(94dvh,1000px)] sm:w-[min(94vw,1080px)] sm:rounded-2xl">
       <header className="shrink-0 border-b border-line bg-surface">
