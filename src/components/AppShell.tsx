@@ -12,6 +12,7 @@ export function AppShell({ items, userName, roleLabel, signOut, topBar, children
   const pathname = usePathname();
   const isHome = pathname === '/dashboard';
   const isCRM = pathname === '/crm' || pathname.startsWith('/crm/');
+  const wideWorkspace = isCRM || pathname === '/projetos';
   useEffect(() => { setTaskOverlay(new URLSearchParams(window.location.search).get('taskOverlay') === '1'); }, [pathname]);
   useEffect(() => { try { setCollapsed(localStorage.getItem('muvens-sidebar') === '1'); } catch { /* ignora */ } }, []);
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem('muvens-sidebar', c ? '0' : '1'); } catch { /* ignora */ } return !c; });
@@ -21,8 +22,8 @@ export function AppShell({ items, userName, roleLabel, signOut, topBar, children
     <div className="min-h-screen">
       <Sidebar items={items} userName={userName} roleLabel={roleLabel} signOut={signOut} collapsed={collapsed} onToggle={toggle} />
       <div className={`transition-[padding] ${collapsed ? 'lg:pl-[68px]' : 'lg:pl-64'}`}>
-        <div className={`${isHome ? 'hidden lg:flex' : 'flex'} items-center justify-end gap-2 px-4 pt-[4.5rem] sm:px-6 ${isCRM ? 'lg:px-5 lg:pt-3' : 'lg:px-10 lg:pt-5'}`}>{topBar}</div>
-        <main className={`mx-auto min-w-0 px-3 pb-[calc(100px+env(safe-area-inset-bottom))] sm:px-6 ${isCRM?'max-w-none lg:px-5 lg:pb-4 pt-3 lg:pt-3':`max-w-[1400px] lg:px-10 lg:pb-20 ${isHome ? 'pt-[4.75rem] lg:pt-6' : 'pt-4 lg:pt-6'}`}`}>
+        <div className={`${isHome ? 'hidden lg:flex' : 'flex'} items-center justify-end gap-2 px-4 pt-[4.5rem] sm:px-6 ${wideWorkspace ? 'lg:px-5 lg:pt-3' : 'lg:px-10 lg:pt-5'}`}>{topBar}</div>
+        <main className={`mx-auto min-w-0 px-3 pb-[calc(100px+env(safe-area-inset-bottom))] sm:px-6 ${wideWorkspace?'max-w-none lg:px-5 lg:pb-4 pt-3 lg:pt-3':`max-w-[1400px] lg:px-10 lg:pb-20 ${isHome ? 'pt-[4.75rem] lg:pt-6' : 'pt-4 lg:pt-6'}`}`}>
           {children}
         </main>
       </div>

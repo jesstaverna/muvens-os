@@ -47,3 +47,21 @@ describe('Kanban: abrir ficha sem atrapalhar ações dos cards',()=>{
  expect(board).toContain('Colunas anteriores');
  expect(board).toContain('Próximas colunas');
  });
+
+it('Tarefas permitem navegar pelo fundo sem capturar cards ou controles',()=>{
+ const board=source('projetos/TaskBoard.tsx');
+ const overlay=source('projetos/TaskOverlayWorkspace.tsx');
+ expect(board).toContain('onPointerDown={beginPan}');
+ expect(board).toContain("closest('article,a,button,input,select,textarea,summary,details')");
+ expect(board).toContain('el.scrollLeft=p.left-dx');
+ expect(board).toContain('overflow-y-auto overscroll-y-contain');
+ expect(board).toContain('onLostPointerCapture={endPan}');
+ expect(board).not.toContain('absolute inset-0 z-0');
+ expect(board).toContain("e.dataTransfer.effectAllowed='move'");
+ expect(board).toContain('onDragEnd={endDrag}');
+ expect(board).toContain('endDrag();move(id,key)');
+ expect(board).toContain('onDragOver={e=>scrollEdge(e.clientX)}');
+ expect(overlay).toContain("card?.dataset.taskDrag==='1'&&event.detail>0");
+ expect(board).toContain('delete e.currentTarget.dataset.taskDrag');
+ expect(board).toContain('[showEmpty,tagFilter,visibleColumns.length,tasks.length,height]');
+});

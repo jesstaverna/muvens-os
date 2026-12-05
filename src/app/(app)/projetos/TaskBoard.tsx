@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
-import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
+import { useEffect, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from 'react';
+import { ChevronLeft, ChevronRight, Columns3, Hand, GripVertical } from 'lucide-react';
 import { taskCode } from '@/lib/projects/task-label';
 import { moveTask } from './actions';
 import { AREAS } from '@/lib/projects/board';
@@ -21,6 +21,13 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const scrollArea = useRef<HTMLDivElement>(null);
+  const pan = useRef<{pointer:number;x:number;left:number; moved:boolean}|null>(null);
+  const [panning,setPanning]=useState(false);
+  const dragId=useRef<string|null>(null);
+  const [dragging,setDragging]=useState<string|null>(null);
+  const [height,setHeight]=useState(420);
+  const edgeFrame=useRef(0);
+  const edgeSpeed=useRef(0);
 
   const allTags=new Map<string,{id:string;name:string;color:string}>();
   for(const task of tasks)for(const tag of task.tags??[])allTags.set(tag.id,tag);
@@ -37,22 +44,68 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
     setRight(el.scrollLeft+el.clientWidth<el.scrollWidth-5);
   }
   useEffect(()=>{
-    syncScroll();
     const el=scrollArea.current;
     if(!el)return;
-    const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(syncScroll):null;
+    const measure=()=>{
+      setHeight(Math.max(300,Math.floor(window.innerHeight-el.getBoundingClientRect().top-window.scrollY-(window.innerWidth>=1024?24:104))));
+      syncScroll();
+    };
+    measure();
+    const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(measure):null;
     observer?.observe(el);
-    return ()=>observer?.disconnect();
-  },[showEmpty,tasks.length]);
+    if(el.parentElement)observer?.observe(el.parentElement);
+    window.addEventListener('resize',measure);
+    return ()=>{observer?.disconnect();window.removeEventListener('resize',measure);cancelAnimationFrame(edgeFrame.current);};
+  },[]);
+  useEffect(()=>{syncScroll();},[showEmpty,tagFilter,visibleColumns.length,tasks.length,height]);
+
+  function beginPan(e:ReactPointerEvent<HTMLDivElement>){
+    const el=scrollArea.current;
+    if(!el||e.pointerType!=='mouse'||e.button!==0||e.defaultPrevented||dragId.current||
+      (e.target as Element).closest('article,a,button,input,select,textarea,summary,details'))return;
+    if(e.clientY>=el.getBoundingClientRect().top+el.clientHeight)return;
+    const target=e.target as HTMLElement;
+    if(target.scrollHeight>target.clientHeight&&target.offsetWidth>target.clientWidth&&
+      e.clientX>=target.getBoundingClientRect().left+target.clientLeft+target.clientWidth)return;
+    pan.current={pointer:e.pointerId,x:e.clientX,left:el.scrollLeft,moved:false};
+    el.setPointerCapture(e.pointerId);
+  }
+  function movePan(e:ReactPointerEvent<HTMLDivElement>){
+    const el=scrollArea.current,p=pan.current;
+    if(!el||!p||p.pointer!==e.pointerId)return;
+    const dx=e.clientX-p.x;
+    if(!p.moved&&Math.abs(dx)<4)return;
+    p.moved=true;setPanning(true);e.preventDefault();el.scrollLeft=p.left-dx;
+  }
+  function endPan(){pan.current=null;setPanning(false);}
+  function stopEdge(){edgeSpeed.current=0;cancelAnimationFrame(edgeFrame.current);edgeFrame.current=0;}
+  function scrollEdge(x:number){
+    const el=scrollArea.current;if(!el||!dragId.current)return;
+    const r=el.getBoundingClientRect(), margin=65;
+    edgeSpeed.current=x<r.left+margin?-Math.min(18,(r.left+margin-x)/4):x>r.right-margin?Math.min(18,(x-r.right+margin)/4):0;
+    if(!edgeSpeed.current){stopEdge();return;}
+    if(!edgeFrame.current){
+      const tick=()=>{if(!dragId.current||!edgeSpeed.current){stopEdge();return;}el.scrollLeft+=edgeSpeed.current;edgeFrame.current=requestAnimationFrame(tick);};
+      edgeFrame.current=requestAnimationFrame(tick);
+    }
+  }
+  function endDrag(){stopEdge();dragId.current=null;setDragging(null);setOver(null);}
+  function navigate(direction:number){
+    const el=scrollArea.current;
+    if(el)el.scrollBy({left:direction*Math.max(255,el.clientWidth*.7),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }
 
   function move(id: string, status: string) {
     const t = tasks.find((x) => x.id === id);
-    if (!t || t.status === status) return;
+    if (pending || !t || t.status === status) return;
     setError(null);
-    start(async () => { const err = await moveTask(id, status); if (err) setError(err); router.refresh(); });
+    start(async () => {
+      try { const err = await moveTask(id, status); if (err) setError(err); router.refresh(); }
+      catch { setError('Não foi possível mover a tarefa. Tente novamente.'); }
+    });
   }
   return (
-    <div>
+    <div className="min-w-0">
       {error && <p role="alert" className="mb-3 rounded-xl bg-danger/10 p-3 text-sm text-danger">{error}</p>}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-xs text-muted">
@@ -72,38 +125,49 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
             aria-pressed={showEmpty} className="rounded-lg border border-line px-3 py-2 text-[11px] font-semibold text-muted hover:bg-subtle hover:text-fg">
             {showEmpty?'Ocultar etapas vazias':'Mostrar todas as etapas'}
           </button>
-          <button type="button" onClick={()=>scrollArea.current?.scrollBy({left:-285,behavior:'smooth'})}
+          <button type="button" onClick={()=>navigate(-1)}
             disabled={!left} aria-label="Colunas anteriores"
             className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:opacity-30">
             <ChevronLeft className="h-4 w-4"/>
           </button>
-          <button type="button" onClick={()=>scrollArea.current?.scrollBy({left:285,behavior:'smooth'})}
+          <button type="button" onClick={()=>navigate(1)}
             disabled={!right} aria-label="Próximas colunas"
             className="grid h-9 w-9 place-items-center rounded-lg border border-line hover:bg-subtle disabled:opacity-30">
             <ChevronRight className="h-4 w-4"/>
           </button>
         </div>
       </div>
+      <p className="mb-2 flex items-center gap-1.5 text-xs text-muted"><Hand className="h-3.5 w-3.5 shrink-0" aria-hidden/>Arraste o fundo para navegar ou os cards para mudar de etapa.</p>
       <div ref={scrollArea} onScroll={syncScroll}
-        aria-label="Quadro de tarefas por etapa"
-        className={`flex gap-3 overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:thin] ${pending ? 'opacity-70' : ''}`}>
+        aria-label="Quadro de tarefas por etapa" tabIndex={0}
+        onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan} onLostPointerCapture={endPan}
+        onDragOver={e=>scrollEdge(e.clientX)} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))stopEdge();}}
+        style={{height}}
+        className={`flex min-w-0 items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2 select-none [scrollbar-width:thin] ${panning?'cursor-grabbing':'cursor-grab'} ${pending?'opacity-70':''}`}>
 
         {visibleColumns.map(([key, label]) => {
           const items = shownTasks.filter((t) => t.status === key);
           return (
-            <section key={key} aria-label={label} onDragOver={(e) => { e.preventDefault(); setOver(key); }} onDragLeave={() => setOver(null)}
-              onDrop={(e) => { e.preventDefault(); setOver(null); move(e.dataTransfer.getData('text/plain'), key); }}
-              className={`w-[255px] shrink-0 rounded-2xl border p-3 transition-opacity sm:w-[270px] ${over === key ? 'border-lime bg-lime/10 ring-2 ring-lime/20' : key==='entregue' ? 'border-line/60 bg-subtle/25 opacity-60 hover:opacity-100 focus-within:opacity-100' : 'border-line bg-subtle/50'}`}>
-              <header className="mb-3 flex items-baseline justify-between px-1.5"><h3 className="text-sm font-semibold">{label}</h3><span className="text-xs text-muted">{items.length}</span></header>
-              <div className="max-h-[min(67vh,680px)] min-h-[90px] space-y-2.5 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]">
+            <section key={key} aria-label={label} onDragOver={(e) => { if(!dragId.current||pending)return; e.preventDefault();e.dataTransfer.dropEffect='move';setOver(key); }} onDragLeave={(e) => {if(!e.currentTarget.contains(e.relatedTarget as Node|null))setOver(v=>v===key?null:v);}}
+              onDrop={(e) => {if(!dragId.current)return;e.preventDefault();const id=dragId.current;endDrag();move(id,key);}}
+              className={`flex w-[255px] min-h-0 shrink-0 flex-col rounded-xl border p-2 transition-opacity sm:w-[270px] ${over === key ? 'border-lime bg-lime/10 ring-2 ring-lime/20' : key==='entregue' ? 'border-line/60 bg-subtle/25 opacity-60 hover:opacity-100 focus-within:opacity-100' : 'border-line bg-subtle/50'}`}>
+              <header className="mb-2 flex shrink-0 items-baseline justify-between border-b border-line px-1.5 py-1.5"><h3 className="text-sm font-semibold">{label}</h3><span className="text-xs text-muted">{items.length}</span></header>
+              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-contain pr-0.5 [scrollbar-width:thin]">
                 {items.map((t) => (
-                  <article key={t.id} data-task-card data-task-id={t.id} data-task-title={t.title} draggable={!pending} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className="group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 transition hover:border-lime/50 hover:shadow-sm active:cursor-grabbing">
-                    <Link href={`/projetos/tarefas/${t.id}`} scroll={false} draggable={false}
-                      aria-label={'Abrir detalhes da tarefa '+t.title}
-                      className="absolute inset-0 z-0 rounded-xl outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime">
-                      <span className="sr-only">Abrir detalhes</span>
-                    </Link>
-                    <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} /><span className="text-sm font-medium group-hover:text-lime">{taskCode(t.task_number)&&<span className="mr-1.5 font-mono text-[11px] text-muted">{taskCode(t.task_number)}</span>}{t.title}</span></div>
+                  <article key={t.id} data-task-card data-task-id={t.id} data-task-title={t.title} draggable={!pending}
+                    onPointerDown={e=>{delete e.currentTarget.dataset.taskDrag;}}
+                    onDragStart={e=>{if(pending){e.preventDefault();return;}dragId.current=t.id;e.currentTarget.dataset.taskDrag='1';setDragging(t.id);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',t.id);}}
+                    onDragEnd={endDrag}
+                    className={`group relative cursor-grab rounded-lg border border-line bg-surface p-3 transition hover:border-lime/50 hover:shadow-sm active:cursor-grabbing ${dragging===t.id?'opacity-40':''}`}>
+                    <div className="flex items-start gap-2">
+                      <GripVertical className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden/>
+                      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${PRI[t.priority]}`} title={`Prioridade ${t.priority}`} />
+                      <Link href={`/projetos/tarefas/${t.id}`} scroll={false} draggable={false} onDragStart={e=>e.preventDefault()}
+                        aria-label={'Abrir detalhes da tarefa '+t.title}
+                        className="min-w-0 flex-1 break-words text-sm font-medium group-hover:text-lime hover:underline">
+                        {taskCode(t.task_number)&&<span className="mr-1.5 font-mono text-[11px] text-muted">{taskCode(t.task_number)}</span>}{t.title}
+                      </Link>
+                    </div>
                     <div className="mt-1 text-xs text-muted">{t.client}{t.project ? ` · ${t.project}` : ''}</div>
                     <div className="mt-2 flex items-center justify-between gap-2 text-xs">
                       <span className={t.late ? 'font-medium text-danger' : 'text-muted'}>{t.due_on ? t.due_on.split('-').reverse().slice(0, 2).join('/') : 'Sem prazo'}{t.late ? ' · atrasada' : ''}</span>
@@ -130,7 +194,7 @@ export function TaskBoard({ tasks }: { tasks: KTask[] }) {
                     {t.contacts.length > 0 && <div className="mt-2 text-xs text-muted" title="Contatos do cliente">Cliente: {t.contacts.map((c) => c.name.split(' ')[0]).join(', ')}</div>}
                     {t.out_of_scope && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Fora do escopo contratado</div>}
                     <label className="sr-only" htmlFor={`mv-${t.id}`}>Mover {t.title}</label>
-                    <select id={`mv-${t.id}`} value={t.status} onChange={(e) => move(t.id, e.target.value)} className="relative z-10 mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs">{COLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                    <select id={`mv-${t.id}`} disabled={pending} onDragStart={e=>e.preventDefault()} value={t.status} onChange={(e) => move(t.id, e.target.value)} className="relative z-10 mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs">{COLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                   </article>))}
                 {!items.length && <p className="px-1.5 py-6 text-center text-xs text-muted">—</p>}
               </div>

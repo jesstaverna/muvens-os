@@ -42,6 +42,9 @@ export function TaskOverlayWorkspace({children,modal}:{children:ReactNode;modal:
     const link=element.closest<HTMLAnchorElement>('a[href]');
     if(link&&(!workspace.current?.contains(link)||link.target==='_blank'||link.hasAttribute('download')))return;
     const card=element.closest<HTMLElement>('[data-task-card]');
+    if(card?.dataset.taskDrag==='1'&&event.detail>0){
+      event.preventDefault();event.stopPropagation();return;
+    }
     // Preserve status selectors, buttons, editable fields and links to other resources.
     if(!link&&(!card||!workspace.current?.contains(card)||
       element.closest('button,input,select,textarea,summary,details,[role="button"],[contenteditable="true"]')))return;
