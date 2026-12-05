@@ -56,9 +56,13 @@ describe('Acesso rápido sem módulos duplicados',()=>{
    expect(destinations.map(d=>d.key).sort()).toEqual(items.map(i=>i.key).sort());
   }
  });
- it('shows direct daily tasks and marketing, ignores accents, hides unfinished routes from search',()=>{
+ it('shows four daily destinations and groups marketing without hiding access',()=>{
   const items=forRole('admin');
-  expect(navigationSections(items).daily.map(i=>i.key)).toEqual(['projetos','calendario','crm','prospeccao','marketing','trafego']);
+  expect(navigationSections(items).daily.map(i=>i.key)).toEqual(['projetos','calendario','crm','prospeccao']);
+  const marketing=navigationSections(items).groups.find(group=>group.name==='Marketing');
+  expect(marketing?.items.map(item=>item.key)).toEqual(['marketing','trafego']);
+  expect(searchNavigation(items,'Marketing').map(item=>item.key)).toContain('marketing');
+  expect(searchNavigation(items,'Tráfego').map(item=>item.key)).toContain('trafego');
   expect(searchNavigation(items,'prospeccao').map(i=>i.key)).toContain('prospeccao');
   expect(searchNavigation(items,'relatorios')).toHaveLength(0);
   expect(isNavigationActive('/projetos/conteudos','/projetos')).toBe(true);
