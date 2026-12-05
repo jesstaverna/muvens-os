@@ -24,3 +24,7 @@ Use o cliente Supabase autenticado do usuário com role admin/comercial; nunca e
 O enum de eventos existente não contempla mudança para Novo/Descartado nem visita. Nesses casos o registro usa tipo oportunidade com payload.audit_only=true e o contexto do movimento/visita. O dashboard exclui esses registros das métricas comerciais, sem mudar a restrição do banco.
 
 O estado inicial de execução permanece desligado. Não há integração que faça login, visite páginas ou envie convites/mensagens no LinkedIn.
+
+## Operação assistida
+
+A fila agora permite reservar uma ação, abrir seu perfil manualmente, copiar o texto e registrar o resultado confirmado pelo operador. A reserva respeita o interruptor, os limites, a pausa de conexão e a aprovação configurada. Mensagens e follow-ups só são gerados e reservados após o aceite confirmado (etapa conectado). Convites já registrados não são repetidos. Nenhuma extensão, clique ou envio automático é implementado.

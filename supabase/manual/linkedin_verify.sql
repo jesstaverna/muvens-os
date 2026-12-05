@@ -30,7 +30,14 @@ begin
  perform public.li_record_result(a,true,null);
  if not exists(select 1 from public.li_events where li_lead_id=l and type='convite_enviado') then raise exception 'Evento ausente'; end if;
  perform public.li_generate_actions();
+ if exists(select 1 from public.li_actions where enrollment_id=en and kind='message') then raise exception 'Mensagem gerada antes do aceite'; end if;
+ perform public.li_change_stage(l,'conectado');
+ perform public.li_generate_actions();
  if not exists(select 1 from public.li_actions where enrollment_id=en and kind='message' and status='pendente') then raise exception 'Segundo passo não gerado'; end if;
+ -- Even an existing approved message must not be claimable when the connection is not confirmed.
+ update public.li_actions set status='aprovada',approved_by=auth.uid(),approved_at=now() where enrollment_id=en and kind='message';
+ perform public.li_change_stage(l,'conexao_enviada');
+ if public.li_claim_next() is not null then raise exception 'Mensagem reservada antes do aceite'; end if;
  perform public.li_change_stage(l,'respondeu');
  if not exists(select 1 from public.li_enrollments where id=en and status='respondeu') or exists(select 1 from public.li_actions where li_lead_id=l and status in ('pendente','aprovada')) then raise exception 'Resposta não interrompeu fila'; end if;
  raise notice 'LinkedIn RPC checks passed';
