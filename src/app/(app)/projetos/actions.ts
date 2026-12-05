@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { flash, requireModule } from '@/lib/session';
 import { parseDuration } from '@/lib/domain';
 import { resolveAssignees } from '@/lib/projects/assignees';
+import { columnMove } from '@/lib/projects/production-board';
 
 const optId = z.preprocess((v) => v || null, z.string().uuid().nullable());
 const optDate = z.preprocess((v) => v || null, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida').nullable());
@@ -176,12 +177,32 @@ export async function saveTaskVisibilityInline(taskId:string,fd:FormData):Promis
 }
 
 /** Kanban: devolve mensagem de erro (ou null). As regras do fluxo de aprovação vêm do banco. */
-export async function moveTask(id: string, status: string): Promise<string | null> {
-  const { supabase } = await requireModule('projetos');
-  const { error } = await supabase.from('tasks').update({ status }).eq('id', id);
-  if (error) return error.code === '23514' || error.code === '42501' ? error.message : 'Não foi possível mover a tarefa.';
+export async function moveTask(id: string, column: string): Promise<string | null> {
+  const { supabase,profile } = await requireModule('projetos');
+  if(!['admin','comercial','designer','trafego'].includes(profile.role))return 'Sem permissão para mover tarefas.';
+  if(!z.string().uuid().safeParse(id).success)return 'Tarefa inválida.';
+  const {data:task,error:readError}=await supabase.from('tasks').select('status,origin,area,category,production_stage').eq('id',id).maybeSingle();
+  if(readError||!task)return 'Não foi possível carregar a etapa atual.';
+  const target=columnMove({...task,productionStage:task.production_stage},column);
+  if(!target)return 'Movimentação inválida. Respeite as etapas de revisão e aprovação.';
+  let update=supabase.from('tasks').update(target).eq('id',id).eq('status',task.status);
+  update=task.production_stage===null?update.is('production_stage',null):update.eq('production_stage',task.production_stage);
+  const {data,error}=await update.select('id').maybeSingle();
+  if(error)return error.code==='23514'||error.code==='42501'?error.message:'Não foi possível mover a tarefa.';
+  if(!data)return 'A tarefa foi alterada por outra pessoa. Atualize o quadro.';
   revalidatePath('/projetos');
+  revalidatePath('/projetos/tarefas/'+id);
   return null;
+}
+
+export async function recordTaskActivity(taskId:string,kind:'aberta'|'cronometro_iniciado'|'cronometro_pausado'):Promise<InlineTaskResult>{
+  const {supabase,profile}=await requireModule('projetos');
+  if(!z.string().uuid().safeParse(taskId).success||!['aberta','cronometro_iniciado','cronometro_pausado'].includes(kind))return failure('Atividade inválida.');
+  if(kind!=='aberta'&&!['admin','comercial','designer','trafego'].includes(profile.role))return failure('Sem permissão.');
+  const {error}=await supabase.from('task_events').insert({task_id:taskId,actor_id:profile.id,kind});
+  if(error)return failure('Não foi possível registrar a atividade.');
+  revalidatePath('/projetos/tarefas/'+taskId);
+  return success('Atividade registrada.');
 }
 
 async function persistTaskStatus(id:string,status:string,fd:FormData):Promise<InlineTaskResult>{

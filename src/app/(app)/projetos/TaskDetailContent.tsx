@@ -12,6 +12,8 @@ import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,add
 import {TaskActionForm} from './TaskActionForm';
 import {TaskTagsCard} from './TaskTagsCard';
 import {TaskStopwatch} from './TaskStopwatch';
+import {TaskActivityTracker} from './TaskActivityTracker';
+import {columnLabel,productionFunction} from '@/lib/projects/production-board';
 import { productionLinks, isMuvensTask } from '@/lib/projects/production-links';
 import { PRIORITY, TASK_STATUS, TASK_FLOW, fmtMinutes, todayBR } from '@/lib/domain';
 import { dateTimeBR, dateBR } from '@/lib/format';
@@ -19,7 +21,7 @@ import { LinkButton } from '@/components/LinkButton';
 import { CommentConversation } from '@/components/CommentConversation';
 import { MessageCircle, Send, LockKeyhole, CalendarDays, Paperclip, Link2, ChevronDown, CheckCircle2, UsersRound, History, Clock3, Pencil, ArrowRight, Tag, Flag, Sparkles, Building2 } from 'lucide-react';
 
-const EVT: Record<string, string> = { criada: 'Criada', status: 'Status', responsavel: 'Responsável', prazo: 'Prazo', prioridade: 'Prioridade', fora_escopo: 'Escopo' };
+const EVT: Record<string, string> = { aberta:'Abriu a tarefa',cronometro_iniciado:'Iniciou o cronômetro',cronometro_pausado:'Pausou o cronômetro',producao:'Mudou a etapa de produção', criada: 'Criada', status: 'Status', responsavel: 'Responsável', prazo: 'Prazo', prioridade: 'Prioridade', fora_escopo: 'Escopo' };
 const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
 
 export async function TaskDetailContent({ params, embedded=false }: { params: Promise<{ id: string }>; embedded?:boolean }) {
@@ -94,6 +96,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
 
   return (
     <>
+      <TaskActivityTracker taskId={id}/>
       {!embedded&&<PageHeader
         icon={false}
         title={taskDisplayTitle(t.task_number, one(proj?.clients)?.name, t.title)}
@@ -307,7 +310,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
           <section className="card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-base font-semibold"><MessageCircle className="h-5 w-5" aria-hidden/>Conversas da tarefa</h2><span className="text-xs text-muted">{commentsError?'Histórico indisponível':(comments??[]).length+' comentários'}</span></div>
             <p className="text-xs text-muted">Suas mensagens ficam à direita. As demais, à esquerda. A indicação de visibilidade informa quem pode ler cada mensagem.</p>
-            {commentsError?<p className="rounded-xl border border-line p-4 text-sm text-warn">Não foi possível carregar a conversa. Atualize a página.</p>:<div className="max-h-[min(62vh,680px)] overflow-y-auto overscroll-contain rounded-2xl"><CommentConversation comments={comments??[]} viewerId={profile.id} activities={[...(events??[]).map(e=>({id:String(e.id),created_at:e.created_at,body:personName(one(e.actor),'Sistema')+(e.kind==='status'?' moveu a tarefa para '+(TASK_STATUS[e.detail?.split(' → ').at(-1)??'']?.label??e.detail??'outra etapa'):e.kind==='criada'?' criou a tarefa':' · '+(EVT[e.kind]??e.kind)+(e.detail?': '+e.detail:''))})),...(time??[]).map(e=>({id:'time-'+e.id,created_at:e.created_at,body:personName(one(e.who),'Sistema')+' registrou '+fmtMinutes(e.minutes)+' de trabalho'}))]}/></div>}
+            {commentsError?<p className="rounded-xl border border-line p-4 text-sm text-warn">Não foi possível carregar a conversa. Atualize a página.</p>:<div className="max-h-[min(62vh,680px)] overflow-y-auto overscroll-contain rounded-2xl"><CommentConversation comments={comments??[]} viewerId={profile.id} activities={[...(events??[]).map(e=>({id:String(e.id),created_at:e.created_at,body:personName(one(e.actor),'Sistema')+(e.kind==='status'?' moveu a tarefa para '+(TASK_STATUS[e.detail?.split(' → ').at(-1)??'']?.label??e.detail??'outra etapa'):e.kind==='criada'?' criou a tarefa':e.kind==='aberta'?' abriu a tarefa':e.kind==='cronometro_iniciado'?' iniciou o cronômetro':e.kind==='cronometro_pausado'?' pausou o cronômetro':e.kind==='producao'?' moveu a tarefa para '+columnLabel(e.detail??''):' · '+(EVT[e.kind]??e.kind)+(e.detail?': '+e.detail:''))})),...(time??[]).map(e=>({id:'time-'+e.id,created_at:e.created_at,body:personName(one(e.who),'Sistema')+' registrou '+fmtMinutes(e.minutes)+' de trabalho'}))]}/></div>}
             {canWrite && <TaskActionForm embedded={embedded} action={addComment.bind(null,id)} inlineAction={addCommentInline.bind(null,id)} className="space-y-3 border-t border-line pt-3"><Field label="Nova mensagem"><textarea name="body" rows={3} required placeholder="Escreva uma mensagem…" className="input resize-y" aria-label="Mensagem da tarefa"/></Field><div className="flex flex-wrap items-center justify-between gap-3"><label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="client_visible" className="mt-0.5"/><span>Visível ao cliente no portal<span className="mt-0.5 flex items-center gap-1"><LockKeyhole className="h-3 w-3" aria-hidden/>Desmarcado: somente equipe</span></span></label><SubmitButton pendingText="Enviando…" icon={Send}>Enviar mensagem</SubmitButton></div></TaskActionForm>}
           </section>
 
@@ -320,6 +323,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
                 <dd className="mt-0.5 font-semibold">{one(proj?.clients)?.name??'Cliente não definido'}</dd></div>
               <div><dt className="text-muted">Tipo</dt>
                 <dd className="mt-0.5 font-semibold">{t.category||t.area||'Não informado'}</dd></div>
+              <div><dt className="text-muted">Função de produção</dt><dd className="mt-0.5 font-semibold">{columnLabel(productionFunction({status:t.status,origin:t.origin,area:t.area,category:t.category,productionStage:t.production_stage}))}</dd></div>
               <div><dt className="text-muted">Projeto</dt>
                 <dd className="mt-0.5 font-semibold">{proj?.name??'—'}</dd></div>
             </dl>

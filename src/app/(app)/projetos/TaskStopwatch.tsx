@@ -3,7 +3,7 @@
 import {useEffect,useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
 import {Clock3,Pause,Play,RotateCcw,Save} from 'lucide-react';
-import {logTimeInline} from './actions';
+import {logTimeInline,recordTaskActivity} from './actions';
 import {readable,elapsedAt,normalizeTimer,type TimerState} from '@/lib/projects/task-timer';
 
 const EVENT='muvens:task-timer-change';
@@ -46,15 +46,18 @@ export function TaskStopwatch({taskId,loggedMinutes,canEdit,compact=false}:{
   function latest(){try{return window.sessionStorage.getItem(key)!==null?read(key):timer;}catch{return timer;}}
   const duration=elapsedAt(timer,tick);
   const locked=pending||timer.registeringUntil>tick;
+  function activity(kind:'cronometro_iniciado'|'cronometro_pausado'){
+    void recordTaskActivity(taskId,kind).then(r=>{if(!r.ok){setFailed(true);setFeedback(r.message);}else router.refresh();}).catch(()=>{setFailed(true);setFeedback('Não foi possível registrar a atividade.');});
+  }
   function start(){
     const now=Date.now(),current=latest();
     if(!canEdit||current.startedAt!==null||current.registeringUntil>now||current.elapsed>=86400000)return;
-    setFeedback('');write({...current,startedAt:now});
+    setFeedback('');write({...current,startedAt:now});activity('cronometro_iniciado');
   }
   function pause(){
     const now=Date.now(),current=latest();
     if(!canEdit||current.startedAt===null||current.registeringUntil>now)return;
-    write({...current,elapsed:elapsedAt(current,now),startedAt:null});
+    write({...current,elapsed:elapsedAt(current,now),startedAt:null});activity('cronometro_pausado');
   }
   function reset(){
     const now=Date.now(),current=latest();
