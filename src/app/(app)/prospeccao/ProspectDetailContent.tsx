@@ -50,7 +50,7 @@ export async function ProspectDetailContent({params,embedded=false,industrialOve
 
   return (
     <>
-      {!embedded&&<PageHeader title={p.name} subtitle={[p.category,p.address].filter(Boolean).join(' · ')||undefined} actions={<LinkButton href="/prospeccao" className="btn btn-sm">← Prospecção</LinkButton>}/>}
+      {!embedded&&<PageHeader title={p.name} subtitle={[p.category,p.address].filter(Boolean).join(' · ')||undefined} actions={<LinkButton href="/prospeccao?tab=radar" className="btn btn-sm">← Prospecção</LinkButton>}/>}
       <div className="mx-auto max-w-5xl space-y-3">
         <div id="prospect-summary" className="scroll-mt-4"><ProspectQuickActions score={p.score} service={SERVICE_LABEL[p.recommended_service??'']} phone={p.phone} email={p.email} website={p.website} whatsapp={siteNumbers} token={p.analyzed_at&&p.status!=='descartado'?p.report_token:null}/><div className="flex flex-wrap items-center gap-2 mt-2"><span className={'badge '+st.tone}>{st.label}</span>{p.lead_id?<Link href={'/crm/'+p.lead_id} className="btn btn-sm">Abrir lead no CRM</Link>:p.status!=='descartado'&&p.status!=='convertido'&&(p.phone||p.email)&&<form action={convertToLead.bind(null,id)}><SubmitButton className="btn btn-sm" pendingText="Criando…">Converter em lead</SubmitButton></form>}</div></div>
         <CompactProspectAction supabase={supabase} prospect={p} site={site}/>

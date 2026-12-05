@@ -18,7 +18,7 @@ describe('Modal: retorno e navegação entre registros',()=>{
   expect(prospectBoardHref('kanban')).toBe('/prospeccao?tab=kanban');
   expect(prospectBoardHref('prospectos')).toBe('/prospeccao?tab=prospectos&grp=todos');
   expect(prospectBoardHref('fila')).toBe('/prospeccao?tab=fila');
-  expect(prospectBoardHref('radar')).toBe('/prospeccao');
+  expect(prospectBoardHref('radar')).toBe('/prospeccao?tab=radar');
  });
  it('Tarefas só navega entre cards atualmente exibidos',()=>{
   const items=[{id:'a',title:'A'},{id:'b',title:'B'},{id:'c',title:'C'}];
