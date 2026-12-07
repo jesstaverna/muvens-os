@@ -115,7 +115,7 @@ export default async function Prospeccao({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Prospecção anterior" subtitle="Empresas pesquisadas, diagnósticos e ferramentas de prospecção separadas dos leads de anúncios." actions={<><LinkButton href="/crm" className="btn btn-sm">← Central Comercial</LinkButton><a href={nav('novo')} className="btn btn-sm btn-primary"><Plus className="h-4 w-4"/> Nova empresa</a></>} />
+      <PageHeader title="Prospecção" subtitle="Empresas pesquisadas, diagnósticos e ferramentas de prospecção separadas dos leads de anúncios." actions={<><LinkButton href="/crm" className="btn btn-sm">← Central Comercial</LinkButton><a href={nav('novo')} className="btn btn-sm btn-primary"><Plus className="h-4 w-4"/> Nova empresa</a></>} />
       <section className="mb-5 space-y-3" aria-label="Funcionalidades de prospecção">
         <div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-sm">Central de prospecção</h2><p className="text-xs text-muted">Escolha uma área para trabalhar</p></div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">

@@ -4,7 +4,7 @@ export type NavigationItem={key:string;label:string;href:string;icon:string;phas
 const DAILY_KEYS=['projetos','calendario','crm'] as const;
 const DAILY_LABELS:Record<string,string>={
   projetos:'Projetos e tarefas',calendario:'Agenda',crm:'Central Comercial',
-  prospeccao:'Prospecção anterior',marketing:'Marketing',trafego:'Tráfego pago',
+  prospeccao:'Prospecção',marketing:'Marketing',trafego:'Tráfego pago',
 };
 
 export function navigationSections<T extends NavigationItem>(items:readonly T[]){

@@ -6,8 +6,7 @@ import {useEffect, useRef, useState} from 'react';
 import {
   BarChart3, BriefcaseBusiness, ChevronDown, House,
   LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search,
-  Settings, UsersRound, X, Megaphone,
-} from 'lucide-react';
+  Settings, UsersRound, X, Megaphone, Handshake } from 'lucide-react';
 import {isNavigationActive,navigationSections} from '@/lib/navigation';
 import {Icon} from './Icon';
 
@@ -24,7 +23,8 @@ interface Props {
 }
 const GROUP_ICONS={
   'Meu trabalho':BriefcaseBusiness,
-  'Clientes e comercial':UsersRound,
+  'Comercial':Handshake,
+  'Clientes':UsersRound,
   'Marketing':Megaphone,
   'Gestão':BarChart3,
   'Mais ferramentas':LayoutGrid,

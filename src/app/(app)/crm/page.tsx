@@ -86,7 +86,7 @@ export default async function CRM({ searchParams }: { searchParams: Promise<SP> 
         <Stat label="Acompanhar" value={leadsError?'—':stale} tone={stale ? 'danger' : undefined} hint="Abertos há 3+ dias sem contato" />
       </section>
 
-      {scope==='all'&&<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-subtle/40 p-3"><div><p className="text-sm font-semibold">Prospecção anterior</p><p className="text-xs text-muted">Empresas pesquisadas, diagnósticos e histórico de contatos, separados dos leads de anúncios.</p></div><LinkButton href="/prospeccao?tab=prospectos&grp=todos&min=0" className="btn btn-sm">Consultar prospectos antigos</LinkButton></div>}
+      {scope==='all'&&<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-subtle/40 p-3"><div><p className="text-sm font-semibold">Prospecção</p><p className="text-xs text-muted">Empresas pesquisadas, diagnósticos e histórico de contatos, separados dos leads de anúncios.</p></div><LinkButton href="/prospeccao?tab=prospectos&grp=todos&min=0" className="btn btn-sm">Consultar prospectos antigos</LinkButton></div>}
       {scope==='all'&&['admin','comercial'].includes(profile.role)&&<CommercialPriorities supabase={supabase} compact collapsed/>}
       {scoreResult.error&&<p className="text-xs text-warn mb-2">Pontuações de questionários indisponíveis.</p>}
       <Tabs current={view} items={[{ key: 'kanban', label: 'Kanban', href: href('kanban') }, { key: 'lista', label: 'Lista', href: href('lista') }, { key: 'calendario', label: 'Agenda', href: href('calendario') }]} />

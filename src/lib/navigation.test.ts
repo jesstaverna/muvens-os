@@ -9,8 +9,8 @@ describe('MUVENS OS navigation IA',()=>{
     expect(MODULES.find(item=>item.key==='configuracoes')?.href).toBe('/configuracoes');
     expect(MODULES.find(item=>item.key==='configuracoes')?.group).toBe('Sistema');
   });
-  it('keeps all operational features accessible inside five groups',()=>{
-    expect(GROUP_ORDER).toHaveLength(5);
+  it('keeps all operational features accessible inside six groups',()=>{
+    expect(GROUP_ORDER).toHaveLength(6);
     for(const item of primary){
       if(item.key==='dashboard'||item.key==='configuracoes')continue;
       expect(GROUP_ORDER).toContain(item.group);
@@ -22,9 +22,9 @@ describe('MUVENS OS navigation IA',()=>{
     const module=(key:string)=>MODULES.find(item=>item.key===key);
     expect(module('projetos')?.group).toBe('Meu trabalho');
     expect(module('calendario')?.group).toBe('Meu trabalho');
-    expect(module('clientes')?.group).toBe('Clientes e comercial');
-    expect(module('inteligencia-mercado')?.group).toBe('Clientes e comercial');
-    expect(module('prospeccao')?.group).toBe('Clientes e comercial');
+    expect(module('clientes')?.group).toBe('Clientes');
+    expect(module('inteligencia-mercado')?.group).toBe('Comercial');
+    expect(module('prospeccao')?.group).toBe('Comercial');
     expect(module('marketing')?.group).toBe('Marketing');
     expect(module('marketing')?.done).toBe(true);
     expect(module('trafego')?.group).toBe('Marketing');
@@ -60,7 +60,7 @@ describe('Acesso rápido sem módulos duplicados',()=>{
   const items=forRole('admin');
   expect(navigationSections(items).daily.map(i=>i.key)).toEqual(['projetos','calendario','crm']);
   expect(navigationSections(items).daily.find(i=>i.key==='crm')?.label).toBe('Central Comercial');
-  const legacy=navigationSections(items).groups.find(g=>g.name==='Clientes e comercial')?.items.find(i=>i.key==='prospeccao');
+  const legacy=navigationSections(items).groups.find(g=>g.name==='Comercial')?.items.find(i=>i.key==='prospeccao');
   expect(legacy?.href).toBe('/prospeccao?tab=prospectos&grp=todos&min=0');
   expect(isNavigationActive('/prospeccao',legacy!.href)).toBe(true);
   const marketing=navigationSections(items).groups.find(group=>group.name==='Marketing');
