@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { flash, requireModule } from '@/lib/session';
-import { parseDuration } from '@/lib/domain';
+import { parseDuration, TASK_FLOW } from '@/lib/domain';
 import { resolveAssignees } from '@/lib/projects/assignees';
 
 const optId = z.preprocess((v) => v || null, z.string().uuid().nullable());
@@ -178,8 +178,10 @@ export async function saveTaskVisibilityInline(taskId:string,fd:FormData):Promis
 /** Kanban: devolve mensagem de erro (ou null). As regras do fluxo de aprovação vêm do banco. */
 export async function moveTask(id: string, status: string): Promise<string | null> {
   const { supabase } = await requireModule('projetos');
-  const { error } = await supabase.from('tasks').update({ status }).eq('id', id);
+  if(!TASK_FLOW.some(stage=>stage===status))return 'Escolha uma coluna válida.';
+  const { data,error } = await supabase.from('tasks').update({ status }).eq('id', id).select('id,status').maybeSingle();
   if (error) return error.code === '23514' || error.code === '42501' ? error.message : 'Não foi possível mover a tarefa.';
+  if(!data||data.status!==status)return 'A tarefa não foi movimentada. Confira sua permissão e tente novamente.';
   revalidatePath('/projetos');
   revalidatePath('/projetos/tarefas/'+id);
   return null;

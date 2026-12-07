@@ -1,6 +1,7 @@
 import {describe,expect,it,vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {TaskOverlayWorkspace,taskIdForOverlay} from './TaskOverlayWorkspace';
+import {isTaskUpdateMessage,TASK_UPDATED} from './task-overlay-sync';
 
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn(),back:vi.fn()})}));
 
@@ -17,6 +18,14 @@ describe('Ficha de tarefa sobre dashboard',()=>{
     expect(taskIdForOverlay('/projetos/tarefas/nova',origin)).toBeNull();
     expect(taskIdForOverlay('https://outro.site/projetos/tarefas/'+id,origin)).toBeNull();
     expect(taskIdForOverlay('/crm/'+id,origin)).toBeNull();
+  });
+  it('atualiza o quadro apenas para mensagens da ficha aberta e da mesma origem',()=>{
+    const frame={} as Window;
+    const event={origin:new URL(origin).origin,source:frame,data:{type:TASK_UPDATED,taskId:id}};
+    expect(isTaskUpdateMessage(event,new URL(origin).origin,frame,id)).toBe(true);
+    expect(isTaskUpdateMessage({...event,origin:'https://outra.site'},new URL(origin).origin,frame,id)).toBe(false);
+    expect(isTaskUpdateMessage(event,new URL(origin).origin,{} as Window,id)).toBe(false);
+    expect(isTaskUpdateMessage(event,new URL(origin).origin,frame,'outra-tarefa')).toBe(false);
   });
   it('mantém painel renderizado enquanto a ficha estiver fechada',()=>{
     const html=renderToStaticMarkup(<TaskOverlayWorkspace modal={null}>

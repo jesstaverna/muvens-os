@@ -1,8 +1,9 @@
 'use client';
 
 import {useRouter} from 'next/navigation';
-import {useCallback,useRef,useState,type MouseEvent,type ReactNode} from 'react';
+import {useCallback,useEffect,useRef,useState,type MouseEvent,type ReactNode} from 'react';
 import {DetailOverlay} from '@/components/DetailOverlay';
+import {isTaskUpdateMessage} from './task-overlay-sync';
 
 type TaskCardLink={id:string;title:string};
 type OpenTask={id:string;title:string;siblings:TaskCardLink[]};
@@ -30,6 +31,16 @@ export function TaskOverlayWorkspace({children,modal}:{children:ReactNode;modal:
   const router=useRouter();
   const [task,setTask]=useState<OpenTask|null>(null);
   const workspace=useRef<HTMLDivElement>(null);
+  const taskFrame=useRef<HTMLIFrameElement>(null);
+  const openTaskId=task?.id;
+  useEffect(()=>{
+    if(!openTaskId)return;
+    const onMessage=(event:MessageEvent)=>{
+      if(isTaskUpdateMessage(event,window.location.origin,taskFrame.current?.contentWindow,openTaskId))router.refresh();
+    };
+    window.addEventListener('message',onMessage);
+    return ()=>window.removeEventListener('message',onMessage);
+  },[openTaskId,router]);
   const close=useCallback(()=>{
     setTask(null);
     router.refresh();
@@ -82,6 +93,7 @@ export function TaskOverlayWorkspace({children,modal}:{children:ReactNode;modal:
       backdropClassName="bg-black/55 backdrop-blur-[4px]"
       bodyClassName="min-h-0 flex-1 overflow-hidden bg-bg">
       <iframe
+        ref={taskFrame}
         key={task.id}
         title={'Detalhes da tarefa '+task.title}
         src={'/projetos/tarefas/'+task.id+'?taskOverlay=1'}
