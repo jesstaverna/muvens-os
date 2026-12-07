@@ -12,8 +12,8 @@ describe('TaskStageSelect',()=>{
     for(const stage of TASK_FLOW)expect(html).toContain('value="'+stage+'"');
     expect(html).toContain('value="a_fazer" selected=""');
     expect(html).toContain('Mover para a coluna');
-    expect(html).toContain('Mover tarefa');
-    expect(html).toContain('disabled=""');
+    expect(html).toContain('Selecione a coluna para mover a tarefa imediatamente.');
+    expect(html).not.toContain('type="submit"');
   });
   it('keeps cancelled tasks visible as a disabled current stage for reopening',()=>{
     const html=renderToStaticMarkup(<TaskStageSelect taskId="task" currentStatus="cancelada"/>);

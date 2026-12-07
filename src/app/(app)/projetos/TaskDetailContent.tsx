@@ -88,7 +88,7 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
   const portalVisible=!t.internal&&!!proj?.client_visible&&proj?.status!=='cancelado';
   const nextPending=(items??[]).find(item=>!item.done);
   const btn = (status: string, label: string, opts: { primary?: boolean; ask?: boolean; confirm?: string } = {}) => (
-    <TaskActionForm embedded={embedded} action={setTaskStatus.bind(null,id,status)} inlineAction={setTaskStatusInline.bind(null,id,status)} className="flex flex-wrap items-center gap-2">{opts.ask && <input name="note" placeholder="Observação (opcional)" className="input !w-full !py-2 text-xs" aria-label="Observação" />}
+    <TaskActionForm embedded={embedded} taskId={id} action={setTaskStatus.bind(null,id,status)} inlineAction={setTaskStatusInline.bind(null,id,status)} className="flex flex-wrap items-center gap-2">{opts.ask && <input name="note" placeholder="Observação (opcional)" className="input !w-full !py-2 text-xs" aria-label="Observação" />}
       <SubmitButton className={opts.primary ? 'btn btn-sm btn-primary !h-auto min-h-9 whitespace-normal !py-2' : 'btn btn-sm !h-auto min-h-9 whitespace-normal !py-2'} pendingText="…" confirm={opts.confirm}>{label}</SubmitButton></TaskActionForm>);
   const next: Record<string, React.ReactNode> = {
     solicitada: <>{btn('a_fazer', 'Aceitar e colocar na fila', { primary: true })}{btn('aguardando_cliente', 'Pedir conteúdo ao cliente')}</>,

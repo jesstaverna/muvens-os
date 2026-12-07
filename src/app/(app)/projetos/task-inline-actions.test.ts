@@ -11,7 +11,7 @@ vi.mock('@/lib/session',()=>({
 vi.mock('next/cache',()=>({revalidatePath:mocks.revalidatePath}));
 
 import {addCommentInline,addChecklistItemInline,setTaskStatusInline,
-  logTimeInline,addTaskLinkInline} from './actions';
+  logTimeInline,addTaskLinkInline,moveTask} from './actions';
 
 const taskId='d2b06899-04d0-4248-990c-393a72d5a27e';
 const userId='6e6e2162-c06d-47b3-a660-a9864b783f01';
@@ -65,6 +65,25 @@ describe('task forms inside the contextual overlay',()=>{
     expect(tables.get('tasks')?.update).toHaveBeenCalledWith({status:'em_andamento'});
     expect(tables.get('tasks')?.eq).toHaveBeenCalledWith('id',taskId);
     expect(mocks.flash).not.toHaveBeenCalled();
+  });
+
+  it('confirms the saved status before refreshing the task and board',async()=>{
+    const {from,tables}=setup();
+    const t=from('tasks');
+    t.eq.mockReturnValue(t);
+    t.maybeSingle.mockResolvedValue({data:{id:taskId,status:'em_andamento'},error:null});
+    expect(await moveTask(taskId,'em_andamento')).toBeNull();
+    expect(tables.get('tasks')?.select).toHaveBeenCalledWith('id,status');
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/projetos');
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/projetos/tarefas/'+taskId);
+  });
+
+  it('does not report success when the row was not updated',async()=>{
+    const {from}=setup();
+    const t=from('tasks');t.eq.mockReturnValue(t);
+    t.maybeSingle.mockResolvedValue({data:null,error:null});
+    expect(await moveTask(taskId,'em_andamento')).toContain('não foi movimentada');
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
   it('validates time before saving and preserves internal feedback',async()=>{
