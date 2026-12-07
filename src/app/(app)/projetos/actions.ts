@@ -181,6 +181,7 @@ export async function moveTask(id: string, status: string): Promise<string | nul
   const { error } = await supabase.from('tasks').update({ status }).eq('id', id);
   if (error) return error.code === '23514' || error.code === '42501' ? error.message : 'Não foi possível mover a tarefa.';
   revalidatePath('/projetos');
+  revalidatePath('/projetos/tarefas/'+id);
   return null;
 }
 

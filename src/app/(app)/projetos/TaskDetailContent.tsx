@@ -14,7 +14,7 @@ import { taskDisplayTitle } from '@/lib/projects/task-label';
 import { SubmitButton } from '@/components/SubmitButton';
 import { FileUploader } from './FileUploader';
 import { addChecklistItem,addChecklistItemInline,addComment,addCommentInline,addTaskLink,addTaskLinkInline,removeTaskLink,removeTaskLinkInline,setTaskContacts,setTaskContactsInline,deleteTaskFile,deleteTaskFileInline,deleteTime,deleteTimeInline,toggleFileVisible,toggleFileVisibleInline,logTime,logTimeInline,removeChecklistItem,removeChecklistItemInline,setTaskStatus,setTaskStatusInline,toggleChecklistItem,toggleChecklistItemInline,updateTask,updateTaskInline,saveTaskTeam,saveTaskTeamInline,saveTaskPlanning,saveTaskPlanningInline,saveTaskVisibility,saveTaskVisibilityInline } from './actions';
-import {TaskActionForm} from './TaskActionForm';
+import {TaskActionForm,TaskStageSelect} from './TaskActionForm';
 import {TaskTagsCard} from './TaskTagsCard';
 import {TaskStopwatch} from './TaskStopwatch';
 import { PRIORITY, TASK_STATUS, TASK_FLOW, fmtMinutes, todayBR } from '@/lib/domain';
@@ -393,12 +393,14 @@ export async function TaskDetailContent({ params, embedded=false }: { params: Pr
           <section className="card !p-4">
             <h2 className="text-[14px] font-semibold">Etapa da tarefa</h2>
             <div className="mt-3"><span className={'inline-flex rounded-lg px-3 py-2 text-[12px] font-semibold '+st.tone}>{st.label}</span></div>
+            {canWrite&&(profile.role==='admin'||!['entregue','cancelada'].includes(t.status))&&
+              <TaskStageSelect key={id+':'+t.status} taskId={id} currentStatus={t.status}/>}
             {canWrite && next[t.status] && <div className="mt-4 space-y-2 border-t border-line pt-4">
-              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Mover para a próxima etapa</h3>
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Ações rápidas</h3>
               <div className="space-y-2 [&_form]:w-full [&_form_button]:w-full">{next[t.status]}</div>
               <p className="mt-2 text-[11px] leading-5 text-muted">As regras de aprovação são mantidas. Movimentações ficam registradas no histórico.</p>
             </div>}
-            {(!canWrite||!next[t.status]) && <p className="mt-3 text-xs text-muted">
+            {(!canWrite||(profile.role!=='admin'&&['entregue','cancelada'].includes(t.status))) && <p className="mt-3 text-xs text-muted">
               {t.status==='entregue'?'Tarefa entregue e finalizada.':'Nenhuma movimentação disponível para seu perfil nesta etapa.'}
             </p>}
           </section>
