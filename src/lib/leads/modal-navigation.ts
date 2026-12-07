@@ -13,7 +13,7 @@ export function leadModalHref(id:string,filters:LeadModalFilters){
   if(filters.owner)search.set('owner',filters.owner);
   if(['quote','sites','diagnostico','gmn','meta_gmn'].includes(filters.origin??''))search.set('origin',filters.origin!);
   if(filters.channel)search.set('channel',filters.channel);
-  if(filters.scope==='all')search.set('scope','all');
+  if(filters.scope==='paid')search.set('scope','paid');
   return '/crm/'+encodeURIComponent(id)+'?'+search.toString();
 }
 
@@ -33,7 +33,7 @@ export function leadBoardHref(filters:LeadModalFilters):string{
  if(filters.owner)qs.set('owner',filters.owner);
  if(['quote','sites','diagnostico','gmn','meta_gmn'].includes(filters.origin??''))qs.set('origin',filters.origin!);
  if(filters.channel)qs.set('channel',filters.channel);
- if(filters.scope==='all')qs.set('scope','all');
+ if(filters.scope==='paid')qs.set('scope','paid');
  const search=qs.toString();
  return '/crm'+(search?'?'+search:'');
 }

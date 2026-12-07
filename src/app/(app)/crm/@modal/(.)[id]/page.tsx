@@ -24,7 +24,7 @@ export default async function InterceptedLeadDetail({
   const owner=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sp.owner??'')
     ?sp.owner:undefined;
   const origin=['quote','sites','diagnostico','gmn','meta_gmn'].includes(sp.origin??'')?sp.origin:undefined;
-  const scope=sp.scope==='all'?'all':'paid';
+  const scope=sp.scope==='paid'?'paid':'all';
   const channels:string[]=scope==='paid'?[...PAID_LEAD_SOURCES]:[...PAID_LEAD_SOURCES,'Google Orgânico','Social Orgânico','Tráfego Direto','Outros'];
   const channel=channels.includes(sp.channel??'')?sp.channel:undefined;
   const filters:LeadModalFilters={from:leadView(sp.from),q,owner,origin,channel,scope};

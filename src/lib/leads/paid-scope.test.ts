@@ -9,10 +9,10 @@ describe('Leads pagos em destaque; prospecção anterior preservada no históric
   expect(PAID_LEAD_SOURCES).toContain('Meta Ads');
   expect(PAID_LEAD_SOURCES).not.toContain('Prospecção (Google Maps)');
  });
- it('a visão paga é a padrão, com acesso explícito ao histórico completo',()=>{
-  expect(leadBoardHref({from:'kanban',scope:'paid'})).toBe('/crm');
-  expect(leadBoardHref({from:'kanban',scope:'all'})).toBe('/crm?scope=all');
-  expect(leadModalHref('abc',{from:'lista',scope:'all'})).toBe('/crm/abc?from=lista&scope=all');
+ it('a visão padrão mostra todos os leads, com filtro explícito para só anúncios',()=>{
+  expect(leadBoardHref({from:'kanban',scope:'all'})).toBe('/crm');
+  expect(leadBoardHref({from:'kanban',scope:'paid'})).toBe('/crm?scope=paid');
+  expect(leadModalHref('abc',{from:'lista',scope:'paid'})).toBe('/crm/abc?from=lista&scope=paid');
  });
  it('CRM e navegação entre fichas compartilham o filtro de canais pagos',()=>{
   const root=process.cwd();
