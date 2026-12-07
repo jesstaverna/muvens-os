@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition, useRef, useEffect, type PointerEvent as ReactPointerEvent } from 'react';
 import { GripVertical, ChevronLeft, ChevronRight, Hand } from 'lucide-react';
 import { moveLead } from './actions';
+import { dateBR } from '@/lib/format';
 import {leadModalHref,type LeadModalFilters} from '@/lib/leads/modal-navigation';
 
-export interface KLead { id: string; name: string; company: string | null; potential_value: number; owner: string | null; stage_id: string; daysSinceContact: number; stale: boolean; origin?: FormOrigin | null; interest?: string | null; channel?: string | null; questionnaire?:{points:number;label:string;priority:boolean}|null }
+export interface KLead { id: string; name: string; company: string | null; potential_value: number; owner: string | null; stage_id: string; daysSinceContact: number; stale: boolean; origin?: FormOrigin | null; interest?: string | null; channel?: string | null; questionnaire?:{points:number;label:string;priority:boolean}|null; nextAction?:string|null; nextActionAt?:string|null }
 export interface KStage { id: string; name: string; kind: 'open' | 'won' | 'lost' }
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -115,7 +116,7 @@ export function KanbanBoard({ stages, leads, modalFilters }: { stages: KStage[];
                     {l.questionnaire&&<div className={'mt-2 rounded-md px-2 py-1 text-[11px] font-medium '+(l.questionnaire.priority?'bg-lime/15 text-ok':'bg-subtle text-muted')}>Questionário · {l.questionnaire.points}/100 · {l.questionnaire.label}</div>}
                     
                     {l.company&&l.company.trim().toLowerCase()!==l.name.trim().toLowerCase()&&<div className="ml-6 mt-0.5 truncate text-xs text-muted" title={l.company}>{l.company}</div>}
-                    
+                    {s.kind==='open'&&(l.nextAction?<div className={'mt-1.5 truncate text-xs '+(l.nextActionAt&&l.nextActionAt.slice(0,10)<new Date().toISOString().slice(0,10)?'font-medium text-danger':'text-fg')} title={l.nextAction}>Próxima: {l.nextAction}{l.nextActionAt?' · '+dateBR(l.nextActionAt):''}</div>:<div className="mt-1.5 text-xs text-muted">Sem próxima ação definida</div>)}
                     {l.stale && s.kind === 'open' && <div className="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-warn">Sem contato há {l.daysSinceContact} dias</div>}
                     <div className="mt-2 flex items-center justify-between gap-2 text-[11px]"><div className="min-w-0 truncate text-muted" title={l.owner??'Sem responsável'}>{Number(l.potential_value)>0&&<b className="mr-2 text-fg">{brl(Number(l.potential_value))}</b>}{l.owner??'Sem resp.'}</div><details className="relative text-xs" onClick={e=>e.stopPropagation()} onDragStart={e=>e.preventDefault()}><summary className="cursor-pointer text-muted">Mover</summary><div className="mt-2 grid gap-1">{stages.filter(x => x.id !== s.id).map(x => <button key={x.id} type="button" disabled={pending} onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); move(l.id, x); }} className="rounded-md border border-line px-2 py-1 text-left hover:bg-subtle">{x.name}</button>)}</div></details></div>
                   </article>

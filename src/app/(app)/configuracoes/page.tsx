@@ -6,6 +6,7 @@ import { requireModule, flash } from '@/lib/session';
 import { PageHeader, Field, Pending, Tabs } from '@/components/ui';
 import { UserRow } from './UserRow';
 import { removeUser } from './remove-user-action';
+import { syncMetaNow } from '../crm/actions';
 import { SubmitButton } from '@/components/SubmitButton';
 import { ROLE_LABEL, type Role } from '@/lib/permissions';
 import { dateTimeBR } from '@/lib/format';
@@ -109,6 +110,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
 
       {tab === 'integracoes' && (
       <section className="card"><h2 className="mb-4 text-base font-semibold">Integrações</h2>
+        {profile.role === 'admin' && <form action={syncMetaNow} className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3"><div><p className="text-sm font-medium">Leads da Meta (Facebook e Instagram)</p><p className="text-xs text-muted">Busca agora os leads novos e leva para a Central Comercial.</p></div><SubmitButton className="btn btn-sm" pendingText="Sincronizando…">Sincronizar Meta agora</SubmitButton></form>}
         <p className="mb-4 text-sm text-muted">Nenhuma integração externa está conectada. Cada linha abaixo está <b>pendente</b>; o sistema só marcará como ativa após uma chamada real bem-sucedida.</p>
         <ul className="divide-y divide-line">{INTEGRATIONS.map((i) => <li key={i.name} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><div><div className="font-medium">{i.name}</div><div className="text-xs text-muted">{i.need}</div></div><span className="flex gap-2"><span className="badge">{i.phase}</span><Pending>Pendente</Pending></span></li>)}</ul></section>
       )}
