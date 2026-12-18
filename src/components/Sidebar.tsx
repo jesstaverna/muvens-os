@@ -4,11 +4,9 @@ import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {useEffect, useRef, useState} from 'react';
 import {
-  BarChart3, BriefcaseBusiness, ChevronDown, House,
-  LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search,
-  Settings, UsersRound, X, Megaphone, Handshake } from 'lucide-react';
-import {isNavigationActive,navigationSections} from '@/lib/navigation';
-import {Icon} from './Icon';
+  Building2, FolderKanban, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search,
+  Settings, X, Megaphone, Handshake, Wallet, type LucideIcon } from 'lucide-react';
+import {v2ActiveSection,v2Sections,type V2SectionKey} from '@/lib/navigation-v2';
 
 export interface NavItem {
   key:string;label:string;href:string;icon:string;phase:number;group:string;
@@ -21,38 +19,27 @@ interface Props {
   collapsed:boolean;
   onToggle:()=>void;
 }
-const GROUP_ICONS={
-  'Meu trabalho':BriefcaseBusiness,
-  'Comercial':Handshake,
-  'Clientes':UsersRound,
-  'Marketing':Megaphone,
-  'Gestão':BarChart3,
-  'Mais ferramentas':LayoutGrid,
+export const SECTION_ICONS:Record<V2SectionKey,LucideIcon>={
+  'visao-geral':LayoutDashboard,
+  comercial:Handshake,
+  clientes:Building2,
+  projetos:FolderKanban,
+  marketing:Megaphone,
+  financeiro:Wallet,
+  configuracoes:Settings,
 };
-/** Navegação consistente em desktop e mobile; nunca exibe links sem permissão. */
+/** Menu da 2.0: 6 áreas fixas, sem submenu; os módulos de cada área viram abas no topo da tela. */
 export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Props){
   const pathname=usePathname();
   const [mobileOpen,setMobileOpen]=useState(false);
-  const [expanded,setExpanded]=useState<string|null>(null);
-  const [showPlanned,setShowPlanned]=useState(false);
   const mobileTrigger=useRef<HTMLButtonElement|null>(null);
   const closeButton=useRef<HTMLButtonElement|null>(null);
-  const {home,settings,planned,daily,groups}=navigationSections(items);
-  const isActive=(item:NavItem)=>isNavigationActive(pathname,item.href);
-  const isHome=!!home&&isActive(home);
+  const sections=v2Sections(items);
+  const current=v2ActiveSection(sections,pathname);
+  const main=sections.filter(section=>section.key!=='configuracoes');
+  const settings=sections.find(section=>section.key==='configuracoes');
 
-  useEffect(()=>{
-    const current=groups.find(group=>group.items.some(item=>isActive(item)));
-    // A seção que contém a página ativa tem prioridade; fora dela,
-    // restaura a última seção escolhida pelo usuário.
-    let remembered:string|null=groups[0]?.name??null;
-    try {
-      const stored=localStorage.getItem('muvens-nav-expanded');
-      if(stored&&groups.some(group=>group.name===stored))remembered=stored;
-    } catch { /* preferências indisponíveis */ }
-    setExpanded(current?.name??remembered);
-    setMobileOpen(false);
-  },[pathname]);
+  useEffect(()=>{ setMobileOpen(false); },[pathname]);
 
   useEffect(()=>{
     const open=()=>setMobileOpen(true);
@@ -93,82 +80,29 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
     </span>
     {!compact&&<span className="min-w-0 leading-tight">
       <span className="block text-[13px] font-bold tracking-[.06em]">MUVENS OS</span>
-      <span className="block text-[11px] text-muted">Central da agência</span>
+      <span className="block text-[11px] text-muted">Versão 2.0</span>
     </span>}
   </div>;
 
-  const nav=(compact:boolean,surface:string)=><nav aria-label="Navegação principal"
-    className={'min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 [scrollbar-width:thin] '+
-      (compact?'space-y-2 px-2':'space-y-2 px-2.5')}>
-    {home&&<Link href={home.href} onClick={close} aria-current={isHome?'page':undefined}
-      title="Início" aria-label={compact?'Início':undefined}
-      className={linkStyle(isHome,compact)}>
-      <House aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8}/>
-      {!compact&&<span>Início</span>}
-    </Link>}
-    {!compact&&<p className="px-3 pt-2 text-[10px] font-semibold uppercase tracking-wide text-muted">Dia a dia</p>}
-    <div className="space-y-0.5">
-      {daily.map(item=><Link key={item.key} href={item.href} onClick={close}
-        title={item.label} aria-label={compact?item.label:undefined} aria-current={isActive(item)?'page':undefined}
-        className={linkStyle(isActive(item),compact)}>
-        <Icon name={item.icon}/>{!compact&&<span className="truncate">{item.label}</span>}
-      </Link>)}
-    </div>
-    <div className={'my-3 border-t border-line/70 '+(compact?'mx-2':'mx-2.5')}/>
-    {!compact&&<p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">Outras áreas</p>}
-
-    {groups.map(group=>{
-      const menuId='muvens-menu-'+surface+'-'+group.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'-');
-      const IconComponent=GROUP_ICONS[group.name as keyof typeof GROUP_ICONS];
-      const active=group.items.some(isActive);
-      const open=expanded===group.name;
-      return <section key={group.name} aria-label={group.name} className="min-w-0">
-        {compact?
-          <button type="button" title={'Abrir '+group.name} aria-label={'Abrir '+group.name}
-            className={'mx-auto grid h-10 w-10 place-items-center rounded-xl transition-colors '+
-              (active?'bg-lime/20 text-fg':'text-muted hover:bg-subtle hover:text-fg')}
-            onClick={()=>{setExpanded(group.name);try{localStorage.setItem('muvens-nav-expanded',group.name);}catch{}onToggle();}}>
-            <IconComponent className="h-[19px] w-[19px]" aria-hidden/>
-          </button>
-        :<>
-          <button type="button" aria-expanded={open} aria-controls={menuId}
-            onClick={()=>{const next=open?null:group.name;setExpanded(next);try{if(next)localStorage.setItem('muvens-nav-expanded',next);}catch{}}}
-            className={'flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors '+
-              (active?'text-fg':'text-muted hover:bg-subtle hover:text-fg')}>
-            <IconComponent className="h-[17px] w-[17px] shrink-0" aria-hidden/>
-            <span className="min-w-0 flex-1 truncate">{group.name}</span>
-            <ChevronDown className={'h-4 w-4 shrink-0 transition-transform '+(open?'rotate-180':'')} aria-hidden/>
-          </button>
-          {open&&<div id={menuId} className="mt-0.5 space-y-0.5 pl-2.5">
-            {group.items.map(item=><Link key={item.key} href={item.href} onClick={close}
-              aria-current={isActive(item)?'page':undefined} className={linkStyle(isActive(item))}>
-              <Icon name={item.icon}/><span className="min-w-0 flex-1 truncate">{item.label}</span>
-            </Link>)}
-          </div>}
-        </>}
-      </section>;
+  const nav=(compact:boolean)=><nav aria-label="Navegação principal"
+    className={'min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 [scrollbar-width:thin] '+
+      (compact?'space-y-1.5 px-2':'space-y-1 px-3')}>
+    {main.map(section=>{
+      const SectionIcon=SECTION_ICONS[section.key];
+      const active=current?.key===section.key;
+      return <Link key={section.key} href={section.href} onClick={close}
+        title={section.label} aria-label={compact?section.label:undefined} aria-current={active?'page':undefined}
+        className={linkStyle(active,compact)}>
+        <SectionIcon aria-hidden className="h-[19px] w-[19px] shrink-0" strokeWidth={active?2:1.7}/>
+        {!compact&&<span className="truncate">{section.label}</span>}
+      </Link>;
     })}
-    {!compact&&planned.length>0&&<section className="mt-5 border-t border-line/70 px-2 pt-3">
-      <button type="button" aria-expanded={showPlanned} onClick={()=>setShowPlanned(value=>!value)}
-        className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[11px] text-muted hover:bg-subtle">
-        <span className="flex-1 text-left">Em breve</span>
-        <span className="rounded-full bg-subtle px-2 py-0.5 tabular-nums">{planned.length}</span>
-        <ChevronDown className={'h-3.5 w-3.5 transition-transform '+(showPlanned?'rotate-180':'')}/>
-      </button>
-      {showPlanned&&<div className="space-y-0.5">
-        {planned.map(item=><Link key={item.key} href={item.href} onClick={close}
-          className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] text-muted hover:bg-subtle hover:text-fg">
-          <Icon name={item.icon}/><span className="min-w-0 flex-1 truncate">{item.label}</span>
-          <span className="rounded-md bg-subtle px-1.5 py-0.5 text-[10px]">Em breve</span>
-        </Link>)}
-      </div>}
-    </section>}
   </nav>;
 
   const footer=(compact:boolean)=><div className={'shrink-0 border-t border-line/70 '+
     (compact?'space-y-1 p-2':'p-3')}>
     {settings&&<Link href={settings.href} onClick={close} aria-label={compact?'Configurações':undefined}
-      title="Configurações" className={linkStyle(isActive(settings),compact)}>
+      title="Configurações" className={linkStyle(current?.key==='configuracoes',compact)}>
       <Settings aria-hidden className="h-[18px] w-[18px]"/>
       {!compact&&'Configurações'}
     </Link>}
@@ -212,7 +146,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
     </div>
     <aside className={'fixed inset-y-0 left-0 z-20 hidden flex-col border-r border-line bg-surface transition-[width] lg:flex '+
       (collapsed?'w-[68px]':'w-64')}>
-      {brand(collapsed)}{nav(collapsed,'desktop')}{footer(collapsed)}
+      {brand(collapsed)}{nav(collapsed)}{footer(collapsed)}
     </aside>
     {mobileOpen&&<div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu do MUVENS OS">
       <button type="button" className="absolute inset-0 bg-black/60" aria-label="Fechar menu" onClick={close}/>
@@ -221,7 +155,7 @@ export function Sidebar({items,userName,roleLabel,signOut,collapsed,onToggle}:Pr
           className="absolute right-3 top-5 z-10 grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-subtle">
           <X className="h-5 w-5"/>
         </button>
-        {brand(false)}{nav(false,'mobile')}{footer(false)}
+        {brand(false)}{nav(false)}{footer(false)}
       </aside>
     </div>}
   </>;
