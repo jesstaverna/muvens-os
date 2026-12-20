@@ -1,5 +1,5 @@
 import 'server-only';
-import { analyticsWindow,type AnalyticsDays } from './analytics-period';
+import { analyticsWindow,parseFollowerMovement,type AnalyticsDays,type FollowerMovement } from './analytics-period';
 
 const accounts = [
   { slug: 'muvens', brand: 'Muvens Agência', username: 'muvens_ag', id: '17841461877688828', key: 'INSTAGRAM_MUVENS_ACCESS_TOKEN' },
@@ -149,4 +149,27 @@ export async function checkPublishingQuota(slug: InstagramBrand): Promise<Publis
     if(used===undefined||limit===undefined||limit===0) return {available:false,detail:'A Meta não retornou a cota de publicação.'};
     return {available:true,used,limit,duration};
   } catch {return {available:false,detail:'Consulta da cota indisponível.'};}
+}
+
+/** Account-level follower movements, read only and separate from reach/interactions. */
+export async function getFollowerMovement(slug: InstagramBrand, days: AnalyticsDays=28, offset=0, validated?: AccountResult): Promise<FollowerMovement> {
+  const account=accounts.find(a=>a.slug===slug);
+  const token=account&&process.env[account.key]?.trim();
+  const version=process.env.INSTAGRAM_GRAPH_VERSION||'v27.0';
+  if(!account||!token||!/^v\d+\.\d+$/.test(version))return {};
+  const status=validated??await probe(account);
+  if(status.status!=='connected'||status.profile?.id!==account.id||(status.host!=='graph.facebook.com'&&status.host!=='graph.instagram.com'))return {};
+  const {start,end}=analyticsWindow(days,offset);
+  const url=new URL('https://'+status.host+'/'+version+'/'+account.id+'/insights');
+  url.searchParams.set('metric','follows_and_unfollows');
+  url.searchParams.set('period','day');
+  url.searchParams.set('metric_type','total_value');
+  url.searchParams.set('breakdown','follow_type');
+  url.searchParams.set('since',String(start.getTime()/1000));
+  url.searchParams.set('until',String(end.getTime()/1000-1));
+  try{
+    const res=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(7000)});
+    if(!res.ok)return {};
+    return parseFollowerMovement(await res.json());
+  }catch{return {};}
 }
