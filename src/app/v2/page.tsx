@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Building2, CalendarDays, CircleAlert, FolderKanban, Heart, Instagram, LayoutDashboard, LogOut, Megaphone, Settings, TrendingDown, UsersRound, Wallet, Eye, type LucideIcon } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Building2, CalendarDays, CircleAlert, FolderKanban, Heart, Instagram, LayoutDashboard, LogOut, Megaphone, Settings, TrendingDown, UserPlus, UsersRound, Wallet, Eye, type LucideIcon } from 'lucide-react';
 import { requireModule } from '@/lib/session';
 import { canAccess } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { dateBR, dateTimeBR } from '@/lib/format';
 import { todayBR } from '@/lib/domain';
-import { checkInstagramBrand, getInstagramInsights, getRecentPosts } from '@/lib/instagram/connection';
+import { checkInstagramBrand, getInstagramInsights, getFollowerMovement, getRecentPosts } from '@/lib/instagram/connection';
 import { analyticsDays, analyticsWindow, changePercent, rankedPosts } from '@/lib/instagram/analytics-period';
 import { getTrafficReport } from '@/lib/meta-ads/traffic-report';
 import { getGoogleAdsReport } from '@/lib/google-ads/report';
@@ -38,13 +38,13 @@ async function signOut() {
   redirect('/login');
 }
 
-function Tile({ label, value, note, icon: Icon, delta }: { label: string; value: string; note: string; icon: LucideIcon; delta?: number }) {
+function Tile({ label, value, note, icon: Icon, delta, lowerIsBetter=false }: { label: string; value: string; note: string; icon: LucideIcon; delta?: number; lowerIsBetter?: boolean }) {
   return <div className="min-w-0 rounded-xl border border-line bg-surface p-4 sm:p-5">
     <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted">
       <span>{label}</span><Icon className="h-5 w-5 shrink-0 text-muted" strokeWidth={1.6}/>
     </div>
     <div className="mt-3 break-words text-[26px] font-semibold leading-none tracking-[-0.045em] tabular-nums sm:text-[31px]">{value}</div>
-    {delta !== undefined && <div className={'mt-2 flex items-center gap-1 text-xs font-medium ' + (delta < 0 ? 'text-danger' : delta > 0 ? 'text-ok' : 'text-muted')}>
+    {delta !== undefined && <div className={'mt-2 flex items-center gap-1 text-xs font-medium ' + (delta===0?'text-muted':(lowerIsBetter?delta>0:delta<0)?'text-danger':'text-ok')}>
       {delta < 0 ? <ArrowDownRight size={15}/> : delta > 0 ? <ArrowUpRight size={15}/> : null}
       {delta.toLocaleString('pt-BR', { maximumFractionDigits: 1, signDisplay: 'always' })}% em relação ao período anterior
     </div>}
@@ -97,11 +97,13 @@ export default async function MuvensV2({ searchParams }: { searchParams: Promise
     supabase.from('tasks').select('id',{ count:'exact', head:true }).eq('status','solicitada').eq('origin','cliente'),
     crm || finances ? supabase.rpc('dashboard_metrics',{p_from:since,p_to:until,p_client:null}) : null,
   ]);
-  const [current, previous, posts] = account?.status === 'connected' ? await Promise.all([
+  const [current, previous, posts, followers, previousFollowers] = account?.status === 'connected' ? await Promise.all([
     safely(getInstagramInsights('muvens',days,0,account)),
     safely(getInstagramInsights('muvens',days,1,account)),
     safely(getRecentPosts('muvens')),
-  ]) : [null,null,null];
+    safely(getFollowerMovement('muvens',days,0,account)),
+    safely(getFollowerMovement('muvens',days,1,account)),
+  ]) : [null,null,null,null,null];
   const notable = rankedPosts((posts?.posts ?? []).filter(p => p.timestamp.slice(0,10)>=since && p.timestamp.slice(0,10)<=until)).slice(0,3);
   const measures = snapshot && !snapshot.error && snapshot.data ? snapshot.data as Record<string,unknown> : null;
   const activeCount = active.error ? undefined : active.count;
@@ -140,10 +142,13 @@ export default async function MuvensV2({ searchParams }: { searchParams: Promise
 
       {social && <section className="mb-7">
         <SectionHead title="Redes sociais" note={'Instagram · @muvens_ag · '+dateBR(since)+' a '+dateBR(until)} href={'/marketing?brand=muvens&tab=analytics&days='+days}/>
+        <p className="mb-3 text-xs text-muted">Os dados da Meta podem levar até 48 horas para atualizar.</p>
         {account?.status !== 'connected' && <div className="mb-3 flex gap-2 rounded-lg border border-line bg-surface p-3 text-xs text-muted"><CircleAlert size={16} className="shrink-0"/> Não foi possível consultar a conta do Instagram neste ambiente.</div>}
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
           <Tile label="Seguidores" value={fmt(account?.profile?.followers_count)} note="Total atual do perfil" icon={UsersRound}/>
-          <Tile label="Seguidores perdidos" value="—" note="Histórico de perdas ainda não integrado" icon={TrendingDown}/>
+          <Tile label="Seguidores ganhos" value={fmt(followers?.follows)} note={followers?.follows===undefined?'Dado não retornado':'Ganhos no período'} icon={UserPlus} delta={changePercent(followers?.follows,previousFollowers?.follows)}/>
+          <Tile label="Seguidores perdidos" value={fmt(followers?.unfollows)} note={followers?.unfollows===undefined?'Dado não retornado':'Inclui contas que saíram do Instagram'} icon={TrendingDown} delta={changePercent(followers?.unfollows,previousFollowers?.unfollows)} lowerIsBetter/>
+          <Tile label="Saldo de seguidores" value={followers?.net===undefined?'—':followers.net.toLocaleString('pt-BR',{signDisplay:'exceptZero'})} note="Ganhos menos perdas registradas" icon={UsersRound}/>
           <Tile label="Alcance" value={fmt(current?.reach)} note={current?.reach===undefined?'Dado não retornado':'Contas alcançadas no período'} icon={Eye} delta={changePercent(current?.reach,previous?.reach)}/>
           <Tile label="Interações" value={fmt(current?.interactions)} note={current?.interactions===undefined?'Dado não retornado':'Total de interações no período'} icon={Heart} delta={changePercent(current?.interactions,previous?.interactions)}/>
         </div>
@@ -175,6 +180,7 @@ export default async function MuvensV2({ searchParams }: { searchParams: Promise
         <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
           <SectionHead title="Atenção hoje" note="Operação da agência" href="/projetos"/>
           <div className="divide-y divide-line">
+            {social && followers?.unfollows!==undefined && previousFollowers?.unfollows!==undefined && followers.unfollows>previousFollowers.unfollows && <div className="flex items-center gap-3 py-3 text-sm"><TrendingDown size={18} className="text-danger shrink-0"/><span className="flex-1">Perdas de seguidores subiram de {fmt(previousFollowers.unfollows)} para {fmt(followers.unfollows)} no período.</span></div>}
             {[
               {label:'Prazos vencidos',count:lateCount,href:'/projetos?view=lista',icon:CalendarDays,alert:true},
               {label:'Solicitações de clientes',count:pendingCount,href:'/projetos?view=kanban',icon:CircleAlert,alert:true},
