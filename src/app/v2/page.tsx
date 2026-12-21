@@ -1,10 +1,8 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Building2, CalendarDays, CircleAlert, FolderKanban, Heart, Instagram, LayoutDashboard, LogOut, Megaphone, Settings, TrendingDown, UserPlus, UsersRound, Wallet, Eye, type LucideIcon } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, CircleAlert, FolderKanban, Heart, Instagram, Megaphone, TrendingDown, UserPlus, UsersRound, Wallet, Eye, type LucideIcon } from 'lucide-react';
 import { requireModule } from '@/lib/session';
 import { canAccess } from '@/lib/permissions';
-import { createClient } from '@/lib/supabase/server';
-import { ThemeToggle } from '@/components/ThemeToggle';
+import { V2Shell } from './V2Shell';
 import { dateBR, dateTimeBR } from '@/lib/format';
 import { todayBR } from '@/lib/domain';
 import { checkInstagramBrand, getInstagramInsights, getFollowerMovement, getRecentPosts } from '@/lib/instagram/connection';
@@ -31,12 +29,6 @@ function currency(v: unknown, code: string | null | undefined) {
 const safely = async <T,>(promise: Promise<T>): Promise<T | null> => {
   try { return await promise; } catch { return null; }
 };
-
-async function signOut() {
-  'use server';
-  await (await createClient()).auth.signOut();
-  redirect('/login');
-}
 
 function Tile({ label, value, note, icon: Icon, delta, lowerIsBetter=false }: { label: string; value: string; note: string; icon: LucideIcon; delta?: number; lowerIsBetter?: boolean }) {
   return <div className="min-w-0 rounded-xl border border-line bg-surface p-4 sm:p-5">
@@ -78,16 +70,6 @@ export default async function MuvensV2({ searchParams }: { searchParams: Promise
   const ads = admin;
   const username = profile.full_name?.trim().split(/\s+/)[0] || 'equipe';
 
-  const nav = [
-    { label: 'Visão geral', href: '/v2', icon: LayoutDashboard, show: true, active: true },
-    { label: 'Comercial', href: crm ? '/crm' : '/propostas', icon: UsersRound, show: crm || canAccess(profile.role,'propostas') },
-    { label: 'Clientes', href: '/clientes', icon: Building2, show: canAccess(profile.role,'clientes') },
-    { label: 'Projetos', href: '/projetos', icon: FolderKanban, show: canAccess(profile.role,'projetos') },
-    { label: 'Marketing', href: social ? '/marketing?brand=muvens' : '/trafego?brand=muvens', icon: Megaphone, show: social || canAccess(profile.role,'trafego') },
-    { label: 'Financeiro', href: '/financeiro', icon: Wallet, show: finances },
-    { label: 'Configurações', href: '/configuracoes', icon: Settings, show: canAccess(profile.role,'configuracoes') },
-  ].filter(item => item.show);
-
   const [account, meta, google, active, late, pending, snapshot] = await Promise.all([
     social ? safely(checkInstagramBrand('muvens')) : null,
     ads ? safely(getTrafficReport('muvens', days === 7 ? '7' : days === 14 ? '14' : '28')) : null,
@@ -116,27 +98,11 @@ export default async function MuvensV2({ searchParams }: { searchParams: Promise
   const metaAligned=meta?.range?.since===since && meta?.range?.until===until;
   const totalSpend=metaAligned && metaSpend != null && googleSpend != null && metaCurrency && metaCurrency===googleCurrency ? metaSpend+googleSpend : undefined;
 
-  return <div className="min-h-screen bg-bg">
-    <aside className="border-b border-line bg-surface px-4 py-4 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[236px] lg:flex-col lg:border-b-0 lg:border-r lg:px-4 lg:py-7">
-      <div className="mb-4 flex items-center justify-between gap-3 lg:mb-9 lg:px-2">
-        <Link href="/v2" className="flex items-center gap-2 text-xl font-bold tracking-[-0.07em]"><span className="h-3 w-3 rounded-sm bg-lime" aria-hidden/> MUVENS<span className="font-medium tracking-[-.02em]">OS</span></Link>
-        <div className="lg:hidden"><ThemeToggle/></div>
-      </div>
-      <nav aria-label="Menu principal" className="flex flex-wrap gap-1 lg:flex-col lg:gap-1.5">
-        {nav.map(item => <Link key={item.href} href={item.href} aria-current={item.active ? 'page' : undefined} className={'flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium transition-colors lg:gap-3 lg:text-sm ' + (item.active ? 'bg-lime text-black' : 'text-muted hover:bg-subtle hover:text-fg')}><item.icon size={18} strokeWidth={1.7}/>{item.label}</Link>)}
-      </nav>
-      <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3 lg:mt-auto lg:flex-col lg:items-stretch lg:gap-3 lg:px-2">
-        <Link href="/dashboard" className="text-xs text-muted hover:text-fg">Versão anterior <ArrowRight className="inline" size={12}/></Link>
-        <form action={signOut}><button type="submit" className="flex items-center gap-2 text-xs text-muted hover:text-fg"><LogOut size={14}/> Sair</button></form>
-      </div>
-    </aside>
-
-    <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-7 lg:ml-[236px] lg:px-10 lg:py-9">
+  return <V2Shell profile={profile} active="overview">
       <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
         <div><p className="text-xs font-medium text-muted">{dateBR(today)} · Muvens Agência</p><h1 className="mt-1 text-[30px] font-semibold tracking-[-.045em] sm:text-[36px]">Olá, {username}.</h1><p className="mt-1 text-sm text-muted">Visão geral da agência</p></div>
         <div className="flex items-center gap-2">
           <nav aria-label="Período dos indicadores" className="flex rounded-lg border border-line bg-surface p-1">{([7,14,28] as const).map(n => <Link key={n} href={'/v2?days='+n} aria-current={n===days?'true':undefined} className={'rounded-md px-3 py-2 text-xs font-medium '+(n===days?'bg-fg text-bg':'text-muted hover:bg-subtle')}>{n} dias</Link>)}</nav>
-          <div className="hidden lg:block"><ThemeToggle/></div>
         </div>
       </header>
 
@@ -200,7 +166,6 @@ export default async function MuvensV2({ searchParams }: { searchParams: Promise
           {finances && <Tile label="Despesas pagas" value={currency(measures?.expenses_paid,'BRL')} note="Valores pagos no período" icon={Wallet}/>}
         </div>
       </section>}
-      <p className="mt-8 border-t border-line pt-4 text-xs text-muted">— indica informação indisponível, nunca zero estimado. A navegação desta versão inicial abre os módulos existentes; nenhuma configuração ou campanha é alterada.</p>
-    </main>
-  </div>;
+      <p className="mt-8 border-t border-line pt-4 text-xs text-muted">— indica informação indisponível, nunca zero estimado. Módulos ainda não migrados abrem na versão anterior; nenhuma configuração ou campanha é alterada.</p>
+  </V2Shell>;
 }
